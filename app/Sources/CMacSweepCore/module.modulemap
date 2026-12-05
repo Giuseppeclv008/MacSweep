@@ -1,0 +1,4 @@
+module CMacSweepCore {
+    header "../../../core/crates/macsweep-ffi/include/macsweep_core.h"
+    export *
+}
