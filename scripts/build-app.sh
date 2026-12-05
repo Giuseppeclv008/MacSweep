@@ -9,6 +9,8 @@ APP_BUNDLE="$DIST_DIR/MacSweep.app"
 MACOS_DIR="$APP_BUNDLE/Contents/MacOS"
 RESOURCES_DIR="$APP_BUNDLE/Contents/Resources"
 IOC_HASHES_SRC="$REPO_ROOT/resources/ioc-hashes.json"
+APP_VERSION="${MACSWEEP_VERSION:-0.1.0}"
+APP_BUILD_NUMBER="${MACSWEEP_BUILD_NUMBER:-1}"
 
 TMP_SWIFTPM_LIBS=""
 cleanup() {
@@ -16,7 +18,7 @@ cleanup() {
         rm -rf "$TMP_SWIFTPM_LIBS"
     fi
 }
-trap cleanup EXIT
+trap cleanup EXIT INT TERM
 
 # Workaround for macOS CommandLineTools containing orphaned 2024 *.private.swiftinterface
 # files alongside Swift 6.4.2 modules, which break bare `swift build`.
@@ -64,7 +66,7 @@ cp "$BIN_PATH" "$MACOS_DIR/MacSweep"
 chmod 755 "$MACOS_DIR/MacSweep"
 cp "$IOC_HASHES_SRC" "$RESOURCES_DIR/ioc-hashes.json"
 
-cat > "$APP_BUNDLE/Contents/Info.plist" <<'EOF'
+cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -82,9 +84,9 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<'EOF'
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.1.0</string>
+    <string>${APP_VERSION}</string>
     <key>CFBundleVersion</key>
-    <string>1</string>
+    <string>${APP_BUILD_NUMBER}</string>
     <key>LSMinimumSystemVersion</key>
     <string>14.0</string>
     <key>LSUIElement</key>

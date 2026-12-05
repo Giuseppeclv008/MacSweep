@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - "feat/**"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build and Test (macOS arm64)
+    runs-on: macos-15
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core -> target
+
+      - name: Check Rust formatting
+        run: cargo fmt --all --manifest-path core/Cargo.toml -- --check
+
+      - name: Run Clippy
+        run: cargo clippy --workspace --all-targets --manifest-path core/Cargo.toml -- -D warnings
+
+      - name: Run Rust workspace tests
+        run: cargo test --workspace --manifest-path core/Cargo.toml
+
+      - name: Build Rust FFI static library (release)
+        run: cargo build --release -p macsweep-ffi --manifest-path core/Cargo.toml
+
+      - name: Run Swift tests
+        run: swift test --package-path app
+
+      - name: Build MacSweep.app bundle
+        run: ./scripts/build-app.sh
+
+      - name: Verify MacSweep.app bundle integrity
+        run: |
+          plutil -lint dist/MacSweep.app/Contents/Info.plist
+          codesign --verify --deep --strict dist/MacSweep.app
+          file dist/MacSweep.app/Contents/MacOS/MacSweep
+
+      - name: Package MacSweep-arm64.zip
+        run: ditto -c -k --keepParent dist/MacSweep.app dist/MacSweep-arm64.zip
+
+      - name: Upload app bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MacSweep-arm64
+          path: dist/MacSweep-arm64.zip
+          retention-days: 7

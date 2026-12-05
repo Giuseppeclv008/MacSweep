@@ -1,0 +1,79 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions: {}
+
+jobs:
+  release-macos:
+    name: Build & Publish macOS Release
+    runs-on: macos-15
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core -> target
+
+      - name: Run Rust workspace tests
+        run: cargo test --workspace --manifest-path core/Cargo.toml
+
+      - name: Build Rust FFI static library (release)
+        run: cargo build --release -p macsweep-ffi --manifest-path core/Cargo.toml
+
+      - name: Run Swift tests
+        run: swift test --package-path app
+
+      - name: Extract release metadata
+        id: meta
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#v}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Build MacSweep.app bundle
+        env:
+          MACSWEEP_VERSION: ${{ steps.meta.outputs.version }}
+          MACSWEEP_BUILD_NUMBER: ${{ github.run_number }}
+        run: ./scripts/build-app.sh
+
+      - name: Verify MacSweep.app bundle integrity
+        run: |
+          plutil -lint dist/MacSweep.app/Contents/Info.plist
+          codesign --verify --deep --strict dist/MacSweep.app
+          file dist/MacSweep.app/Contents/MacOS/MacSweep
+
+      - name: Package zip and SHA-256 checksums
+        run: |
+          ZIP_NAME="MacSweep-${{ steps.meta.outputs.tag }}-arm64.zip"
+          ditto -c -k --keepParent dist/MacSweep.app "dist/${ZIP_NAME}"
+          (cd dist && shasum -a 256 "${ZIP_NAME}" > SHA256SUMS.txt)
+
+      - name: Generate build provenance attestation
+        uses: actions/attest@v4
+        with:
+          subject-path: dist/MacSweep-${{ steps.meta.outputs.tag }}-arm64.zip
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.meta.outputs.tag }}" \
+            "dist/MacSweep-${{ steps.meta.outputs.tag }}-arm64.zip" \
+            dist/SHA256SUMS.txt \
+            --title "MacSweep ${{ steps.meta.outputs.tag }}" \
+            --generate-notes

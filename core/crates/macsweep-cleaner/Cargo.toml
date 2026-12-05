@@ -2,6 +2,7 @@
 name = "macsweep-cleaner"
 version.workspace = true
 edition.workspace = true
+publish = false
 
 [dependencies]
 macsweep-domain = { path = "../macsweep-domain" }
