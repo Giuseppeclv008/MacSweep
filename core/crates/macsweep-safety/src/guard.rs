@@ -1,6 +1,7 @@
 //! Centralized macOS path safety boundary enforcement.
 
-use std::collections::HashSet;
+use std::collections::{HashSet, VecDeque};
+use std::ffi::OsString;
 use std::fs::{self, Metadata};
 use std::io;
 use std::path::{Component, Path, PathBuf};
@@ -34,8 +35,9 @@ const HOME_DENIED_RELATIVE_PATHS: &[&str] = &[
     "Library/Logs/MacSweep",
 ];
 
-const DEV_JUNK_EXACT_OR_DESCENDANT_RELATIVE: &[&str] = &[
+const DEV_JUNK_ROOTS_RELATIVE: &[&str] = &[
     "Library/Developer/Xcode/DerivedData",
+    "Library/Developer/Xcode/Archives",
     "Library/Developer/CoreSimulator/Caches",
     "Library/Caches/Homebrew",
     "Library/Caches/pip",
@@ -43,8 +45,6 @@ const DEV_JUNK_EXACT_OR_DESCENDANT_RELATIVE: &[&str] = &[
     ".npm/_cacache",
     ".bun/install/cache",
 ];
-
-const DEV_JUNK_PARENT_ONLY_RELATIVE: &[&str] = &["Library/Developer/Xcode/Archives"];
 
 const APP_LEFTOVER_ROOTS_RELATIVE: &[&str] = &[
     "Library/Application Support",
@@ -61,7 +61,6 @@ const LARGE_AND_OLD_ROOTS_RELATIVE: &[&str] = &["Downloads", "Desktop", "Documen
 /// hard deny-lists, and per-category allow-list roots before any deletion occurs.
 #[derive(Debug, Clone)]
 pub struct MacOsSafetyGuard {
-    raw_home_dir: PathBuf,
     home_dir: PathBuf,
     protected_app_paths: Vec<PathBuf>,
 }
@@ -87,14 +86,9 @@ impl MacOsSafetyGuard {
         }
 
         Self {
-            raw_home_dir,
             home_dir: canonical_home,
             protected_app_paths: normalized_protected,
         }
-    }
-
-    fn map_home(&self, lexical: &Path) -> PathBuf {
-        map_raw_home(lexical, &self.raw_home_dir, &self.home_dir)
     }
 
     fn is_hard_denied(&self, candidate: &Path) -> bool {
@@ -140,22 +134,7 @@ impl MacOsSafetyGuard {
     ) -> CategoryBoundary {
         match category {
             JunkCategory::DevJunk => {
-                for rel in DEV_JUNK_EXACT_OR_DESCENDANT_RELATIVE {
-                    let root = self.home_dir.join(rel);
-                    if candidate.starts_with(&root) {
-                        return CategoryBoundary::Allowed;
-                    }
-                }
-                for rel in DEV_JUNK_PARENT_ONLY_RELATIVE {
-                    let root = self.home_dir.join(rel);
-                    if candidate == root {
-                        return CategoryBoundary::RootDirectory;
-                    }
-                    if candidate.starts_with(&root) {
-                        return CategoryBoundary::Allowed;
-                    }
-                }
-                CategoryBoundary::Outside
+                check_strict_descendant_any(candidate, &self.home_dir, DEV_JUNK_ROOTS_RELATIVE)
             }
             JunkCategory::UserCaches => {
                 check_strict_descendant(candidate, &self.home_dir.join("Library/Caches"))
@@ -175,34 +154,160 @@ impl MacOsSafetyGuard {
         }
     }
 
-    fn detect_ancestor_symlink_escape_for_category(
+    fn is_allowed_category_intermediate(&self, candidate: &Path, category: JunkCategory) -> bool {
+        !self.is_hard_denied(candidate)
+            && self.check_category_boundary(candidate, category) == CategoryBoundary::Allowed
+    }
+
+    fn resolve_path_on_disk<F>(
         &self,
-        lexical_parent: &Path,
-        category: JunkCategory,
-    ) -> Result<(), SafetyError> {
-        let mut current = PathBuf::new();
-        for component in lexical_parent.components() {
-            current.push(component);
-            if current.starts_with(&self.raw_home_dir) && current != self.raw_home_dir {
-                match fs::symlink_metadata(&current) {
-                    Ok(meta) if meta.file_type().is_symlink() => {
-                        let resolved = resolve_symlink_target_chain(&current)?;
-                        if self.is_hard_denied(&resolved)
-                            || self.check_category_boundary(&resolved, category)
-                                != CategoryBoundary::Allowed
-                        {
-                            return Err(SafetyError::SymlinkEscape(
-                                lexical_parent.display().to_string(),
-                            ));
-                        }
+        path: &Path,
+        follow_leaf: bool,
+        raw_display: &str,
+        in_allowed_dir: F,
+    ) -> Result<ResolvedPath, SafetyError>
+    where
+        F: Fn(&Path) -> bool,
+    {
+        let mut queue: VecDeque<QueueItem> = VecDeque::new();
+        for comp in path.components() {
+            match comp {
+                Component::Prefix(_) | Component::RootDir => {}
+                Component::CurDir => queue.push_back(QueueItem::Segment(OsString::from("."))),
+                Component::ParentDir => queue.push_back(QueueItem::Segment(OsString::from(".."))),
+                Component::Normal(seg) => queue.push_back(QueueItem::Segment(seg.to_os_string())),
+            }
+        }
+
+        let mut current = PathBuf::from("/");
+        let mut still_on_disk = true;
+        let mut saw_symlink_in_home = false;
+        let mut intermediate_escaped = false;
+        let mut symlink_expansions = 0_usize;
+        let mut leaf_meta: Option<Metadata> = None;
+
+        while let Some(item) = queue.pop_front() {
+            let seg = match item {
+                QueueItem::Checkpoint { from_inside_home } => {
+                    if from_inside_home && !in_allowed_dir(&current) {
+                        intermediate_escaped = true;
                     }
-                    Ok(_) => {}
-                    Err(err) if err.kind() == io::ErrorKind::NotFound => break,
-                    Err(err) => return Err(SafetyError::Io(err.to_string())),
+                    continue;
+                }
+                QueueItem::Segment(s) => s,
+            };
+
+            if seg == "." {
+                continue;
+            }
+
+            if seg == ".." {
+                if matches!(current.components().next_back(), Some(Component::Normal(_))) {
+                    current.pop();
+                }
+                leaf_meta = None;
+                continue;
+            }
+
+            if !still_on_disk {
+                current.push(&seg);
+                leaf_meta = None;
+                continue;
+            }
+
+            let candidate = current.join(&seg);
+            match fs::symlink_metadata(&candidate) {
+                Ok(meta) => {
+                    let is_symlink = meta.file_type().is_symlink();
+                    let has_more_segments = queue
+                        .iter()
+                        .any(|queued| matches!(queued, QueueItem::Segment(_)));
+
+                    if is_symlink && (follow_leaf || has_more_segments) {
+                        symlink_expansions += 1;
+                        if symlink_expansions > MAX_SYMLINK_HOPS {
+                            return Err(SafetyError::SymlinkEscape(raw_display.to_string()));
+                        }
+                        let from_inside_home = current.starts_with(&self.home_dir);
+                        if from_inside_home {
+                            saw_symlink_in_home = true;
+                        }
+
+                        let target = fs::read_link(&candidate).map_err(|err| {
+                            if is_symlink_loop_error(&err) {
+                                SafetyError::SymlinkEscape(raw_display.to_string())
+                            } else {
+                                SafetyError::Io(err.to_string())
+                            }
+                        })?;
+
+                        queue.push_front(QueueItem::Checkpoint { from_inside_home });
+                        let target_items: Vec<QueueItem> = target
+                            .components()
+                            .filter_map(|c| match c {
+                                Component::Prefix(_) | Component::RootDir => None,
+                                Component::CurDir => Some(QueueItem::Segment(OsString::from("."))),
+                                Component::ParentDir => {
+                                    Some(QueueItem::Segment(OsString::from("..")))
+                                }
+                                Component::Normal(s) => Some(QueueItem::Segment(s.to_os_string())),
+                            })
+                            .collect();
+                        for t_item in target_items.into_iter().rev() {
+                            queue.push_front(t_item);
+                        }
+
+                        if target.is_absolute() {
+                            current = PathBuf::from("/");
+                        }
+                        leaf_meta = None;
+                    } else {
+                        current = candidate;
+                        leaf_meta = Some(meta);
+                    }
+                }
+                Err(err) if err.kind() == io::ErrorKind::NotFound => {
+                    still_on_disk = false;
+                    current = candidate;
+                    leaf_meta = None;
+                }
+                Err(err) if is_symlink_loop_error(&err) => {
+                    return Err(SafetyError::SymlinkEscape(raw_display.to_string()));
+                }
+                Err(err) => {
+                    if self.is_hard_denied(&candidate) {
+                        return Err(SafetyError::DeniedPath(raw_display.to_string()));
+                    }
+                    return Err(SafetyError::Io(err.to_string()));
                 }
             }
         }
-        Ok(())
+
+        if still_on_disk && leaf_meta.is_none() {
+            match fs::symlink_metadata(&current) {
+                Ok(meta) => leaf_meta = Some(meta),
+                Err(err) if err.kind() == io::ErrorKind::NotFound => {
+                    still_on_disk = false;
+                }
+                Err(err) if is_symlink_loop_error(&err) => {
+                    return Err(SafetyError::SymlinkEscape(raw_display.to_string()));
+                }
+                Err(err) => {
+                    if self.is_hard_denied(&current) {
+                        return Err(SafetyError::DeniedPath(raw_display.to_string()));
+                    }
+                    return Err(SafetyError::Io(err.to_string()));
+                }
+            }
+        }
+
+        Ok(ResolvedPath {
+            resolved: current,
+            exists: still_on_disk,
+            leaf_meta,
+            saw_symlink_in_home,
+            intermediate_escaped,
+        })
     }
 }
 
@@ -213,67 +318,56 @@ impl SafetyGuard for MacOsSafetyGuard {
             return Err(SafetyError::OutsideAllowedRoot(raw_display));
         }
 
-        let lexical = normalize_lexical(path);
-        let mapped_lexical = self.map_home(&lexical);
+        let resolved = self.resolve_path_on_disk(path, false, &raw_display, |p| {
+            self.is_allowed_category_intermediate(p, category)
+        })?;
 
-        if self.is_hard_denied(&mapped_lexical) {
-            return Err(SafetyError::DeniedPath(raw_display));
+        if self.is_hard_denied(&resolved.resolved) {
+            return if resolved.saw_symlink_in_home {
+                Err(SafetyError::SymlinkEscape(raw_display))
+            } else {
+                Err(SafetyError::DeniedPath(raw_display))
+            };
         }
 
-        match self.check_category_boundary(&mapped_lexical, category) {
-            CategoryBoundary::Allowed => {}
+        match self.check_category_boundary(&resolved.resolved, category) {
+            CategoryBoundary::Allowed => {
+                if resolved.intermediate_escaped {
+                    return Err(SafetyError::SymlinkEscape(raw_display));
+                }
+            }
             CategoryBoundary::RootDirectory => {
-                return Err(SafetyError::RootDirectoryNotAllowed(raw_display));
+                return if resolved.saw_symlink_in_home || resolved.intermediate_escaped {
+                    Err(SafetyError::SymlinkEscape(raw_display))
+                } else {
+                    Err(SafetyError::RootDirectoryNotAllowed(raw_display))
+                };
             }
             CategoryBoundary::Outside => {
-                return Err(SafetyError::OutsideAllowedRoot(raw_display));
+                return if resolved.saw_symlink_in_home || resolved.intermediate_escaped {
+                    Err(SafetyError::SymlinkEscape(raw_display))
+                } else {
+                    Err(SafetyError::OutsideAllowedRoot(raw_display))
+                };
             }
         }
 
-        let leaf_name = lexical
-            .file_name()
-            .ok_or_else(|| SafetyError::DeniedPath(raw_display.clone()))?;
-        let lexical_parent = lexical
-            .parent()
-            .ok_or_else(|| SafetyError::DeniedPath(raw_display.clone()))?;
-        let fs_parent = if matches!(path.components().next_back(), Some(Component::Normal(_))) {
-            path.parent().unwrap_or(lexical_parent)
-        } else {
-            lexical_parent
-        };
-
-        let canon_parent = match fs::canonicalize(fs_parent) {
-            Ok(canon) => canon,
-            Err(err) if err.kind() == io::ErrorKind::NotFound => {
-                self.detect_ancestor_symlink_escape_for_category(lexical_parent, category)?;
-                return Err(SafetyError::NotFound(raw_display));
-            }
-            Err(err) => return Err(SafetyError::Io(err.to_string())),
-        };
-
-        let canonical_leaf = canon_parent.join(leaf_name);
-
-        // Verify the canonicalized path did not escape into a denied or outside location.
-        if self.check_category_boundary(&canonical_leaf, category) != CategoryBoundary::Allowed {
-            return Err(SafetyError::SymlinkEscape(raw_display));
-        }
-        if self.is_hard_denied(&canonical_leaf) {
-            return Err(SafetyError::DeniedPath(raw_display));
+        if !resolved.exists {
+            return Err(SafetyError::NotFound(raw_display));
         }
 
-        let meta = match fs::symlink_metadata(&canonical_leaf) {
-            Ok(m) => m,
-            Err(err) if err.kind() == io::ErrorKind::NotFound => {
-                return Err(SafetyError::NotFound(raw_display));
-            }
-            Err(err) => return Err(SafetyError::Io(err.to_string())),
-        };
-
+        let meta = resolved
+            .leaf_meta
+            .ok_or_else(|| SafetyError::NotFound(raw_display.clone()))?;
         let is_symlink = meta.file_type().is_symlink();
         if is_symlink {
-            let resolved_target = resolve_symlink_target_chain(&canonical_leaf)?;
-            if self.is_hard_denied(&resolved_target)
-                || self.check_category_boundary(&resolved_target, category)
+            let target_resolved =
+                self.resolve_path_on_disk(&resolved.resolved, true, &raw_display, |p| {
+                    self.is_allowed_category_intermediate(p, category)
+                })?;
+            if target_resolved.intermediate_escaped
+                || self.is_hard_denied(&target_resolved.resolved)
+                || self.check_category_boundary(&target_resolved.resolved, category)
                     != CategoryBoundary::Allowed
             {
                 return Err(SafetyError::SymlinkEscape(raw_display));
@@ -284,12 +378,12 @@ impl SafetyGuard for MacOsSafetyGuard {
         let size_bytes = if is_symlink {
             meta.len()
         } else {
-            compute_entry_size(&canonical_leaf, &meta)
+            compute_entry_size(&resolved.resolved, &meta)
         };
 
         Ok(ValidatedPath {
             original_path: path.to_path_buf(),
-            canonical_path: canonical_leaf,
+            canonical_path: resolved.resolved,
             category: Some(category),
             is_symlink,
             is_dir,
@@ -303,59 +397,64 @@ impl SafetyGuard for MacOsSafetyGuard {
             return Err(SafetyError::OutsideAllowedRoot(raw_display));
         }
 
-        let lexical = normalize_lexical(path);
-        let mapped_lexical = self.map_home(&lexical);
-
-        if self.is_hard_denied(&mapped_lexical) {
-            return Err(SafetyError::DeniedPath(raw_display));
-        }
-
         let expected_dir = self.home_dir.join("Library/LaunchAgents");
-        if mapped_lexical == expected_dir {
-            return Err(SafetyError::RootDirectoryNotAllowed(raw_display));
-        }
-        if mapped_lexical.starts_with(Path::new("/Library")) {
-            return Err(SafetyError::OutsideAllowedRoot(raw_display));
-        }
-        if mapped_lexical.parent() != Some(expected_dir.as_path()) {
-            return Err(SafetyError::OutsideAllowedRoot(raw_display));
+        let resolved = self.resolve_path_on_disk(path, false, &raw_display, |p| {
+            !self.is_hard_denied(p) && p.starts_with(&expected_dir)
+        })?;
+
+        if self.is_hard_denied(&resolved.resolved) {
+            return if resolved.saw_symlink_in_home {
+                Err(SafetyError::SymlinkEscape(raw_display))
+            } else {
+                Err(SafetyError::DeniedPath(raw_display))
+            };
         }
 
-        if mapped_lexical.extension().and_then(|e| e.to_str()) != Some("plist") {
-            return Err(SafetyError::InvalidExtension(raw_display));
+        if resolved.resolved == expected_dir {
+            return if resolved.saw_symlink_in_home || resolved.intermediate_escaped {
+                Err(SafetyError::SymlinkEscape(raw_display))
+            } else {
+                Err(SafetyError::RootDirectoryNotAllowed(raw_display))
+            };
         }
 
-        let raw_launch_agents = self.raw_home_dir.join("Library/LaunchAgents");
-        let canon_dir = match fs::canonicalize(&raw_launch_agents) {
-            Ok(canon) => canon,
-            Err(err) if err.kind() == io::ErrorKind::NotFound => {
-                return Err(SafetyError::NotFound(raw_display));
-            }
-            Err(err) => return Err(SafetyError::Io(err.to_string())),
-        };
-        if canon_dir != expected_dir {
+        if resolved.resolved.parent() != Some(expected_dir.as_path()) {
+            return if resolved.saw_symlink_in_home || resolved.intermediate_escaped {
+                Err(SafetyError::SymlinkEscape(raw_display))
+            } else {
+                Err(SafetyError::OutsideAllowedRoot(raw_display))
+            };
+        }
+
+        if resolved.intermediate_escaped {
             return Err(SafetyError::SymlinkEscape(raw_display));
         }
 
-        let leaf_name = lexical
-            .file_name()
-            .ok_or_else(|| SafetyError::OutsideAllowedRoot(raw_display.clone()))?;
-        let canonical_leaf = canon_dir.join(leaf_name);
+        if resolved.resolved.extension().and_then(|e| e.to_str()) != Some("plist") {
+            return Err(SafetyError::InvalidExtension(raw_display));
+        }
 
-        let meta = match fs::symlink_metadata(&canonical_leaf) {
-            Ok(m) => m,
-            Err(err) if err.kind() == io::ErrorKind::NotFound => {
-                return Err(SafetyError::NotFound(raw_display));
-            }
-            Err(err) => return Err(SafetyError::Io(err.to_string())),
-        };
+        if !resolved.exists {
+            return Err(SafetyError::NotFound(raw_display));
+        }
 
+        let meta = resolved
+            .leaf_meta
+            .ok_or_else(|| SafetyError::NotFound(raw_display.clone()))?;
         let is_symlink = meta.file_type().is_symlink();
         if is_symlink {
-            let resolved_target = resolve_symlink_target_chain(&canonical_leaf)?;
-            if self.is_hard_denied(&resolved_target)
-                || resolved_target.parent() != Some(expected_dir.as_path())
-                || resolved_target.extension().and_then(|e| e.to_str()) != Some("plist")
+            let target_resolved =
+                self.resolve_path_on_disk(&resolved.resolved, true, &raw_display, |p| {
+                    !self.is_hard_denied(p) && p.starts_with(&expected_dir)
+                })?;
+            if target_resolved.intermediate_escaped
+                || self.is_hard_denied(&target_resolved.resolved)
+                || target_resolved.resolved.parent() != Some(expected_dir.as_path())
+                || target_resolved
+                    .resolved
+                    .extension()
+                    .and_then(|e| e.to_str())
+                    != Some("plist")
             {
                 return Err(SafetyError::SymlinkEscape(raw_display));
             }
@@ -365,7 +464,7 @@ impl SafetyGuard for MacOsSafetyGuard {
 
         Ok(ValidatedPath {
             original_path: path.to_path_buf(),
-            canonical_path: canonical_leaf,
+            canonical_path: resolved.resolved,
             category: None,
             is_symlink,
             is_dir: false,
@@ -374,11 +473,33 @@ impl SafetyGuard for MacOsSafetyGuard {
     }
 }
 
+#[derive(Debug, Clone)]
+enum QueueItem {
+    Segment(OsString),
+    Checkpoint { from_inside_home: bool },
+}
+
+struct ResolvedPath {
+    resolved: PathBuf,
+    exists: bool,
+    leaf_meta: Option<Metadata>,
+    saw_symlink_in_home: bool,
+    intermediate_escaped: bool,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum CategoryBoundary {
     Allowed,
     RootDirectory,
     Outside,
+}
+
+fn is_symlink_loop_error(err: &io::Error) -> bool {
+    #[cfg(target_os = "macos")]
+    const ELOOP: i32 = 62;
+    #[cfg(not(target_os = "macos"))]
+    const ELOOP: i32 = 40;
+    err.raw_os_error() == Some(ELOOP)
 }
 
 fn check_strict_descendant(candidate: &Path, root: &Path) -> CategoryBoundary {
@@ -459,48 +580,6 @@ fn resolve_with_existing_ancestors(path: &Path) -> PathBuf {
         cursor = parent;
     }
     normalized
-}
-
-fn resolve_symlink_target_chain(link_path: &Path) -> Result<PathBuf, SafetyError> {
-    let mut current = link_path.to_path_buf();
-    let mut visited = HashSet::new();
-
-    for _ in 0..MAX_SYMLINK_HOPS {
-        if !visited.insert(current.clone()) {
-            return Err(SafetyError::SymlinkEscape(link_path.display().to_string()));
-        }
-
-        match fs::symlink_metadata(&current) {
-            Ok(meta) if meta.file_type().is_symlink() => {
-                let target = fs::read_link(&current).map_err(|e| SafetyError::Io(e.to_string()))?;
-                let next = if target.is_absolute() {
-                    normalize_lexical(&target)
-                } else {
-                    let parent = current.parent().unwrap_or_else(|| Path::new("/"));
-                    normalize_lexical(&parent.join(target))
-                };
-                current = resolve_with_existing_ancestors_without_leaf(&next);
-            }
-            Ok(_) => {
-                return fs::canonicalize(&current).map_err(|e| SafetyError::Io(e.to_string()));
-            }
-            Err(err) if err.kind() == io::ErrorKind::NotFound => {
-                return Ok(resolve_with_existing_ancestors(&current));
-            }
-            Err(err) => return Err(SafetyError::Io(err.to_string())),
-        }
-    }
-
-    Err(SafetyError::SymlinkEscape(link_path.display().to_string()))
-}
-
-fn resolve_with_existing_ancestors_without_leaf(path: &Path) -> PathBuf {
-    let normalized = normalize_lexical(path);
-    if let (Some(parent), Some(leaf)) = (normalized.parent(), normalized.file_name()) {
-        resolve_with_existing_ancestors(parent).join(leaf)
-    } else {
-        normalized
-    }
 }
 
 fn compute_entry_size(path: &Path, root_meta: &Metadata) -> u64 {

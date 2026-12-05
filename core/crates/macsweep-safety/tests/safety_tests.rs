@@ -324,3 +324,240 @@ fn test_validate_user_launch_agent_enforces_boundaries() {
         Err(SafetyError::RootDirectoryNotAllowed(_))
     ));
 }
+
+#[test]
+fn test_rejects_parent_dir_traversal_after_escaping_symlink() {
+    let temp = TempDir::new().expect("create temp home");
+    let home = temp.path().to_path_buf();
+    let caches_root = home.join("Library/Caches");
+    let sub_dir = caches_root.join("sub");
+    let secret_dir = home.join("Documents/secret_dir");
+
+    fs::create_dir_all(&sub_dir).unwrap();
+    fs::create_dir_all(&secret_dir).unwrap();
+    fs::write(caches_root.join("victim.txt"), b"keep").unwrap();
+
+    let evil_link = caches_root.join("evil_link");
+    unix_symlink(&secret_dir, &evil_link).unwrap();
+
+    let sub_evil_link = sub_dir.join("evil_link");
+    unix_symlink(&secret_dir, &sub_evil_link).unwrap();
+
+    let guard = MacOsSafetyGuard::new(home.clone(), vec![]);
+
+    // Trailing `..` after an escaping symlink must not fold lexically back into Caches/sub.
+    assert!(matches!(
+        guard.validate(&sub_evil_link.join(".."), JunkCategory::UserCaches),
+        Err(SafetyError::SymlinkEscape(_))
+    ));
+
+    // Missing path behind `evil_link/..` must still detect the symlink escape.
+    assert!(matches!(
+        guard.validate(
+            &evil_link.join("../missing/file.txt"),
+            JunkCategory::UserCaches
+        ),
+        Err(SafetyError::SymlinkEscape(_))
+    ));
+
+    // Escaping via `evil_link` and traversing `..` back into Caches must be rejected.
+    assert!(matches!(
+        guard.validate(
+            &evil_link.join("../../Library/Caches/victim.txt"),
+            JunkCategory::UserCaches
+        ),
+        Err(SafetyError::SymlinkEscape(_))
+    ));
+}
+
+#[test]
+fn test_rejects_relative_symlink_target_traversing_escaping_symlink() {
+    let temp = TempDir::new().expect("create temp home");
+    let home = temp.path().to_path_buf();
+    let caches_root = home.join("Library/Caches");
+    let secret_dir = home.join("Documents/secret_dir");
+
+    fs::create_dir_all(&caches_root).unwrap();
+    fs::create_dir_all(&secret_dir).unwrap();
+    fs::write(home.join("Documents/secret.txt"), b"top-secret").unwrap();
+
+    let evil_link = caches_root.join("evil_link");
+    unix_symlink(&secret_dir, &evil_link).unwrap();
+
+    let tricky_link = caches_root.join("tricky_link");
+    unix_symlink("evil_link/../secret.txt", &tricky_link).unwrap();
+
+    let guard = MacOsSafetyGuard::new(home, vec![]);
+    assert!(matches!(
+        guard.validate(&tricky_link, JunkCategory::UserCaches),
+        Err(SafetyError::SymlinkEscape(_))
+    ));
+}
+
+#[test]
+fn test_rejects_symlink_loops_as_symlink_escape() {
+    let temp = TempDir::new().expect("create temp home");
+    let home = temp.path().to_path_buf();
+    let caches_root = home.join("Library/Caches");
+    let launch_agents = home.join("Library/LaunchAgents");
+
+    fs::create_dir_all(&caches_root).unwrap();
+    fs::create_dir_all(&launch_agents).unwrap();
+
+    let loop_a = caches_root.join("loop_a");
+    let loop_b = caches_root.join("loop_b");
+    unix_symlink(&loop_b, &loop_a).unwrap();
+    unix_symlink(&loop_a, &loop_b).unwrap();
+
+    let loop_dir = caches_root.join("loop_dir");
+    unix_symlink(&loop_dir, &loop_dir).unwrap();
+
+    let loop_plist = launch_agents.join("loop.plist");
+    unix_symlink(&loop_plist, &loop_plist).unwrap();
+
+    let guard = MacOsSafetyGuard::new(home, vec![]);
+
+    assert!(matches!(
+        guard.validate(&loop_a, JunkCategory::UserCaches),
+        Err(SafetyError::SymlinkEscape(_))
+    ));
+    assert!(matches!(
+        guard.validate(&loop_dir.join("file.txt"), JunkCategory::UserCaches),
+        Err(SafetyError::SymlinkEscape(_))
+    ));
+    assert!(matches!(
+        guard.validate_user_launch_agent(&loop_plist),
+        Err(SafetyError::SymlinkEscape(_))
+    ));
+}
+
+#[test]
+fn test_rejects_not_found_with_escaping_symlink_under_canonical_home() {
+    let temp = TempDir::new().expect("create temp home");
+    let raw_home = temp.path().to_path_buf();
+    let canon_home = fs::canonicalize(&raw_home).expect("canonicalize temp home");
+    let caches_root = canon_home.join("Library/Caches");
+    let secret_dir = canon_home.join("Documents/secret_dir");
+
+    fs::create_dir_all(&caches_root).unwrap();
+    fs::create_dir_all(&secret_dir).unwrap();
+
+    let evil_link = caches_root.join("evil_link");
+    unix_symlink(&secret_dir, &evil_link).unwrap();
+
+    // Guard constructed with raw TempDir path (/var/folders/...) queried with canonical path (/private/var/folders/...).
+    let guard_raw = MacOsSafetyGuard::new(raw_home, vec![]);
+    assert!(matches!(
+        guard_raw.validate(
+            &evil_link.join("nonexistent/file.txt"),
+            JunkCategory::UserCaches
+        ),
+        Err(SafetyError::SymlinkEscape(_))
+    ));
+
+    let guard_canon = MacOsSafetyGuard::new(canon_home, vec![]);
+    assert!(matches!(
+        guard_canon.validate(
+            &evil_link.join("nonexistent/file.txt"),
+            JunkCategory::UserCaches
+        ),
+        Err(SafetyError::SymlinkEscape(_))
+    ));
+}
+
+#[test]
+fn test_rejects_launch_agent_parent_dir_and_escaping_library_symlink() {
+    let temp = TempDir::new().expect("create temp home");
+    let home = temp.path().to_path_buf();
+    let launch_agents = home.join("Library/LaunchAgents");
+    let secret_dir = home.join("Documents/secret_dir");
+
+    fs::create_dir_all(&launch_agents).unwrap();
+    fs::create_dir_all(&secret_dir).unwrap();
+    fs::write(home.join("Documents/evil.plist"), b"<plist/>").unwrap();
+
+    let sub_link = launch_agents.join("sub");
+    unix_symlink(&secret_dir, &sub_link).unwrap();
+
+    let guard = MacOsSafetyGuard::new(home, vec![]);
+    assert!(matches!(
+        guard.validate_user_launch_agent(&sub_link.join("../evil.plist")),
+        Err(SafetyError::SymlinkEscape(_))
+    ));
+
+    // Separate temp home where ~/Library itself is a symlink escaping to ~/Documents
+    // and ~/Documents/LaunchAgents does not exist.
+    let temp2 = TempDir::new().expect("create second temp home");
+    let home2 = temp2.path().to_path_buf();
+    let docs2 = home2.join("Documents");
+    fs::create_dir_all(&docs2).unwrap();
+    unix_symlink(&docs2, home2.join("Library")).unwrap();
+
+    let guard2 = MacOsSafetyGuard::new(home2.clone(), vec![]);
+    assert!(matches!(
+        guard2.validate_user_launch_agent(&home2.join("Library/LaunchAgents/com.foo.plist")),
+        Err(SafetyError::SymlinkEscape(_))
+    ));
+}
+
+#[test]
+fn test_rejects_root_directories_across_all_categories() {
+    let temp = TempDir::new().expect("create temp home");
+    let home = temp.path().to_path_buf();
+
+    let dev_roots = [
+        "Library/Developer/Xcode/DerivedData",
+        "Library/Developer/Xcode/Archives",
+        "Library/Developer/CoreSimulator/Caches",
+        "Library/Caches/Homebrew",
+        "Library/Caches/pip",
+        ".cargo/registry/cache",
+        ".npm/_cacache",
+        ".bun/install/cache",
+    ];
+    for rel in dev_roots {
+        fs::create_dir_all(home.join(rel)).unwrap();
+    }
+
+    let other_roots = [
+        ("Library/Logs", JunkCategory::UserLogs),
+        ("Library/Application Support", JunkCategory::AppLeftovers),
+        ("Library/Preferences", JunkCategory::AppLeftovers),
+        ("Library/Containers", JunkCategory::AppLeftovers),
+        (
+            "Library/Saved Application State",
+            JunkCategory::AppLeftovers,
+        ),
+        ("Library/HTTPStorages", JunkCategory::AppLeftovers),
+        ("Library/WebKit", JunkCategory::AppLeftovers),
+        ("Downloads", JunkCategory::LargeAndOldFiles),
+        ("Desktop", JunkCategory::LargeAndOldFiles),
+        ("Documents", JunkCategory::LargeAndOldFiles),
+        ("Movies", JunkCategory::LargeAndOldFiles),
+    ];
+    for (rel, _) in other_roots {
+        fs::create_dir_all(home.join(rel)).unwrap();
+    }
+
+    let guard = MacOsSafetyGuard::new(home.clone(), vec![]);
+
+    for rel in dev_roots {
+        assert!(
+            matches!(
+                guard.validate(&home.join(rel), JunkCategory::DevJunk),
+                Err(SafetyError::RootDirectoryNotAllowed(_))
+            ),
+            "DevJunk root {rel} should be rejected"
+        );
+    }
+
+    for (rel, category) in other_roots {
+        assert!(
+            matches!(
+                guard.validate(&home.join(rel), category),
+                Err(SafetyError::RootDirectoryNotAllowed(_))
+            ),
+            "category {category:?} root {rel} should be rejected"
+        );
+    }
+}
