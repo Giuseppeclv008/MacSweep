@@ -1,0 +1,326 @@
+use std::fs;
+use std::os::unix::fs::symlink as unix_symlink;
+use std::path::PathBuf;
+
+use macsweep_domain::models::{AuditLogEntry, AuditOutcome, JunkCategory, SafetyError};
+use macsweep_domain::ports::{AuditLogSink, SafetyGuard};
+use macsweep_safety::{JsonlAuditLogSink, MacOsSafetyGuard};
+use tempfile::TempDir;
+
+#[test]
+fn test_rejects_hard_denied_and_root_dirs() {
+    let temp = TempDir::new().expect("create temp home");
+    let home = temp.path().to_path_buf();
+    let caches_root = home.join("Library/Caches");
+    let logs_macsweep = home.join("Library/Logs/MacSweep");
+    let ssh_dir = home.join(".ssh");
+    let keychains_dir = home.join("Library/Keychains");
+    let trash_root = home.join(".Trash");
+    let protected_app = home.join("Applications/ProtectedApp.app");
+
+    fs::create_dir_all(&caches_root).unwrap();
+    fs::create_dir_all(&logs_macsweep).unwrap();
+    fs::create_dir_all(&ssh_dir).unwrap();
+    fs::create_dir_all(&keychains_dir).unwrap();
+    fs::create_dir_all(&trash_root).unwrap();
+    fs::create_dir_all(&protected_app).unwrap();
+    fs::write(ssh_dir.join("id_ed25519"), b"secret").unwrap();
+    fs::write(keychains_dir.join("login.keychain-db"), b"keychain").unwrap();
+    fs::write(logs_macsweep.join("cleanup-2026-12-05.log"), b"{}\n").unwrap();
+
+    let guard = MacOsSafetyGuard::new(home.clone(), vec![protected_app.clone()]);
+
+    assert!(matches!(
+        guard.validate(PathBuf::from("/").as_path(), JunkCategory::UserCaches),
+        Err(SafetyError::DeniedPath(_))
+    ));
+    assert!(matches!(
+        guard.validate(PathBuf::from("/System").as_path(), JunkCategory::UserCaches),
+        Err(SafetyError::DeniedPath(_))
+    ));
+    assert!(matches!(
+        guard.validate(
+            PathBuf::from("/Applications/Foo.app").as_path(),
+            JunkCategory::AppLeftovers
+        ),
+        Err(SafetyError::DeniedPath(_))
+    ));
+    assert!(matches!(
+        guard.validate(&ssh_dir.join("id_ed25519"), JunkCategory::LargeAndOldFiles),
+        Err(SafetyError::DeniedPath(_))
+    ));
+    assert!(matches!(
+        guard.validate(
+            &keychains_dir.join("login.keychain-db"),
+            JunkCategory::AppLeftovers
+        ),
+        Err(SafetyError::DeniedPath(_))
+    ));
+    assert!(matches!(
+        guard.validate(
+            &logs_macsweep.join("cleanup-2026-12-05.log"),
+            JunkCategory::UserLogs
+        ),
+        Err(SafetyError::DeniedPath(_))
+    ));
+    assert!(matches!(
+        guard.validate(&protected_app, JunkCategory::LargeAndOldFiles),
+        Err(SafetyError::DeniedPath(_))
+    ));
+    assert!(matches!(
+        guard.validate(&caches_root, JunkCategory::UserCaches),
+        Err(SafetyError::RootDirectoryNotAllowed(_))
+    ));
+    assert!(matches!(
+        guard.validate(&trash_root, JunkCategory::UserTrash),
+        Err(SafetyError::RootDirectoryNotAllowed(_))
+    ));
+
+    // Path inside ~/Library/Caches cannot be validated under AppLeftovers.
+    let cache_item = caches_root.join("com.example.app");
+    fs::create_dir_all(&cache_item).unwrap();
+    assert!(matches!(
+        guard.validate(&cache_item, JunkCategory::AppLeftovers),
+        Err(SafetyError::OutsideAllowedRoot(_))
+    ));
+}
+
+#[test]
+fn test_rejects_symlink_escaping_allowed_root() {
+    let temp = TempDir::new().expect("create temp home");
+    let home = temp.path().to_path_buf();
+    let caches_root = home.join("Library/Caches");
+    let secret_dir = home.join("Documents/secret_dir");
+    let ssh_dir = home.join(".ssh");
+
+    fs::create_dir_all(&caches_root).unwrap();
+    fs::create_dir_all(&secret_dir).unwrap();
+    fs::create_dir_all(&ssh_dir).unwrap();
+    fs::write(secret_dir.join("file.txt"), b"private").unwrap();
+    fs::write(ssh_dir.join("id_ed25519"), b"private-key").unwrap();
+
+    let evil_link = caches_root.join("evil_link");
+    unix_symlink(&secret_dir, &evil_link).unwrap();
+
+    let ssh_link = caches_root.join("ssh_link");
+    unix_symlink(&ssh_dir, &ssh_link).unwrap();
+
+    let guard = MacOsSafetyGuard::new(home.clone(), vec![]);
+
+    assert!(matches!(
+        guard.validate(&evil_link.join("file.txt"), JunkCategory::UserCaches),
+        Err(SafetyError::SymlinkEscape(_))
+    ));
+    assert!(matches!(
+        guard.validate(&evil_link, JunkCategory::UserCaches),
+        Err(SafetyError::SymlinkEscape(_))
+    ));
+    assert!(matches!(
+        guard.validate(&ssh_link.join("id_ed25519"), JunkCategory::UserCaches),
+        Err(SafetyError::SymlinkEscape(_))
+    ));
+
+    // Also reject `..` traversal across an ancestor symlink (`evil_link/../secret.txt`).
+    fs::write(home.join("Documents/secret.txt"), b"top-secret").unwrap();
+    assert!(matches!(
+        guard.validate(&evil_link.join("../secret.txt"), JunkCategory::UserCaches),
+        Err(SafetyError::SymlinkEscape(_))
+    ));
+}
+
+#[test]
+fn test_allows_direct_symlink_inside_allowed_root_without_following() {
+    let temp = TempDir::new().expect("create temp home");
+    let home = temp.path().to_path_buf();
+    let caches_root = home.join("Library/Caches");
+    let target_dir = caches_root.join("real_target_dir");
+
+    fs::create_dir_all(&target_dir).unwrap();
+    fs::write(target_dir.join("payload.bin"), vec![1_u8; 256]).unwrap();
+
+    let local_link = caches_root.join("local_link");
+    unix_symlink(&target_dir, &local_link).unwrap();
+
+    let guard = MacOsSafetyGuard::new(home.clone(), vec![]);
+    let validated = guard
+        .validate(&local_link, JunkCategory::UserCaches)
+        .expect("direct symlink inside allowed root should validate");
+
+    assert!(validated.is_symlink);
+    assert!(!validated.is_dir);
+    assert_eq!(validated.category, Some(JunkCategory::UserCaches));
+    assert_eq!(
+        validated.canonical_path,
+        fs::canonicalize(&caches_root).unwrap().join("local_link")
+    );
+}
+
+#[test]
+fn test_audit_log_appends_jsonl_to_daily_file() {
+    let temp = TempDir::new().expect("create temp log dir");
+    let log_dir = temp.path().join("Logs/MacSweep");
+    let sink = JsonlAuditLogSink::new(log_dir.clone());
+
+    let log_path_str = sink
+        .current_log_path()
+        .expect("JsonlAuditLogSink should expose active daily log path");
+    assert!(log_path_str.contains("cleanup-"));
+    assert!(log_path_str.ends_with(".log"));
+
+    let entry1 = AuditLogEntry {
+        timestamp: None,
+        timestamp_epoch_s: 1_764_950_400,
+        dry_run: true,
+        action: "clean".to_string(),
+        category: Some(JunkCategory::UserCaches),
+        path: "/Users/test/Library/Caches/com.example.app".to_string(),
+        bytes: 4096,
+        outcome: AuditOutcome::DryRun,
+        error: None,
+    };
+    let entry2 = AuditLogEntry {
+        timestamp: None,
+        timestamp_epoch_s: 1_764_950_405,
+        dry_run: false,
+        action: "clean".to_string(),
+        category: Some(JunkCategory::UserCaches),
+        path: "/Users/test/Library/Caches/com.example.app".to_string(),
+        bytes: 4096,
+        outcome: AuditOutcome::Succeeded,
+        error: None,
+    };
+
+    sink.record(&entry1).expect("record first entry");
+    sink.record(&entry2).expect("record second entry");
+
+    let contents = fs::read_to_string(&log_path_str).expect("read daily audit log");
+    let lines: Vec<&str> = contents.lines().collect();
+    assert_eq!(lines.len(), 2);
+
+    let parsed1: AuditLogEntry = serde_json::from_str(lines[0]).expect("valid JSON line 1");
+    let parsed2: AuditLogEntry = serde_json::from_str(lines[1]).expect("valid JSON line 2");
+    assert_eq!(parsed1.outcome, AuditOutcome::DryRun);
+    assert!(parsed1.timestamp.is_some());
+    assert_eq!(parsed2.outcome, AuditOutcome::Succeeded);
+    assert_eq!(parsed2.bytes, 4096);
+}
+
+#[test]
+fn test_allows_valid_category_targets_and_sums_directory_bytes() {
+    let temp = TempDir::new().expect("create temp home");
+    let home = temp.path().to_path_buf();
+
+    let brew_cache = home.join("Library/Caches/Homebrew/pkg.tar.gz");
+    let xcode_archive = home.join("Library/Developer/Xcode/Archives/app.xcarchive");
+    let user_log = home.join("Library/Logs/OldApp/run.log");
+    let app_leftover = home.join("Library/Application Support/DeadApp");
+    let large_file = home.join("Downloads/big.dmg");
+    let trash_item = home.join(".Trash/stale.zip");
+
+    fs::create_dir_all(brew_cache.parent().unwrap()).unwrap();
+    fs::create_dir_all(&xcode_archive).unwrap();
+    fs::create_dir_all(user_log.parent().unwrap()).unwrap();
+    fs::create_dir_all(&app_leftover).unwrap();
+    fs::create_dir_all(large_file.parent().unwrap()).unwrap();
+    fs::create_dir_all(trash_item.parent().unwrap()).unwrap();
+
+    fs::write(&brew_cache, vec![0_u8; 100]).unwrap();
+    fs::write(xcode_archive.join("Info.plist"), vec![0_u8; 50]).unwrap();
+    fs::write(&user_log, vec![0_u8; 75]).unwrap();
+    fs::write(app_leftover.join("a.db"), vec![0_u8; 120]).unwrap();
+    fs::write(app_leftover.join("b.db"), vec![0_u8; 80]).unwrap();
+    fs::write(&large_file, vec![0_u8; 300]).unwrap();
+    fs::write(&trash_item, vec![0_u8; 40]).unwrap();
+
+    let guard = MacOsSafetyGuard::new(home.clone(), vec![]);
+
+    let v_brew = guard.validate(&brew_cache, JunkCategory::DevJunk).unwrap();
+    assert_eq!(v_brew.size_bytes, 100);
+    assert!(!v_brew.is_dir);
+
+    let v_archive = guard
+        .validate(&xcode_archive, JunkCategory::DevJunk)
+        .unwrap();
+    assert_eq!(v_archive.size_bytes, 50);
+    assert!(v_archive.is_dir);
+
+    let v_log = guard.validate(&user_log, JunkCategory::UserLogs).unwrap();
+    assert_eq!(v_log.size_bytes, 75);
+
+    let v_leftover = guard
+        .validate(&app_leftover, JunkCategory::AppLeftovers)
+        .unwrap();
+    assert!(v_leftover.is_dir);
+    assert_eq!(v_leftover.size_bytes, 200);
+
+    let v_large = guard
+        .validate(&large_file, JunkCategory::LargeAndOldFiles)
+        .unwrap();
+    assert_eq!(v_large.size_bytes, 300);
+
+    let v_trash = guard
+        .validate(&trash_item, JunkCategory::UserTrash)
+        .unwrap();
+    assert_eq!(v_trash.size_bytes, 40);
+}
+
+#[test]
+fn test_validate_user_launch_agent_enforces_boundaries() {
+    let temp = TempDir::new().expect("create temp home");
+    let home = temp.path().to_path_buf();
+    let launch_agents = home.join("Library/LaunchAgents");
+    let nested = launch_agents.join("nested");
+    let docs = home.join("Documents");
+
+    fs::create_dir_all(&nested).unwrap();
+    fs::create_dir_all(&docs).unwrap();
+
+    let valid_plist = launch_agents.join("com.example.agent.plist");
+    let wrong_ext = launch_agents.join("com.example.script.sh");
+    let nested_plist = nested.join("com.example.nested.plist");
+    let doc_plist = docs.join("external.plist");
+    let escape_plist = launch_agents.join("escape.plist");
+
+    fs::write(&valid_plist, b"<plist/>").unwrap();
+    fs::write(&wrong_ext, b"#!/bin/sh").unwrap();
+    fs::write(&nested_plist, b"<plist/>").unwrap();
+    fs::write(&doc_plist, b"<plist/>").unwrap();
+    unix_symlink(&doc_plist, &escape_plist).unwrap();
+
+    let guard = MacOsSafetyGuard::new(home.clone(), vec![]);
+
+    let ok = guard
+        .validate_user_launch_agent(&valid_plist)
+        .expect("valid user LaunchAgent plist should pass");
+    assert_eq!(ok.category, None);
+    assert!(!ok.is_symlink);
+
+    assert!(matches!(
+        guard.validate_user_launch_agent(&wrong_ext),
+        Err(SafetyError::InvalidExtension(_))
+    ));
+    assert!(matches!(
+        guard.validate_user_launch_agent(&nested_plist),
+        Err(SafetyError::OutsideAllowedRoot(_))
+    ));
+    assert!(matches!(
+        guard.validate_user_launch_agent(
+            PathBuf::from("/Library/LaunchAgents/com.foo.plist").as_path()
+        ),
+        Err(SafetyError::OutsideAllowedRoot(_))
+    ));
+    assert!(matches!(
+        guard.validate_user_launch_agent(
+            PathBuf::from("/Library/LaunchDaemons/com.foo.plist").as_path()
+        ),
+        Err(SafetyError::OutsideAllowedRoot(_))
+    ));
+    assert!(matches!(
+        guard.validate_user_launch_agent(&escape_plist),
+        Err(SafetyError::SymlinkEscape(_))
+    ));
+    assert!(matches!(
+        guard.validate_user_launch_agent(&launch_agents),
+        Err(SafetyError::RootDirectoryNotAllowed(_))
+    ));
+}

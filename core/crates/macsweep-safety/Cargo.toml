@@ -1,0 +1,12 @@
+[package]
+name = "macsweep-safety"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+macsweep-domain = { path = "../macsweep-domain" }
+serde_json = "1"
+time = { version = "0.3", features = ["formatting", "macros"] }
+
+[dev-dependencies]
+tempfile = "3"

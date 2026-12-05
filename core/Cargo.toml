@@ -2,6 +2,7 @@
 resolver = "2"
 members = [
     "crates/macsweep-domain",
+    "crates/macsweep-safety",
 ]
 
 [workspace.package]
