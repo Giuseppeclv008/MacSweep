@@ -34,7 +34,7 @@ public final class TelemetryStore {
         storagePurgeableProvider: any StoragePurgeableProvider,
         bluetoothProvider: any BluetoothDeviceProvider,
         locationPermissionProvider: any LocationPermissionProvider,
-        workspaceActions: any WorkspaceActionsProvider = MacOSWorkspaceActionsProvider(),
+        workspaceActions: any WorkspaceActionsProvider,
         fullInterval: Duration = .seconds(2),
         minimalInterval: Duration = .seconds(15),
         startImmediately: Bool = true

@@ -467,6 +467,115 @@ struct StoreBehaviorTests {
         #expect(store.cleanReport?.bytesFreed == 300)
         #expect(store.selectedItemIDs.isEmpty)
     }
+
+    @Test("executeClean rejects unconfirmed UserTrash selection before invoking LocalAuthenticator")
+    func testExecuteCleanRejectsUnconfirmedUserTrashBeforeAuth() async {
+        let engine = MockCoreEngineClient()
+        let auth = MockLocalAuthenticator(results: [true])
+        await engine.setScanPollSequence([
+            TestFixtures.completedScanPoll(
+                scanId: 92,
+                junkGroups: [
+                    JunkCategoryGroup(
+                        category: .userCaches,
+                        items: [TestFixtures.junkItem(id: "cache:1", path: "/Users/test/Library/Caches/demo", sizeBytes: 100, defaultSelected: true)]
+                    ),
+                    JunkCategoryGroup(
+                        category: .userTrash,
+                        items: [TestFixtures.junkItem(id: "trash:1", path: "/Users/test/.Trash/old.zip", sizeBytes: 200, defaultSelected: false)]
+                    ),
+                ]
+            )
+        ])
+
+        let store = SmartScanStore(engine: engine, authenticator: auth, pollInterval: .milliseconds(5))
+        await store.startSmartScan()
+        store.toggleItemSelection("trash:1")
+        #expect(store.hasSelectedUserTrash)
+
+        await store.executeClean(confirmPermanentTrash: false)
+
+        #expect(await auth.recordedReasons.isEmpty)
+        #expect(await engine.cleanRequests.isEmpty)
+        #expect(store.errorMessage == "Conferma prima l'eliminazione definitiva del Cestino.")
+        #expect(store.phase == .review)
+    }
+
+    @Test("Concurrent executeClean and disableUserAgent calls do not stack auth or mutations while suspended")
+    func testConcurrentExecuteCleanAndDisableUserAgentPreventReentrancyDuringAuth() async throws {
+        let userAgent = TestFixtures.securityFinding(
+            id: "sec:agent:reentrant",
+            kind: .launchAgent,
+            path: "/Users/test/Library/LaunchAgents/com.example.reentrant.plist",
+            canDisableUserAgent: true
+        )
+
+        // 1. Concurrent executeClean & startSmartScan while LocalAuthenticator is suspended
+        let engine1 = MockCoreEngineClient()
+        let auth1 = SuspendingLocalAuthenticator()
+        await engine1.setScanPollSequence([
+            TestFixtures.completedScanPoll(
+                scanId: 93,
+                junkGroups: [
+                    JunkCategoryGroup(
+                        category: .userCaches,
+                        items: [TestFixtures.junkItem(id: "cache:1", path: "/Users/test/Library/Caches/demo", defaultSelected: true)]
+                    )
+                ],
+                securityFindings: [userAgent]
+            )
+        ])
+
+        let store1 = SmartScanStore(engine: engine1, authenticator: auth1, pollInterval: .milliseconds(5))
+        await store1.startSmartScan()
+        #expect(store1.phase == .review)
+
+        let cleanTask1 = Task { await store1.executeClean(confirmPermanentTrash: false) }
+        try await waitUntil {
+            await auth1.isSuspended
+        }
+
+        let cleanTask2 = Task { await store1.executeClean(confirmPermanentTrash: false) }
+        let scanTaskDuringAuth = Task { await store1.startSmartScan() }
+        await cleanTask2.value
+        await scanTaskDuringAuth.value
+
+        #expect(await auth1.recordedReasons.count == 1)
+        #expect(store1.phase == .review)
+        #expect(await engine1.cleanRequests.isEmpty)
+
+        await auth1.resume(returning: true)
+        await cleanTask1.value
+
+        #expect(await engine1.cleanRequests.count == 1)
+        #expect(store1.phase == .summary)
+
+        // 2. Concurrent disableUserAgent for the same finding while LocalAuthenticator is suspended
+        let engine2 = MockCoreEngineClient()
+        let auth2 = SuspendingLocalAuthenticator()
+        await engine2.setScanPollSequence([
+            TestFixtures.completedScanPoll(scanId: 94, securityFindings: [userAgent])
+        ])
+
+        let store2 = SmartScanStore(engine: engine2, authenticator: auth2, pollInterval: .milliseconds(5))
+        await store2.startSmartScan()
+
+        let disableTask1 = Task { await store2.disableUserAgent(userAgent) }
+        try await waitUntil {
+            await auth2.isSuspended
+        }
+
+        let disableTask2 = Task { await store2.disableUserAgent(userAgent) }
+        await disableTask2.value
+        #expect(await auth2.recordedReasons.count == 1)
+        #expect(await engine2.disabledPlistPaths.isEmpty)
+
+        await auth2.resume(returning: true)
+        await disableTask1.value
+
+        #expect(await engine2.disabledPlistPaths == [userAgent.itemPath])
+        #expect(store2.securityFindings.isEmpty)
+    }
 }
 
 // MARK: - Test Helpers & Mocks
@@ -731,6 +840,32 @@ private actor MockLocalAuthenticator: LocalAuthenticator {
         recordedReasons.append(reason)
         guard !results.isEmpty else { return false }
         return results.removeFirst()
+    }
+}
+
+private actor SuspendingLocalAuthenticator: LocalAuthenticator {
+    private(set) var recordedReasons: [String] = []
+    private var continuation: CheckedContinuation<Bool, Never>?
+
+    var isSuspended: Bool {
+        continuation != nil
+    }
+
+    func authenticate(reason: String) async -> Bool {
+        recordedReasons.append(reason)
+        if continuation != nil {
+            // Do not deadlock if buggy code stacks a re-entrant auth call while suspended.
+            return false
+        }
+        return await withCheckedContinuation { continuation in
+            self.continuation = continuation
+        }
+    }
+
+    func resume(returning value: Bool) {
+        guard let current = continuation else { return }
+        continuation = nil
+        current.resume(returning: value)
     }
 }
 

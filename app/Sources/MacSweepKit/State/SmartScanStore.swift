@@ -41,6 +41,10 @@ public final class SmartScanStore {
     private var activeScanId: UInt64?
     private var isCancellationRequested: Bool = false
     private var cancelSentForActiveScan: Bool = false
+    private var isExecutingClean: Bool = false
+    private var isAuthenticating: Bool = false
+    private var disablingFindingIDs: Set<String> = []
+    private var scanGeneration: UInt64 = 0
 
     public init(
         engine: any CoreEngineClient,
@@ -116,7 +120,7 @@ public final class SmartScanStore {
 
     /// Starts an asynchronous Smart Scan, polling until terminal state and always dropping `scanId`.
     public func startSmartScan(options: ScanOptions? = nil) async {
-        guard phase != .scanning, phase != .cleaning else { return }
+        guard phase != .scanning, phase != .cleaning, !isExecutingClean, !isAuthenticating else { return }
 
         resetForNewScan()
         await refreshFDAStatus()
@@ -166,7 +170,7 @@ public final class SmartScanStore {
 
     /// Evaluates selected cleanup targets in dry-run mode without requiring authentication.
     public func previewDryRun() async {
-        guard phase != .scanning, phase != .cleaning else { return }
+        guard phase != .scanning, phase != .cleaning, !isExecutingClean, !isAuthenticating else { return }
         let request = CleanRequest(
             dryRun: true,
             confirmPermanentTrash: false,
@@ -180,15 +184,28 @@ public final class SmartScanStore {
         }
     }
 
-    /// Executes cleanup after mandatory `LocalAuthenticator` verification.
+    /// Executes cleanup after enforcing permanent Trash confirmation and mandatory `LocalAuthenticator`.
     public func executeClean(confirmPermanentTrash: Bool) async {
-        guard phase != .scanning, phase != .cleaning else { return }
+        guard phase != .scanning, phase != .cleaning, !isExecutingClean, !isAuthenticating else { return }
+        if hasSelectedUserTrash && !confirmPermanentTrash {
+            errorMessage = "Conferma prima l'eliminazione definitiva del Cestino."
+            return
+        }
 
+        let capturedGeneration = scanGeneration
         let targets = selectedTargets
+        isExecutingClean = true
+        isAuthenticating = true
+        defer {
+            isExecutingClean = false
+            isAuthenticating = false
+        }
+
         let authenticated = await authenticator.authenticate(
             reason: "Autorizza la pulizia dei file selezionati"
         )
-        guard authenticated else { return }
+        isAuthenticating = false
+        guard authenticated, scanGeneration == capturedGeneration, phase != .scanning else { return }
 
         phase = .cleaning
         errorMessage = nil
@@ -212,16 +229,26 @@ public final class SmartScanStore {
 
     /// Boots out and trashes a user-level LaunchAgent plist after mandatory `LocalAuthenticator` verification.
     public func disableUserAgent(_ finding: SecurityFinding) async {
-        guard phase != .cleaning else { return }
+        guard phase != .cleaning, !isExecutingClean, !isAuthenticating else { return }
+        guard !disablingFindingIDs.contains(finding.id) else { return }
         guard finding.canDisableUserAgent else {
             errorMessage = "Solo gli elementi LaunchAgent dell'utente possono essere disabilitati."
             return
         }
 
+        let capturedGeneration = scanGeneration
+        disablingFindingIDs.insert(finding.id)
+        isAuthenticating = true
+        defer {
+            disablingFindingIDs.remove(finding.id)
+            isAuthenticating = false
+        }
+
         let authenticated = await authenticator.authenticate(
             reason: "Autorizza la disabilitazione dell'elemento di avvio"
         )
-        guard authenticated else { return }
+        isAuthenticating = false
+        guard authenticated, scanGeneration == capturedGeneration, phase != .scanning else { return }
 
         do {
             let report = try await engine.disableUserAgent(plistPath: finding.itemPath)
@@ -253,6 +280,7 @@ public final class SmartScanStore {
     }
 
     private func resetForNewScan() {
+        scanGeneration &+= 1
         phase = .scanning
         isCancellationRequested = false
         cancelSentForActiveScan = false
