@@ -17,7 +17,11 @@ let package = Package(
         .library(
             name: "MacSweepKit",
             targets: ["MacSweepKit"]
-        )
+        ),
+        .executable(
+            name: "MacSweepApp",
+            targets: ["MacSweepApp"]
+        ),
     ],
     targets: [
         .target(
@@ -45,6 +49,11 @@ let package = Package(
                 .linkedFramework("AppKit"),
                 .linkedFramework("SwiftUI"),
             ]
+        ),
+        .executableTarget(
+            name: "MacSweepApp",
+            dependencies: ["MacSweepKit"],
+            path: "Sources/MacSweepApp"
         ),
         .testTarget(
             name: "MacSweepAppTests",
