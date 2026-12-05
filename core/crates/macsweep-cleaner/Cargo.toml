@@ -1,0 +1,13 @@
+[package]
+name = "macsweep-cleaner"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+macsweep-domain = { path = "../macsweep-domain" }
+libc = "0.2"
+trash = "5"
+
+[dev-dependencies]
+macsweep-safety = { path = "../macsweep-safety" }
+tempfile = "3"
