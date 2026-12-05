@@ -194,22 +194,7 @@ struct BridgeAndNativeTests {
     @Test("RustBridge telemetry, FDA check, Smart Scan, and dry-run/safety boundaries succeed off MainActor")
     func testRustBridgeTelemetrySmokeAndFda() async throws {
         let bridge = RustBridge()
-        let tempHome = FileManager.default.temporaryDirectory
-            .appendingPathComponent("macsweep-swift-bridge-\(UUID().uuidString)", isDirectory: true)
-        let cacheDir = tempHome.appendingPathComponent("Library/Caches/com.example.swift", isDirectory: true)
-        let logDir = tempHome.appendingPathComponent("Library/Logs/MacSweep", isDirectory: true)
-        try FileManager.default.createDirectory(at: cacheDir, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: logDir, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: tempHome) }
-
-        let initPayload: [String: Any] = [
-            "home_override": tempHome.path,
-            "applications_override": [String](),
-            "log_dir_override": logDir.path,
-        ]
-        let initData = try JSONSerialization.data(withJSONObject: initPayload)
-        let initJson = try #require(String(data: initData, encoding: .utf8))
-        try await bridge.initialize(configJson: initJson)
+        let sharedRoot = try await SharedFfiTestEnvironment.shared.ensureInitialized(using: bridge)
 
         let minimal = try await bridge.telemetrySnapshot(includeDevices: false)
         #expect(minimal.memory.totalBytes > 0)
@@ -224,13 +209,21 @@ struct BridgeAndNativeTests {
 
         _ = await bridge.checkFDA()
 
+        // Create only a per-test cache fixture inside the shared root; never delete the OnceLock log/home root mid-suite.
+        let cacheDir = sharedRoot.appendingPathComponent(
+            "Library/Caches/com.example.swift.\(UUID().uuidString)",
+            isDirectory: true
+        )
+        try FileManager.default.createDirectory(at: cacheDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: cacheDir) }
+
         let cacheFile = cacheDir.appendingPathComponent("item.bin")
         try Data(repeating: 0xAB, count: 2048).write(to: cacheFile)
 
         let options = ScanOptions(
             enableJunk: true,
             enableSecurity: false,
-            homeOverride: tempHome.path,
+            homeOverride: sharedRoot.path,
             applicationsOverride: []
         )
         let scanId = try await bridge.smartScanStart(options: options)
@@ -277,6 +270,8 @@ struct BridgeAndNativeTests {
         #expect(cleanReport.bytesFreed == 2048)
         #expect(cleanReport.results.first?.status == .dryRun)
         #expect(cleanReport.results.last?.status == .rejected)
+        #expect(cleanReport.logPath.hasPrefix(sharedRoot.path))
+        #expect(FileManager.default.fileExists(atPath: cleanReport.logPath))
         #expect(FileManager.default.fileExists(atPath: cacheFile.path))
 
         do {
@@ -326,12 +321,56 @@ struct BridgeAndNativeTests {
         #expect(authorizedInfo.ssid == "SecretHomeWiFi")
     }
 
+    @Test("Location provider runs live manager work on MainActor/main thread and updates on DelegateProxy callback")
+    func testLocationProviderMainThreadAffinityAndDelegateCallback() async {
+        let spyManager = SpyLocationManager(status: .notDetermined)
+        let received = LockedBox<[LocationPermissionStatus]>([])
+
+        // Spawn provider creation off MainActor to verify main-thread RunLoop affinity.
+        let permissionProvider = await Task.detached(priority: .userInitiated) {
+            MacOSLocationPermissionProvider(
+                requiresMainThread: true,
+                managerFactory: {
+                    spyManager.recordFactoryThread(isMain: Thread.isMainThread)
+                    return spyManager
+                },
+                onAuthorizationChange: { status in
+                    received.withLock { $0.append(status) }
+                }
+            )
+        }.value
+
+        await MainActor.run {}
+        #expect(spyManager.factoryCalledOnMainThread == true)
+        #expect(spyManager.requestWhenInUseAuthorizationCount == 0)
+
+        await Task.detached(priority: .userInitiated) {
+            permissionProvider.requestPermission()
+        }.value
+
+        await MainActor.run {}
+        #expect(spyManager.requestWhenInUseAuthorizationCount == 1)
+        #expect(spyManager.requestCalledOnMainThread == true)
+
+        spyManager.setStatus(.authorizedAlways)
+        await MainActor.run {
+            spyManager.delegate?.locationManagerDidChangeAuthorization?(CLLocationManager())
+        }
+        #expect(permissionProvider.currentStatus() == .authorized)
+        #expect(received.withLock { $0 } == [.authorized])
+    }
+
     @Test("Storage purgeable and Bluetooth native providers return bounded data without crashing")
     func testStoragePurgeableAndBluetoothSmoke() {
         let storageProvider = MacOSStoragePurgeableProvider()
-        let purgeable = storageProvider.purgeableInfo()
+        let reusedURL = URL(fileURLWithPath: "/")
+        _ = try? reusedURL.resourceValues(forKeys: [.volumeAvailableCapacityKey, .volumeAvailableCapacityForImportantUsageKey])
+
+        let purgeable = storageProvider.purgeableInfo(for: reusedURL)
+        let secondRead = storageProvider.purgeableInfo(for: reusedURL)
         #expect(purgeable.regularAvailableBytes > 0)
         #expect(purgeable.importantAvailableBytes >= purgeable.regularAvailableBytes)
+        #expect(secondRead.regularAvailableBytes > 0)
 
         let calculated = MacOSStoragePurgeableProvider.compute(
             importantRaw: 15_000_000_000,
@@ -353,10 +392,68 @@ struct BridgeAndNativeTests {
     }
 }
 
+private actor SharedFfiTestEnvironment {
+    static let shared = SharedFfiTestEnvironment()
+
+    private let rootURL: URL
+    private var initialized = false
+
+    private init() {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("macsweep-swift-ffi-\(ProcessInfo.processInfo.processIdentifier)", isDirectory: true)
+        try? FileManager.default.createDirectory(
+            at: root.appendingPathComponent("Library/Caches", isDirectory: true),
+            withIntermediateDirectories: true
+        )
+        try? FileManager.default.createDirectory(
+            at: root.appendingPathComponent("Library/Logs/MacSweep", isDirectory: true),
+            withIntermediateDirectories: true
+        )
+        try? FileManager.default.createDirectory(
+            at: root.appendingPathComponent("Library/LaunchAgents", isDirectory: true),
+            withIntermediateDirectories: true
+        )
+        self.rootURL = root
+    }
+
+    func ensureInitialized(using bridge: RustBridge) async throws -> URL {
+        if !initialized {
+            let logDir = rootURL.appendingPathComponent("Library/Logs/MacSweep", isDirectory: true)
+            let payload: [String: Any] = [
+                "home_override": rootURL.path,
+                "applications_override": [String](),
+                "log_dir_override": logDir.path,
+            ]
+            let data = try JSONSerialization.data(withJSONObject: payload)
+            let json = String(decoding: data, as: UTF8.self)
+            try await bridge.initialize(configJson: json)
+            initialized = true
+        }
+        return rootURL
+    }
+}
+
+private final class LockedBox<Value>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value: Value
+
+    init(_ value: Value) {
+        self.value = value
+    }
+
+    func withLock<T>(_ body: (inout Value) -> T) -> T {
+        lock.lock()
+        defer { lock.unlock() }
+        return body(&value)
+    }
+}
+
 private final class SpyLocationManager: LocationManagerAdapting, @unchecked Sendable {
     private let lock = NSLock()
     private var _status: CLAuthorizationStatus
     private var _requestCount = 0
+    private var _factoryOnMainThread: Bool?
+    private var _requestOnMainThread: Bool?
     weak var delegate: CLLocationManagerDelegate?
 
     init(status: CLAuthorizationStatus) {
@@ -375,6 +472,24 @@ private final class SpyLocationManager: LocationManagerAdapting, @unchecked Send
         return _requestCount
     }
 
+    var factoryCalledOnMainThread: Bool? {
+        lock.lock()
+        defer { lock.unlock() }
+        return _factoryOnMainThread
+    }
+
+    var requestCalledOnMainThread: Bool? {
+        lock.lock()
+        defer { lock.unlock() }
+        return _requestOnMainThread
+    }
+
+    func recordFactoryThread(isMain: Bool) {
+        lock.lock()
+        _factoryOnMainThread = isMain
+        lock.unlock()
+    }
+
     func setStatus(_ newStatus: CLAuthorizationStatus) {
         lock.lock()
         _status = newStatus
@@ -382,8 +497,10 @@ private final class SpyLocationManager: LocationManagerAdapting, @unchecked Send
     }
 
     func requestWhenInUseAuthorization() {
+        let isMain = Thread.isMainThread
         lock.lock()
         _requestCount += 1
+        _requestOnMainThread = isMain
         lock.unlock()
     }
 }

@@ -23,49 +23,126 @@ public final class MacOSLocationPermissionProvider: LocationPermissionProvider, 
         weak var owner: MacOSLocationPermissionProvider?
 
         func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-            owner?.handleAuthorizationChange(manager.authorizationStatus)
+            owner?.handleAuthorizationChange(fromCallbackManager: manager)
         }
     }
 
     private let lock = NSLock()
-    private let manager: any LocationManagerAdapting
+    private let requiresMainThread: Bool
+    private let managerFactory: @Sendable () -> any LocationManagerAdapting
+    private var manager: (any LocationManagerAdapting)?
     private let delegateProxy: DelegateProxy
     private let onAuthorizationChange: (@Sendable (LocationPermissionStatus) -> Void)?
+    private var cachedStatus: LocationPermissionStatus
 
     public convenience init(
         onAuthorizationChange: (@Sendable (LocationPermissionStatus) -> Void)? = nil
     ) {
-        self.init(manager: CLLocationManager(), onAuthorizationChange: onAuthorizationChange)
+        self.init(
+            requiresMainThread: true,
+            managerFactory: { CLLocationManager() },
+            onAuthorizationChange: onAuthorizationChange
+        )
     }
 
     init(
         manager: any LocationManagerAdapting,
         onAuthorizationChange: (@Sendable (LocationPermissionStatus) -> Void)? = nil
     ) {
+        self.requiresMainThread = false
+        self.managerFactory = {
+            preconditionFailure("managerFactory should not be called when manager is injected")
+        }
         self.manager = manager
         self.delegateProxy = DelegateProxy()
         self.onAuthorizationChange = onAuthorizationChange
+        self.cachedStatus = Self.mapStatus(manager.authorizationStatus)
         self.delegateProxy.owner = self
-        self.manager.delegate = self.delegateProxy
+        manager.delegate = self.delegateProxy
+    }
+
+    init(
+        requiresMainThread: Bool,
+        managerFactory: @escaping @Sendable () -> any LocationManagerAdapting,
+        onAuthorizationChange: (@Sendable (LocationPermissionStatus) -> Void)? = nil
+    ) {
+        self.requiresMainThread = requiresMainThread
+        self.managerFactory = managerFactory
+        self.delegateProxy = DelegateProxy()
+        self.onAuthorizationChange = onAuthorizationChange
+        self.cachedStatus = .notDetermined
+        self.delegateProxy.owner = self
+
+        // CLLocationManager delivers delegate callbacks on its creation thread's RunLoop,
+        // so live instances must be created and prompted on the main thread.
+        if !requiresMainThread || Thread.isMainThread {
+            configureManagerOnCurrentThread()
+        } else {
+            DispatchQueue.main.async {
+                self.configureManagerOnCurrentThread()
+            }
+        }
     }
 
     public func currentStatus() -> LocationPermissionStatus {
         lock.lock()
-        let status = Self.mapStatus(manager.authorizationStatus)
+        let mgr = manager
+        let canReadLive = mgr != nil && (!requiresMainThread || Thread.isMainThread)
+        if let mgr, canReadLive {
+            let status = Self.mapStatus(mgr.authorizationStatus)
+            cachedStatus = status
+            lock.unlock()
+            return status
+        }
+        let status = cachedStatus
         lock.unlock()
         return status
     }
 
     public func requestPermission() {
+        if requiresMainThread && !Thread.isMainThread {
+            DispatchQueue.main.async {
+                self.performRequestPermissionOnCurrentThread()
+            }
+        } else {
+            performRequestPermissionOnCurrentThread()
+        }
+    }
+
+    private func configureManagerOnCurrentThread() {
+        lock.lock()
+        let alreadyConfigured = manager != nil
+        lock.unlock()
+        guard !alreadyConfigured else { return }
+
+        let created = managerFactory()
+        lock.lock()
+        if manager == nil {
+            manager = created
+            created.delegate = delegateProxy
+            cachedStatus = Self.mapStatus(created.authorizationStatus)
+        }
+        lock.unlock()
+    }
+
+    private func performRequestPermissionOnCurrentThread() {
+        configureManagerOnCurrentThread()
         lock.lock()
         let target = manager
         lock.unlock()
-        target.requestWhenInUseAuthorization()
+        target?.requestWhenInUseAuthorization()
     }
 
-    private func handleAuthorizationChange(_ rawStatus: CLAuthorizationStatus) {
-        let mapped = Self.mapStatus(rawStatus)
+    private func handleAuthorizationChange(fromCallbackManager cbManager: CLLocationManager) {
         lock.lock()
+        let effectiveRawStatus: CLAuthorizationStatus
+        if let storedManager = manager, !(storedManager is CLLocationManager) {
+            effectiveRawStatus = storedManager.authorizationStatus
+        } else {
+            effectiveRawStatus = cbManager.authorizationStatus
+        }
+        let mapped = Self.mapStatus(effectiveRawStatus)
+        cachedStatus = mapped
         let callback = onAuthorizationChange
         lock.unlock()
         callback?(mapped)
@@ -167,7 +244,9 @@ public struct MacOSStoragePurgeableProvider: StoragePurgeableProvider, Sendable 
             .volumeAvailableCapacityForImportantUsageKey,
             .volumeAvailableCapacityKey,
         ]
-        guard let values = try? volumeURL.resourceValues(forKeys: keys) else {
+        var url = volumeURL
+        url.removeAllCachedResourceValues()
+        guard let values = try? url.resourceValues(forKeys: keys) else {
             return StoragePurgeableInfo()
         }
 
