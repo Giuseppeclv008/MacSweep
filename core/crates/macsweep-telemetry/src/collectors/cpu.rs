@@ -95,24 +95,35 @@ fn read_cpu_ticks() -> Option<[u64; 4]> {
         len: info_len,
     };
 
-    let stride = libc::CPU_STATE_MAX as usize;
     let total_elems = info_len as usize;
     // SAFETY: `host_processor_info` succeeded and returned `info_len` `integer_t` entries at `cpu_info`.
     let ticks = unsafe { std::slice::from_raw_parts(cpu_info, total_elems) };
 
+    Some(accumulate_cpu_ticks(ticks, cpu_count as usize))
+}
+
+pub(crate) fn accumulate_cpu_ticks(ticks: &[libc::integer_t], cpu_count: usize) -> [u64; 4] {
+    let stride = libc::CPU_STATE_MAX as usize;
+    let state_offsets = [
+        libc::CPU_STATE_USER as usize,
+        libc::CPU_STATE_SYSTEM as usize,
+        libc::CPU_STATE_IDLE as usize,
+        libc::CPU_STATE_NICE as usize,
+    ];
     let mut totals = [0_u64; 4];
-    for core in 0..(cpu_count as usize) {
+    for core in 0..cpu_count {
         let base = core.saturating_mul(stride);
         if base.saturating_add(stride) > ticks.len() {
             break;
         }
-        totals[0] = totals[0].saturating_add(ticks[base + libc::CPU_STATE_USER as usize] as u64);
-        totals[1] = totals[1].saturating_add(ticks[base + libc::CPU_STATE_SYSTEM as usize] as u64);
-        totals[2] = totals[2].saturating_add(ticks[base + libc::CPU_STATE_IDLE as usize] as u64);
-        totals[3] = totals[3].saturating_add(ticks[base + libc::CPU_STATE_NICE as usize] as u64);
+        for (slot, offset) in totals.iter_mut().zip(state_offsets) {
+            // `host_processor_info` returns `processor_info_array_t` (`*mut i32`), while
+            // `cpu_ticks` stores unsigned `natural_t` (`u32`) counts; convert via `u32`
+            // so ticks > `i32::MAX` do not sign-extend when widened to `u64`.
+            *slot = slot.saturating_add(u64::from(ticks[base + offset] as u32));
+        }
     }
-
-    Some(totals)
+    totals
 }
 
 pub(crate) fn compute_cpu_delta(prev: [u64; 4], curr: [u64; 4]) -> (f32, f32, f32) {
@@ -138,7 +149,29 @@ pub(crate) fn compute_cpu_delta(prev: [u64; 4], curr: [u64; 4]) -> (f32, f32, f3
 
 #[cfg(test)]
 mod tests {
-    use super::compute_cpu_delta;
+    use super::{accumulate_cpu_ticks, compute_cpu_delta};
+
+    #[test]
+    fn accumulates_ticks_above_i32_max_without_sign_extension() {
+        let high_user = 0x8000_0001_u32;
+        let high_idle = 0xFFFF_FFFE_u32;
+        let ticks: [libc::integer_t; 8] = [
+            high_user as libc::integer_t,
+            100,
+            high_idle as libc::integer_t,
+            5,
+            200,
+            50,
+            300,
+            10,
+        ];
+
+        let totals = accumulate_cpu_ticks(&ticks, 2);
+        assert_eq!(totals[0], u64::from(high_user) + 200);
+        assert_eq!(totals[1], 150);
+        assert_eq!(totals[2], u64::from(high_idle) + 300);
+        assert_eq!(totals[3], 15);
+    }
 
     #[test]
     fn computes_bounded_percentages_from_tick_deltas() {

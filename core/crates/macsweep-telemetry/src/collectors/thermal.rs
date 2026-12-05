@@ -16,7 +16,7 @@ use super::cf::OwnedCfRef;
 
 const HID_PAGE_APPLE_VENDOR: i32 = 0xff00;
 const HID_USAGE_APPLE_TEMP_SENSOR: i32 = 5;
-const IOHID_EVENT_TYPE_TEMPERATURE: i64 = 15;
+const IOHID_EVENT_TYPE_TEMPERATURE: u32 = 15;
 const IOHID_EVENT_FIELD_TEMPERATURE_LEVEL: i32 = 0xf0000;
 const VALID_TEMP_RANGE_C: std::ops::RangeInclusive<f64> = 10.0..=120.0;
 
@@ -24,7 +24,7 @@ type IoHidEventSystemClientCreateFn = unsafe extern "C" fn(CFAllocatorRef) -> *c
 type IoHidEventSystemClientSetMatchingFn = unsafe extern "C" fn(*const c_void, CFDictionaryRef);
 type IoHidEventSystemClientCopyServicesFn = unsafe extern "C" fn(*const c_void) -> CFArrayRef;
 type IoHidServiceClientCopyEventFn =
-    unsafe extern "C" fn(*const c_void, i64, i32, i64) -> *const c_void;
+    unsafe extern "C" fn(*const c_void, u32, *const c_void, u32) -> *const c_void;
 type IoHidEventGetFloatValueFn = unsafe extern "C" fn(*const c_void, i32) -> f64;
 
 struct IoHidApi {
@@ -156,8 +156,9 @@ fn read_temperature_sensors() -> (Option<f32>, u32) {
             continue;
         }
         // SAFETY: `*service` is a retained `IOHIDServiceClientRef` element inside `services`.
-        let event_raw =
-            unsafe { (api.service_copy_event)(*service, IOHID_EVENT_TYPE_TEMPERATURE, 0, 0) };
+        let event_raw = unsafe {
+            (api.service_copy_event)(*service, IOHID_EVENT_TYPE_TEMPERATURE, std::ptr::null(), 0)
+        };
         if event_raw.is_null() {
             continue;
         }
