@@ -6,6 +6,7 @@ members = [
     "crates/macsweep-scanner",
     "crates/macsweep-security",
     "crates/macsweep-cleaner",
+    "crates/macsweep-telemetry",
 ]
 
 [workspace.package]
