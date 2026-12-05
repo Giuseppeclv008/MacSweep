@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+APP_PKG="$REPO_ROOT/app"
+CORE_MANIFEST="$REPO_ROOT/core/Cargo.toml"
+DIST_DIR="$REPO_ROOT/dist"
+APP_BUNDLE="$DIST_DIR/MacSweep.app"
+MACOS_DIR="$APP_BUNDLE/Contents/MacOS"
+RESOURCES_DIR="$APP_BUNDLE/Contents/Resources"
+IOC_HASHES_SRC="$REPO_ROOT/resources/ioc-hashes.json"
+
+TMP_SWIFTPM_LIBS=""
+cleanup() {
+    if [[ -n "$TMP_SWIFTPM_LIBS" && -d "$TMP_SWIFTPM_LIBS" ]]; then
+        rm -rf "$TMP_SWIFTPM_LIBS"
+    fi
+}
+trap cleanup EXIT
+
+# Workaround for macOS CommandLineTools containing orphaned 2024 *.private.swiftinterface
+# files alongside Swift 6.4.2 modules, which break bare `swift build`.
+if [[ -z "${SWIFTPM_CUSTOM_LIBS_DIR:-}" ]]; then
+    CLT_PM_DIR="/Library/Developer/CommandLineTools/usr/lib/swift/pm"
+    ACTIVE_DEV_DIR="$(xcode-select -p 2>/dev/null || true)"
+    if [[ "$ACTIVE_DEV_DIR" == "/Library/Developer/CommandLineTools" ]] \
+        && [[ -d "$CLT_PM_DIR/ManifestAPI" && -d "$CLT_PM_DIR/PluginAPI" ]] \
+        && [[ -n "$(find "$CLT_PM_DIR/ManifestAPI" "$CLT_PM_DIR/PluginAPI" -name '*.private.swiftinterface' -print -quit 2>/dev/null)" ]]; then
+        TMP_SWIFTPM_LIBS="$(mktemp -d)"
+        cp -R "$CLT_PM_DIR/ManifestAPI" "$TMP_SWIFTPM_LIBS/ManifestAPI"
+        cp -R "$CLT_PM_DIR/PluginAPI" "$TMP_SWIFTPM_LIBS/PluginAPI"
+        find "$TMP_SWIFTPM_LIBS" -name '*.private.swiftinterface' -delete
+        export SWIFTPM_CUSTOM_LIBS_DIR="$TMP_SWIFTPM_LIBS"
+    fi
+fi
+
+echo "==> Building Rust FFI static library (release)..."
+cargo build --release -p macsweep-ffi --manifest-path "$CORE_MANIFEST"
+
+echo "==> Building Swift MacSweepApp executable (release)..."
+SWIFT_BUILD_ARGS=(-c release --package-path "$APP_PKG")
+if [[ -n "${MACSWEEP_SWIFT_DISABLE_SANDBOX:-}" ]]; then
+    SWIFT_BUILD_ARGS+=(--disable-sandbox)
+fi
+swift build "${SWIFT_BUILD_ARGS[@]}"
+
+BIN_DIR="$(swift build "${SWIFT_BUILD_ARGS[@]}" --show-bin-path)"
+BIN_PATH="$BIN_DIR/MacSweepApp"
+if [[ ! -x "$BIN_PATH" ]]; then
+    echo "error: expected release binary not found at $BIN_PATH" >&2
+    exit 1
+fi
+
+if [[ ! -f "$IOC_HASHES_SRC" ]]; then
+    echo "error: expected resource not found at $IOC_HASHES_SRC" >&2
+    exit 1
+fi
+
+echo "==> Assembling $APP_BUNDLE..."
+rm -rf "$APP_BUNDLE"
+mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
+
+cp "$BIN_PATH" "$MACOS_DIR/MacSweep"
+chmod 755 "$MACOS_DIR/MacSweep"
+cp "$IOC_HASHES_SRC" "$RESOURCES_DIR/ioc-hashes.json"
+
+cat > "$APP_BUNDLE/Contents/Info.plist" <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
+    <key>CFBundleExecutable</key>
+    <string>MacSweep</string>
+    <key>CFBundleIdentifier</key>
+    <string>local.macsweep.app</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleName</key>
+    <string>MacSweep</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>0.1.0</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>14.0</string>
+    <key>LSUIElement</key>
+    <true/>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>MacSweep usa la posizione solo se scegli di mostrare il nome della rete Wi-Fi (SSID) nell'overlay.</string>
+</dict>
+</plist>
+EOF
+
+echo "==> Code signing $APP_BUNDLE (ad-hoc)..."
+codesign --force --deep --sign - "$APP_BUNDLE"
+
+echo "==> Built $APP_BUNDLE"
