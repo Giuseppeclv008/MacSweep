@@ -6,7 +6,7 @@ publish = false
 
 [dependencies]
 macsweep-domain = { path = "../macsweep-domain" }
-jwalk = "0.8"
+jwalk = "0.9"
 plist = "1"
 rayon = "1"
 
