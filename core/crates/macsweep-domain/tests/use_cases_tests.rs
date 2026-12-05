@@ -687,3 +687,47 @@ fn test_clean_use_case_records_failed_backend_and_user_agent_errors() {
         AuditOutcome::Failed
     );
 }
+
+struct FailingAuditLogSink;
+
+impl AuditLogSink for FailingAuditLogSink {
+    fn record(&self, _entry: &AuditLogEntry) -> Result<(), String> {
+        Err("disk full writing audit log".to_string())
+    }
+}
+
+#[test]
+fn test_disable_user_agent_propagates_audit_failure() {
+    let backend = SpyBackend::default();
+    let disabler = SpyDisabler::default();
+    let log_sink = FailingAuditLogSink;
+
+    let uc = CleanUseCase::new(&AcceptAllGuard, &backend, &disabler, &log_sink);
+    let res = uc.disable_user_agent(Path::new("/Users/test/Library/LaunchAgents/com.test.plist"));
+    assert_eq!(
+        res,
+        Err(CleanError::AuditFailed(
+            "disk full writing audit log".to_string()
+        ))
+    );
+}
+
+#[test]
+fn test_clean_execute_keeps_mutation_status_when_audit_log_fails() {
+    let backend = SpyBackend::default();
+    let disabler = SpyDisabler::default();
+    let log_sink = FailingAuditLogSink;
+
+    let req = CleanRequest {
+        dry_run: false,
+        confirm_permanent_trash: false,
+        targets: vec![CleanTarget {
+            category: JunkCategory::UserCaches,
+            path: "/Users/test/Library/Caches/ok".into(),
+        }],
+    };
+    let report = CleanUseCase::new(&AcceptAllGuard, &backend, &disabler, &log_sink).execute(&req);
+    assert_eq!(report.succeeded_count, 1);
+    assert_eq!(report.failed_count, 0);
+    assert_eq!(report.results[0].status, CleanItemStatus::Succeeded);
+}

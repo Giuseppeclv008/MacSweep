@@ -72,7 +72,7 @@ impl<'a> CleanUseCase<'a> {
         let validated = match self.guard.validate_user_launch_agent(plist_path) {
             Ok(v) => v,
             Err(err) => {
-                self.record_audit(
+                self.record_audit_best_effort(
                     false,
                     "disable_user_agent",
                     None,
@@ -86,7 +86,7 @@ impl<'a> CleanUseCase<'a> {
         };
 
         if let Err(err) = self.agent_control.bootout_user_agent(&validated) {
-            self.record_audit(
+            self.record_audit_best_effort(
                 false,
                 "disable_user_agent",
                 None,
@@ -99,7 +99,7 @@ impl<'a> CleanUseCase<'a> {
         }
 
         if let Err(err) = self.backend.move_to_trash(&validated) {
-            self.record_audit(
+            self.record_audit_best_effort(
                 false,
                 "disable_user_agent",
                 None,
@@ -119,7 +119,7 @@ impl<'a> CleanUseCase<'a> {
             validated.size_bytes,
             AuditOutcome::Succeeded,
             None,
-        );
+        )?;
 
         Ok(DisableAgentReport {
             plist_path: validated.original_path.to_string_lossy().into_owned(),
@@ -139,7 +139,7 @@ impl<'a> CleanUseCase<'a> {
             Ok(v) => v,
             Err(err) => {
                 let message = err.to_string();
-                self.record_audit(
+                self.record_audit_best_effort(
                     req.dry_run,
                     "clean",
                     Some(category),
@@ -161,7 +161,7 @@ impl<'a> CleanUseCase<'a> {
         if !req.dry_run && category == JunkCategory::UserTrash && !req.confirm_permanent_trash {
             let message =
                 "permanent Trash deletion requires confirm_permanent_trash = true".to_string();
-            self.record_audit(
+            self.record_audit_best_effort(
                 false,
                 "clean",
                 Some(category),
@@ -180,7 +180,7 @@ impl<'a> CleanUseCase<'a> {
         }
 
         if req.dry_run {
-            self.record_audit(
+            self.record_audit_best_effort(
                 true,
                 "clean",
                 Some(category),
@@ -206,7 +206,7 @@ impl<'a> CleanUseCase<'a> {
 
         match op_result {
             Ok(()) => {
-                self.record_audit(
+                self.record_audit_best_effort(
                     false,
                     "clean",
                     Some(category),
@@ -225,7 +225,7 @@ impl<'a> CleanUseCase<'a> {
             }
             Err(err) => {
                 let message = err.to_string();
-                self.record_audit(
+                self.record_audit_best_effort(
                     false,
                     "clean",
                     Some(category),
@@ -245,6 +245,25 @@ impl<'a> CleanUseCase<'a> {
         }
     }
 
+    /// Post-mutation/post-rejection audit logging for batch `execute` (and secondary logging on
+    /// already-failing `disable_user_agent` branches) is intentionally best-effort: `CleanReport`
+    /// has no top-level warnings field in the FFI schema and disk mutations have already executed,
+    /// so an audit sink write failure must not misreport a succeeded Trash move as a deletion error
+    /// or mask the primary safety/backend failure.
+    #[allow(clippy::too_many_arguments)]
+    fn record_audit_best_effort(
+        &self,
+        dry_run: bool,
+        action: &str,
+        category: Option<JunkCategory>,
+        path: &str,
+        bytes: u64,
+        outcome: AuditOutcome,
+        error: Option<String>,
+    ) {
+        let _ = self.record_audit(dry_run, action, category, path, bytes, outcome, error);
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn record_audit(
         &self,
@@ -255,7 +274,7 @@ impl<'a> CleanUseCase<'a> {
         bytes: u64,
         outcome: AuditOutcome,
         error: Option<String>,
-    ) {
+    ) -> Result<(), CleanError> {
         let timestamp_epoch_s = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map(|d| d.as_secs())
@@ -271,6 +290,8 @@ impl<'a> CleanUseCase<'a> {
             outcome,
             error,
         };
-        let _ = self.audit_log.record(&entry);
+        self.audit_log
+            .record(&entry)
+            .map_err(CleanError::AuditFailed)
     }
 }
