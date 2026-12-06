@@ -25,20 +25,20 @@ jobs:
 
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@v2
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2
         with:
           egress-policy: audit
 
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Install Rust stable toolchain
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           components: rustfmt, clippy
 
       - name: Cache Rust build artifacts
-        uses: Swatinem/rust-cache@v2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: core -> target
 
@@ -46,16 +46,16 @@ jobs:
         run: cargo fmt --all --manifest-path core/Cargo.toml -- --check
 
       - name: Run Clippy
-        run: cargo clippy --workspace --all-targets --manifest-path core/Cargo.toml -- -D warnings
+        run: cargo clippy --locked --workspace --all-targets --manifest-path core/Cargo.toml -- -D warnings
 
       - name: Run Rust workspace tests
-        run: cargo test --workspace --manifest-path core/Cargo.toml
+        run: cargo test --locked --workspace --manifest-path core/Cargo.toml
 
       - name: Build Rust FFI static library (release)
-        run: cargo build --release -p macsweep-ffi --manifest-path core/Cargo.toml
+        run: cargo build --locked --release -p macsweep-ffi --manifest-path core/Cargo.toml
 
       - name: Run Swift tests
-        run: swift test --package-path app
+        run: swift test --package-path app --disable-automatic-resolution
 
       - name: Build MacSweep.app bundle
         run: ./scripts/build-app.sh
@@ -70,7 +70,7 @@ jobs:
         run: ditto -c -k --keepParent dist/MacSweep.app dist/MacSweep-arm64.zip
 
       - name: Upload app bundle artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: MacSweep-arm64
           path: dist/MacSweep-arm64.zip

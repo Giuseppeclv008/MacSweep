@@ -1,0 +1,178 @@
+# AGENTS.md — MacSweep Repository Guide for AI Agents
+
+This file provides complete repository context, architectural invariants, safety boundaries, build/test commands, and Git/CI rules for AI coding agents working on **MacSweep**.
+
+---
+
+## 1. Project Overview
+
+**MacSweep** is a macOS 14+ (Apple Silicon `arm64`) CleanMyMac-inspired menu bar system monitor, Smart Scan junk cleaner, and persistence/security auditor.
+
+- **Core engine (`core/`)**: 7-crate Rust workspace using a hexagonal (ports & adapters) architecture, compiled into a static C FFI library (`libmacsweep_ffi.a` via `macsweep-ffi` / `macsweep_core`).
+- **Desktop & Menu Bar app (`app/`)**: Swift 6 / SwiftUI application targeting `macOS 14` with **zero third-party SwiftPM dependencies**.
+- **Automation & packaging (`scripts/`, `.github/workflows/`)**: macOS `.app` bundle builder, `.dmg` release packager, CoreGraphics `.icns` icon generator, and strict security/CI pipelines.
+
+---
+
+## 2. Repository Map
+
+### Root Files & Config
+- [`app/Package.swift`](app/Package.swift) — SwiftPM package defining `CMacSweepCore`, `MacSweepKit`, `MacSweepApp`, and `MacSweepAppTests`.
+- [`core/Cargo.toml`](core/Cargo.toml) & [`core/Cargo.lock`](core/Cargo.lock) — Rust workspace manifest and locked dependency graph.
+- [`core/deny.toml`](core/deny.toml) — `cargo-deny` license, advisory, and source allowlist policy.
+- [`sonar-project.properties`](sonar-project.properties) — SonarQube Cloud scope (`core/crates`, `app/Sources`, `scripts`).
+- [`.gitleaks.toml`](.gitleaks.toml) — Secret-scanning rules and allowlists.
+- [`.githooks/prepare-commit-msg`](.githooks/prepare-commit-msg) — Optional local Ollama commit message hook (`OLLAMA_SKIP_HOOK=1` bypasses it).
+- [`resources/AppIcon.icns`](resources/AppIcon.icns) & [`resources/ioc-hashes.json`](resources/ioc-hashes.json) — App icon and bundled SHA-256 IOC dataset.
+- [`SECURITY.md`](SECURITY.md), [`README.md`](README.md), [`docs/`](docs/) — Security policy, project documentation, and screenshots/plans.
+
+### Rust Workspace (`core/crates/`)
+| Crate | Responsibility |
+| --- | --- |
+| `macsweep-domain` | Pure domain models (`models.rs`), port traits (`ports.rs`), and use cases (`use_cases/smart_scan.rs`, `use_cases/clean.rs`). No direct OS/UI I/O. |
+| `macsweep-safety` | `PathSafetyGuard` (`guard.rs`: path canonicalization, allowed-root enforcement, TOCTOU symlink-flip checks) and `JsonlAuditLog` (`audit_log.rs`). |
+| `macsweep-cleaner` | Deletion & cleanup backends: `trash_backend.rs` (default move-to-Trash + gated `UserTrash` permanent delete) and `agent_control.rs` (`launchctl bootout` + plist trashing for user LaunchAgents). |
+| `macsweep-scanner` | Bounded parallel filesystem walker (`walker.rs`) and 6 junk rules under `rules/`: `dev_junk.rs`, `user_caches.rs`, `user_logs.rs`, `user_trash.rs`, `app_leftovers.rs`, `large_old.rs`. |
+| `macsweep-security` | Persistence & binary checks under `checks/`: `launch_plists.rs`, `quarantine.rs`, `btm_login_items.rs`, plus `codesign.rs` (Security.framework verification) and `ioc.rs` (hash matching). |
+| `macsweep-telemetry` | Native macOS collectors under `collectors/`: `cpu.rs`, `memory.rs`, `storage.rs`, `battery.rs`, `network.rs`, `thermal.rs`, `usb.rs`, `volumes.rs`, `cf.rs` (lightweight vs heavy device collectors). |
+| `macsweep-ffi` | Composition root (`composition.rs`), async scan job registry (`scan_registry.rs`), non-prompting Full Disk Access probe (`fda.rs`), and C ABI exports (`lib.rs`). |
+
+### Swift Targets (`app/`)
+- **`CMacSweepCore`** (`app/Sources/CMacSweepCore/`): C header & modulemap exposing `macsweep_ffi` functions to Swift.
+- **`MacSweepApp`** (`app/Sources/MacSweepApp/MacSweepApp.swift`): `@main` entry point, `AppContainer` composition root, `MenuBarExtra(.window)` + main `Window("MacSweep", id: "main")`, `AppDelegate`, and `WindowPolicyCoordinator` (`.accessory` Dock hiding when no normal window is open).
+- **`MacSweepKit`** (`app/Sources/MacSweepKit/`):
+  - `Bridge/RustBridge.swift`: Async Swift actor/client wrapping C FFI JSON calls (`decodeAndFree` always frees Rust pointers).
+  - `Models/CoreModels.swift`: `Sendable`, `Codable` (`snake_case` Rust DTOs + UI domain models such as `NetworkSuitabilityItem`, `RunningAppUsage`, `OverlayDetailSection`).
+  - `Protocols/AppProtocols.swift`: Abstractions (`CoreEngineClient`, `LocalAuthenticator`, `LocationPermissionProvider`, `WiFiInfoProvider`, `StoragePurgeableProvider`, `BluetoothDeviceProvider`, `WorkspaceActionsProvider`, `NetworkSpeedTestProvider`, `ProcessMonitorProvider`, `BatteryExtraInfoProvider`).
+  - `Native/MacOSNativeProviders.swift`: Production CoreWLAN, CoreLocation, APFS purgeable space, IOBluetooth/IORegistry battery, `NSWorkspace`, `/usr/bin/networkQuality`, and `proc_pid_rusage` providers.
+  - `Security/LAContextAuthenticator.swift`: Touch ID / macOS account password gating (`LocalAuthentication`).
+  - `State/`: `AppSettingsStore.swift` (Simple vs Expert mode), `SmartScanStore.swift` (scan/clean state machine), `TelemetryStore.swift` (adaptive polling, ring-buffer histories, speed test lifecycle, app termination).
+  - `UI/`: `MacSweepDesignSystem.swift`, `MacSweepFormatters.swift`, `MenuBarPopoverView.swift`, `OverlaySectionDetailView.swift`, `OverlayDetailPanelController.swift` (stacked on `feat/overlay-section-details` / PR #9), `SettingsSheetView.swift`, `MainWindowView.swift`.
+- **`MacSweepAppTests`** (`app/Tests/MacSweepAppTests/`): Swift Testing suites `BridgeAndNativeTests.swift`, `StoreBehaviorTests.swift`, `UIViewTests.swift`.
+
+### Scripts (`scripts/`)
+- [`scripts/build-app.sh`](scripts/build-app.sh): Compiles release `macsweep-ffi` + `MacSweepApp`, writes `Info.plist` with mandatory TCC usage keys and `AppIcon.icns`, and ad-hoc codesigns `dist/MacSweep.app`.
+- [`scripts/package-release.sh`](scripts/package-release.sh): Packages `dist/MacSweep.app` into a versioned macOS `.dmg` and checksum.
+- [`scripts/generate-app-icon.swift`](scripts/generate-app-icon.swift): Generates the vector squircle iconset compiled into `resources/AppIcon.icns`.
+- [`scripts/ollama-commit-msg.py`](scripts/ollama-commit-msg.py): Generates Conventional Commit suggestions via local Ollama if running.
+
+---
+
+## 3. Architecture & Non-Negotiable Safety Invariants
+
+1. **Hexagonal Boundaries**:
+   - Keep `macsweep-domain` pure (traits and business rules only; zero OS/filesystem/AppKit dependencies).
+   - Wire concrete adapters in `macsweep-ffi/src/composition.rs` and `AppContainer` (`MacSweepApp.swift`), behind traits (`ports.rs`) and Swift protocols (`AppProtocols.swift`).
+
+2. **C FFI & Memory Ownership**:
+   - All C FFI calls exchange JSON envelopes (`FfiResponse<T>`) with `snake_case` keys matching Rust `serde` serialization.
+   - Every `*mut c_char` returned by Rust MUST be freed by calling `macsweep_free_string`. Route all Swift decodes through `RustBridge.decodeAndFree`.
+   - Never allow panics or unwinding across `extern "C"` boundaries.
+
+3. **Deletion & Remediation Safety Guardrails**:
+   - **Path validation**: Never bypass `PathSafetyGuard` (canonicalization, allowed-root restrictions, non-following symlink/TOCTOU checks).
+   - **Trash by default**: Normal cleanup MUST move items to macOS Trash (`~/.Trash`) via `trash_backend.rs`, never direct unlink.
+   - **Permanent deletion gate**: Permanent deletion is permitted strictly for `JunkCategory::UserTrash` AND only when `confirm_permanent_trash: true` is explicitly passed alongside user confirmation.
+   - **Authentication gate**: Destructive operations (`executeClean` non-dry-run and `disableUserAgent`) MUST pass `LocalAuthenticator.authenticate(reason:)` (Touch ID / macOS password) before mutating anything. `dryRun: true` previews MUST NOT prompt for auth or touch files.
+   - **Audit logging**: Every clean/disable mutation writes a record through `JsonlAuditLog`.
+   - **Agent control boundaries**: `agent_control` (`disableUserAgent`) MUST reject system LaunchDaemons (`/System/...`, `/Library/LaunchDaemons/...`), directories, and non-`.plist` targets.
+
+4. **Privacy, TCC & Permission Hygiene**:
+   - **No unsolicited OS permission dialogs**: `MacOSLocationPermissionProvider`, `MacOSWiFiInfoProvider`, and `fda.rs` MUST NEVER call `requestWhenInUseAuthorization()` or trigger TCC prompts during initialization, background polling, or passive reads. Location prompts may ONLY run when the user explicitly clicks the Location permission button.
+   - **`Info.plist` keys**: Preserve `NSBluetoothAlwaysUsageDescription`, `NSLocationWhenInUseUsageDescription`, `CFBundleIconFile` (`AppIcon.icns`), and `LSUIElement` in [`scripts/build-app.sh`](scripts/build-app.sh) (`UIViewTests` asserts these).
+
+5. **macOS SwiftUI & `MenuBarExtra` Constraints**:
+   - **Fixed `MenuBarExtra(.window)` width**: macOS locks the horizontal width of a `MenuBarExtra(.window)` scene to its initial layout width (`396pt`). Keep `MenuBarPopoverView` fixed at `.frame(width: 396)` and present side-by-side detail panels in a separate detached borderless, non-activating `NSPanel` (`OverlayDetailPanelController`, `canBecomeKey = false`, `acceptsFirstMouse = true`) rather than resizing `MenuBarPopoverView` with a wide `HStack`.
+   - **CLT macro workaround**: Preserve the `typealias PopoverState = SwiftUI.State` / `AppState = SwiftUI.State` pattern where used so builds succeed with Apple Command Line Tools (`SwiftUIMacros` plugin constraints).
+   - **UI localization vs code language**: Keep all user-facing UI strings, labels, and tooltips in natural **Italian**, and write all code identifiers, doc comments, and commit messages in **English**. Preserve both **Simple** (`Semplice`) and **Expert** (`Esperto`) modes driven by `AppSettingsStore`.
+
+---
+
+## 4. Documentation, Security & CI Standards
+
+1. **100% Function Documentation**:
+   - Every production Rust `fn` (including `extern "C"` declarations) MUST have `///` doc comments and compile cleanly under `RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --no-deps`.
+   - Every Swift `func` in `app/Sources/**/*.swift` MUST have `///` DocC comments.
+   - Every function in `scripts/` (`.sh`, `.py`, `.swift`) MUST have a doc comment / docstring.
+
+2. **Supply-Chain & Static Analysis Compliance**:
+   - Pin every GitHub Actions `uses:` reference in `.github/workflows/` to a full 40-character commit SHA (with `# vX.Y.Z` comment).
+   - Always pass `--locked` to Cargo commands and `--disable-automatic-resolution` to SwiftPM commands in workflows and build scripts (SonarCloud rules `githubactions:S7637`, `S8549`, `S7694`).
+   - Do not add external SwiftPM dependencies to `app/Package.swift` without updating lock/security verification; keep `core/Cargo.lock` synced and clean under `cargo-audit` + `cargo-deny` (`core/deny.toml`).
+   - Workflows enforce `ShellCheck` on shell scripts, `Gitleaks` for secrets, `Snyk Code`, `CodeQL` (`actions`, `rust`, `swift`), `Dependency Review`, and `SonarQube Cloud`.
+
+3. **Swift Concurrency & Test Hygiene**:
+   - Project uses Swift 6 strict concurrency. Never access `@MainActor`-isolated properties directly in `deinit` or pass non-`Sendable` captures across isolation boundaries.
+   - Keep heavy synchronous `@MainActor` AppKit render loops (like `UIViewTests`) yielding cleanly (`await Task.yield()`) between iterations so parallel `StoreBehaviorTests` do not starve `@MainActor` on macOS CI runners.
+
+---
+
+## 5. Essential Commands
+
+### Rust Workspace (`core/`)
+```bash
+# Formatting check
+cargo fmt --all --manifest-path core/Cargo.toml -- --check
+
+# Lint (warnings are errors)
+cargo clippy --locked --workspace --all-targets --manifest-path core/Cargo.toml -- -D warnings
+
+# Documentation check (broken/private doc links fail)
+RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --no-deps --manifest-path core/Cargo.toml
+
+# Full workspace tests (note: Trash tests require ~/.Trash access)
+cargo test --locked --workspace --manifest-path core/Cargo.toml
+
+# Release FFI static library (for SwiftPM linking)
+cargo build --locked --release -p macsweep-ffi --manifest-path core/Cargo.toml
+```
+
+### Swift App & Tests (`app/`)
+```bash
+# Build Swift targets (requires Rust static library built first)
+swift build --package-path app --arch arm64 --disable-automatic-resolution
+
+# Run Swift Testing suites
+swift test --package-path app --arch arm64 --disable-automatic-resolution
+```
+*Environment notes for headless / CLT / sandboxed runners:*
+- If running `swift test` with Xcode Command Line Tools where Swift Testing macro plugin resolution needs explicit flags, pass:
+  `-Xswiftc -plugin-path -Xswiftc /Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing`
+- When caches in `~` are read-only or sandboxed, isolate caches via `CARGO_HOME=/tmp/macsweep-cargo-home HOME=/tmp/swift-home TMPDIR=/tmp CLANG_MODULE_CACHE_PATH=/tmp/clang-module-cache SWIFTPM_CUSTOM_LIBS_DIR=/tmp/swiftpm-libs` and `--disable-sandbox` for `swift build` / `swift test`.
+
+### Bundle, Packaging & Script Checks (`scripts/`)
+```bash
+# Syntax check shell & Python scripts
+bash -n scripts/build-app.sh scripts/package-release.sh
+python3 -m py_compile scripts/ollama-commit-msg.py
+
+# Build dist/MacSweep.app locally (must pass before launching the app bundle)
+./scripts/build-app.sh
+
+# Package release .dmg
+./scripts/package-release.sh <version>
+```
+
+---
+
+## 6. Git, Branch Protection, PR & Release Workflow
+
+- **Protected `main` branch (`enforce_admins: true`)**:
+  - Direct pushes and direct merges to `main` are disabled for **everyone** (including admins).
+  - Force pushes and branch deletions on `main` are blocked.
+  - All merges into `main` MUST go through a Pull Request with:
+    - Up-to-date branch (`strict: true`).
+    - All review conversations resolved.
+    - All 6 required checks passing:
+      1. `Build and Test (macOS arm64)`
+      2. `Rust Advisories & Licenses`
+      3. `Gitleaks Secret Scan`
+      4. `ShellCheck`
+      5. `Dependency Review`
+      6. `SonarQube Cloud`
+- **Branch conventions**:
+  - Create dedicated branches per change (`feat/...`, `fix/...`, `docs/...`, `chore/...`).
+  - If editing code that overlaps an open PR branch, stack your branch onto that PR branch cleanly instead of racing `main`.
+  - Follow Conventional Commits (`feat(...)`, `fix(...)`, `docs(...)`, `test(...)`, `build(...)`, `chore(...)`).
+- **Releases**:
+  - Pushing a semver tag (`v*`, e.g. `v0.1.3`) triggers `.github/workflows/release.yml`, which builds `MacSweep.app`, packages the `.dmg`, and attaches release assets automatically.
