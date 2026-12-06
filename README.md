@@ -142,7 +142,7 @@ MACSWEEP_SCREENSHOT_DIR="$PWD/docs/assets" \
 Every push and pull request runs automated quality and security checks for free on GitHub Actions:
 - **CI (`.github/workflows/ci.yml`):** `rustfmt`, `clippy -D warnings`, Rust workspace tests, Swift tests, `MacSweep.app` bundle verification (`plutil`, `codesign`, `Mach-O arm64`).
 - **Supply Chain & Licenses (`core/deny.toml`):** `cargo-audit` (RustSec CVE checks), `cargo-deny` (yanked crates, license allowlist, unknown registry/git blocking), and GitHub Dependency Review on PRs.
-- **SAST & Secrets:** **CodeQL v4** (Rust, Swift, GitHub Actions), **Gitleaks**, **ShellCheck**, **OpenSSF Scorecard**, plus optional **Snyk Code** (`SNYK_TOKEN`).
+- **SAST & Secrets:** **CodeQL v4** (Rust, Swift, GitHub Actions), **Gitleaks**, **ShellCheck**, **OpenSSF Scorecard**, plus optional **SonarQube Cloud** (`SONAR_TOKEN`) and **Snyk Code** (`SNYK_TOKEN`).
 - **Supply-Chain Hardening & Releases:** **StepSecurity Harden-Runner** (`egress-policy: audit`), **Dependabot**, and automated tagged macOS releases (`v*.*.*`) with SHA-256 checksums and SLSA build provenance attestations (`actions/attest`).
 
 See [SECURITY.md](SECURITY.md) for private vulnerability reporting and [LICENSE](LICENSE) for MIT license terms.
