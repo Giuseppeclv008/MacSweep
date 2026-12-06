@@ -36,6 +36,7 @@ struct MacSweepApp: App {
                 workspaceActions: currentContainer.workspaceActions,
                 settingsStore: currentContainer.settingsStore,
                 telemetryStore: currentContainer.telemetryStore,
+                dockerStore: currentContainer.dockerStore,
                 onWindowAppear: {
                     WindowPolicyCoordinator.activateMainWindow()
                 },
@@ -57,6 +58,7 @@ private final class AppContainer {
     let workspaceActions: MacOSWorkspaceActionsProvider
     let telemetryStore: TelemetryStore
     let smartScanStore: SmartScanStore
+    let dockerStore: DockerCleanupStore
     let settingsStore: AppSettingsStore
 
     init() {
@@ -92,12 +94,17 @@ private final class AppContainer {
             engine: bridge,
             authenticator: authenticator
         )
+        let dockerStore = DockerCleanupStore(
+            provider: MacOSDockerProvider(),
+            authenticator: authenticator
+        )
         let settingsStore = AppSettingsStore()
 
         storeRef.store = telemetryStore
         self.workspaceActions = workspaceActions
         self.telemetryStore = telemetryStore
         self.smartScanStore = smartScanStore
+        self.dockerStore = dockerStore
         self.settingsStore = settingsStore
 
         Task {
