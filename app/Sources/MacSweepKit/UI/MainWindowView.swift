@@ -10,6 +10,7 @@ private typealias ViewState = SwiftUI.State
 public enum MainWindowTab: String, CaseIterable, Identifiable, Sendable {
     case junk
     case security
+    case temperatures
 
     public var id: Self { self }
 
@@ -19,6 +20,8 @@ public enum MainWindowTab: String, CaseIterable, Identifiable, Sendable {
             return "Pulizia File"
         case .security:
             return "Controllo Sicurezza"
+        case .temperatures:
+            return "Temperature"
         }
     }
 }
@@ -119,6 +122,16 @@ public struct MainWindowView: View {
                         junkTabContent
                     case .security:
                         securityTabContent
+                    case .temperatures:
+                        if let telemetryStore {
+                            ThermalSensorsView(telemetryStore: telemetryStore)
+                        } else {
+                            ContentUnavailableView(
+                                "Telemetria termica non configurata",
+                                systemImage: "thermometer.slash",
+                                description: Text("Collega TelemetryStore per visualizzare le temperature dei componenti.")
+                            )
+                        }
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -701,7 +714,7 @@ public struct MainWindowView: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .frame(maxWidth: 420)
+            .frame(maxWidth: 480)
 
             Spacer()
 
@@ -717,12 +730,21 @@ public struct MainWindowView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
+            } else if selectedTab == .temperatures,
+                      let snapshot = telemetryStore?.metrics?.snapshot
+            {
+                let cpuPart = snapshot.cpu.temperatureC.map { "CPU \(MacSweepFormatters.temperature($0))" } ?? "CPU N/D"
+                Text("\(cpuPart) • \(snapshot.thermalSensors.count) sensori")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
             }
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 10)
     }
 
+    /// Formats a localized tab title appended with scanned item or finding counts.
     private func tabLabel(for tab: MainWindowTab) -> String {
         switch tab {
         case .junk:
@@ -731,6 +753,8 @@ public struct MainWindowView: View {
         case .security:
             let count = smartScanStore.securityFindings.count
             return count > 0 ? "\(tab.title) (\(count))" : tab.title
+        case .temperatures:
+            return tab.title
         }
     }
 

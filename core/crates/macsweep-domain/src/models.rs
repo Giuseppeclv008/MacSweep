@@ -82,6 +82,31 @@ pub struct TelemetrySnapshot {
     pub network: NetworkMetrics,
     pub usb_devices: Vec<UsbDevice>,
     pub external_volumes: Vec<ExternalVolume>,
+    #[serde(default)]
+    pub thermal_sensors: Vec<ThermalSensorReading>,
+}
+
+/// Hardware component category associated with a thermal sensor.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum ThermalComponentCategory {
+    Cpu,
+    Gpu,
+    Battery,
+    Storage,
+    Memory,
+    Network,
+    #[default]
+    Chassis,
+}
+
+/// Single hardware thermal sensor reading captured via AppleSMC or IOHID fallback.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ThermalSensorReading {
+    pub id: String,
+    pub label: String,
+    pub key: String,
+    pub category: ThermalComponentCategory,
+    pub temperature_c: f32,
 }
 
 /// Aggregate CPU utilization and Apple Silicon thermal reading.

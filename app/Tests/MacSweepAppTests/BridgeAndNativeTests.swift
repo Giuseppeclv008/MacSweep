@@ -90,6 +90,7 @@ struct BridgeAndNativeTests {
         #expect(snap.usbDevices.count == 1)
         #expect(snap.usbDevices.first?.speedMbps == 10_000)
         #expect(snap.externalVolumes.first?.mountPath == "/Volumes/BackupDrive")
+        #expect(snap.thermalSensors.isEmpty)
 
         let scanPollJson = """
         {
@@ -189,6 +190,96 @@ struct BridgeAndNativeTests {
         )
         #expect(rawObj["dry_run"] as? Bool == true)
         #expect(rawObj["confirm_permanent_trash"] as? Bool == false)
+    }
+
+    /// Verifies decoding of per-component `thermal_sensors` entries in `TelemetrySnapshot`.
+    @Test("Decodes TelemetrySnapshot thermal_sensors array across component categories")
+    func testDecodeTelemetryThermalSensors() throws {
+        let json = """
+        {
+          "ok": true,
+          "data": {
+            "timestamp_ms": 1733432100999,
+            "cpu": {
+              "total_pct": 18.2,
+              "user_pct": 12.1,
+              "system_pct": 6.1,
+              "temperature_c": 57.5,
+              "temp_sensor_count": 2
+            },
+            "memory": {
+              "total_bytes": 17179869184,
+              "available_bytes": 8000000000,
+              "active_bytes": 4000000000,
+              "wired_bytes": 2000000000,
+              "compressed_bytes": 1000000000,
+              "swap_used_bytes": 0,
+              "swap_total_bytes": 2147483648,
+              "pressure": "Normal"
+            },
+            "storage": {
+              "total_bytes": 494384795648,
+              "free_bytes": 120000000000,
+              "available_bytes": 150000000000
+            },
+            "battery": null,
+            "network": {
+              "primary_interface": "en0",
+              "rx_bytes_per_sec": 0,
+              "tx_bytes_per_sec": 0
+            },
+            "usb_devices": [],
+            "external_volumes": [],
+            "thermal_sensors": [
+              {
+                "id": "smc:Tp02",
+                "label": "CPU Performance Core (Tp02)",
+                "key": "Tp02",
+                "category": "Cpu",
+                "temperature_c": 59.0
+              },
+              {
+                "id": "smc:Tg0D",
+                "label": "GPU Core (Tg0D)",
+                "key": "Tg0D",
+                "category": "Gpu",
+                "temperature_c": 41.5
+              },
+              {
+                "id": "smc:TB0T",
+                "label": "Batteria (TB0T)",
+                "key": "TB0T",
+                "category": "Battery",
+                "temperature_c": 24.8
+              },
+              {
+                "id": "smc:TH0T",
+                "label": "Archivio SSD (TH0T)",
+                "key": "TH0T",
+                "category": "Storage",
+                "temperature_c": 28.5
+              },
+              {
+                "id": "smc:TCHP",
+                "label": "PMU / Alimentazione (TCHP)",
+                "key": "TCHP",
+                "category": "Chassis",
+                "temperature_c": 29.3
+              }
+            ]
+          }
+        }
+        """
+
+        let resp = try JSONDecoder().decode(
+            FfiResponse<TelemetrySnapshot>.self,
+            from: Data(json.utf8)
+        )
+        let snap = try #require(resp.data)
+        #expect(snap.thermalSensors.count == 5)
+        #expect(snap.thermalSensors.map(\.category) == [.cpu, .gpu, .battery, .storage, .chassis])
+        #expect(abs(snap.thermalSensors[0].temperatureC - 59.0) < 0.01)
+        #expect(snap.thermalSensors[1].key == "Tg0D")
     }
 
     @Test("RustBridge telemetry, FDA check, Smart Scan, and dry-run/safety boundaries succeed off MainActor")
