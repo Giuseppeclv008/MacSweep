@@ -380,6 +380,113 @@ struct UIViewTests {
         try renderViewPNG(popover, size: CGSize(width: 396, height: 610), outputURL: tmpDir.appendingPathComponent("completed.png"))
         telemetryStore.stopPolling()
     }
+
+    @Test("All six OverlayDetailSection side-by-side detail panels render cleanly without layout failures")
+    func testAllSixDetailPanelsRenderCleanly() async throws {
+        let demoEngine = DemoScreenshotEngineClient()
+        let workspace = StubWorkspaceActionsProvider()
+        let telemetryStore = TelemetryStore(
+            engine: demoEngine,
+            wifiProvider: DemoWiFiProvider(),
+            storagePurgeableProvider: DemoStorageProvider(),
+            bluetoothProvider: DemoBluetoothProvider(),
+            locationPermissionProvider: StubLocationProvider(),
+            workspaceActions: workspace,
+            processMonitorProvider: DemoProcessMonitorProvider(),
+            batteryExtraProvider: DemoBatteryExtraProvider(),
+            startImmediately: false
+        )
+        let smartScanStore = SmartScanStore(engine: demoEngine, authenticator: StubLocalAuthenticator())
+        let suiteName = "local.macsweep.details.ui.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let settingsStore = AppSettingsStore(userDefaults: defaults)
+
+        telemetryStore.setPopoverOpen(true)
+        await telemetryStore.refreshNow()
+        await telemetryStore.refreshNow()
+
+        let tmpDir: URL
+        if let previewDir = ProcessInfo.processInfo.environment["MACSWEEP_DETAIL_PREVIEW_DIR"], !previewDir.isEmpty {
+            tmpDir = URL(fileURLWithPath: previewDir, isDirectory: true)
+            try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
+        } else {
+            tmpDir = FileManager.default.temporaryDirectory
+                .appendingPathComponent("macsweep-details-ui-\(UUID().uuidString)", isDirectory: true)
+            try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
+        }
+
+        for section in OverlayDetailSection.allCases {
+            let selectedPopover = MenuBarPopoverView(
+                telemetryStore: telemetryStore,
+                smartScanStore: smartScanStore,
+                settingsStore: settingsStore,
+                workspaceActions: workspace,
+                initialSelectedSection: section,
+                onActivateMainWindow: {},
+                onQuit: {}
+            )
+            let popoverOutURL = tmpDir.appendingPathComponent("popover-\(section.rawValue).png")
+            try renderViewPNG(selectedPopover, size: CGSize(width: 396, height: 610), outputURL: popoverOutURL)
+            #expect(FileManager.default.fileExists(atPath: popoverOutURL.path))
+            await Task.yield()
+
+            let detailView = OverlaySectionDetailView(
+                section: section,
+                telemetryStore: telemetryStore,
+                smartScanStore: smartScanStore,
+                settingsStore: settingsStore,
+                workspaceActions: workspace,
+                onOpenMainWindowAndScan: {},
+                onOpenMainWindow: {},
+                onClose: {}
+            )
+            let detailOutURL = tmpDir.appendingPathComponent("detail-\(section.rawValue).png")
+            try renderViewPNG(detailView, size: CGSize(width: 376, height: 610), outputURL: detailOutURL)
+            #expect(FileManager.default.fileExists(atPath: detailOutURL.path))
+            await Task.yield()
+        }
+
+        if ProcessInfo.processInfo.environment["MACSWEEP_DETAIL_PREVIEW_DIR"] == nil {
+            try? FileManager.default.removeItem(at: tmpDir)
+        }
+        telemetryStore.stopPolling()
+    }
+
+    @Test("OverlayDetailPanelController positions floating panel cleanly beside host window")
+    func testOverlayDetailPanelControllerFramePlacement() {
+        let screen = NSRect(x: 0, y: 0, width: 1440, height: 875)
+
+        // Plenty of space on the left -> prefers left side, top-aligned with 10pt gap.
+        let rightSideHost = NSRect(x: 980, y: 240, width: 396, height: 610)
+        let leftPanel = OverlayDetailPanelController.computePanelFrame(
+            hostFrame: rightSideHost,
+            screenVisibleFrame: screen
+        )
+        #expect(leftPanel.width == 376)
+        #expect(leftPanel.height == 610)
+        #expect(leftPanel.maxX == rightSideHost.minX - 10)
+        #expect(leftPanel.maxY == rightSideHost.maxY)
+
+        // Host flush against left edge -> falls back to right side of host window.
+        let leftEdgeHost = NSRect(x: 20, y: 240, width: 396, height: 610)
+        let rightPanel = OverlayDetailPanelController.computePanelFrame(
+            hostFrame: leftEdgeHost,
+            screenVisibleFrame: screen
+        )
+        #expect(rightPanel.minX == leftEdgeHost.maxX + 10)
+        #expect(rightPanel.width == 376)
+
+        // Short display height -> clamps height and vertical origin within visible screen bounds.
+        let shortScreen = NSRect(x: 0, y: 0, width: 1280, height: 500)
+        let clampedPanel = OverlayDetailPanelController.computePanelFrame(
+            hostFrame: NSRect(x: 800, y: 50, width: 396, height: 420),
+            screenVisibleFrame: shortScreen
+        )
+        #expect(clampedPanel.height == 484)
+        #expect(clampedPanel.minY >= shortScreen.minY)
+        #expect(clampedPanel.maxY <= shortScreen.maxY)
+    }
 }
 
 @MainActor
@@ -794,5 +901,25 @@ private actor ControlledSpeedTestProvider: NetworkSpeedTestProvider {
         case .fail:
             throw NetworkSpeedTestError.executionFailed("offline")
         }
+    }
+}
+
+private struct DemoProcessMonitorProvider: ProcessMonitorProvider, Sendable {
+    func sampleRunningApps() -> [RunningAppUsage] {
+        [
+            RunningAppUsage(pid: 1001, name: "Brave Browser", bundleIdentifier: "com.brave.Browser", memoryBytes: 5_200_000_000, cpuPercent: 18.6, canTerminate: true),
+            RunningAppUsage(pid: 1002, name: "Xcode", bundleIdentifier: "com.apple.dt.Xcode", memoryBytes: 2_450_000_000, cpuPercent: 12.1, canTerminate: true),
+            RunningAppUsage(pid: 1003, name: "Antigravity", bundleIdentifier: "local.antigravity", memoryBytes: 1_820_000_000, cpuPercent: 7.4, canTerminate: true),
+            RunningAppUsage(pid: 1004, name: "Notion", bundleIdentifier: "notion.id", memoryBytes: 1_100_000_000, cpuPercent: 2.3, canTerminate: true),
+            RunningAppUsage(pid: 1005, name: "Finder", bundleIdentifier: "com.apple.finder", memoryBytes: 420_000_000, cpuPercent: 0.4, canTerminate: false),
+        ]
+    }
+
+    func terminateApp(pid: Int32) -> Bool { true }
+}
+
+private struct DemoBatteryExtraProvider: BatteryExtraInfoProvider, Sendable {
+    func readBatteryExtraInfo() -> BatteryExtraInfo {
+        BatteryExtraInfo(temperatureC: 29.0, designCycleCount: 1000)
     }
 }

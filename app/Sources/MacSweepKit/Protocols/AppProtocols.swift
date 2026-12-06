@@ -2,18 +2,28 @@ import Foundation
 
 /// Abstracts all Rust C-ABI engine operations so stores and views remain testable.
 public protocol CoreEngineClient: Sendable {
+    /// Captures a point-in-time system telemetry snapshot, optionally including connected devices.
     func telemetrySnapshot(includeDevices: Bool) async throws -> TelemetrySnapshot
+    /// Starts an asynchronous Smart Scan with optional configuration overrides and returns its scan ID.
     func smartScanStart(options: ScanOptions?) async throws -> UInt64
+    /// Polls progress and intermediate findings for an active or finished Smart Scan.
     func smartScanPoll(scanId: UInt64) async throws -> ScanPollResponse
+    /// Requests cancellation of an in-flight Smart Scan and returns whether cancellation succeeded.
     func smartScanCancel(scanId: UInt64) async -> Bool
+    /// Releases native state associated with a finished or cancelled Smart Scan ID.
     func smartScanDrop(scanId: UInt64) async
+    /// Executes trash/permanent deletion (or dry-run simulation) for the requested junk items.
     func cleanExecute(request: CleanRequest) async throws -> CleanReport
+    /// Boots out and trashes a user LaunchAgent plist after safety checks.
     func disableUserAgent(plistPath: String) async throws -> DisableAgentReport
+    /// Scans Login Items, LaunchAgents/Daemons, and quarantine findings.
     func scanLoginItems() async throws -> [SecurityFinding]
+    /// Checks whether the process currently holds Full Disk Access permission.
     func checkFDA() async -> Bool
 }
 
 public extension CoreEngineClient {
+    /// Starts a Smart Scan using default scan options.
     func smartScanStart() async throws -> UInt64 {
         try await smartScanStart(options: nil)
     }
@@ -21,12 +31,15 @@ public extension CoreEngineClient {
 
 /// Abstracts Touch ID / macOS account password gating before destructive mutations.
 public protocol LocalAuthenticator: Sendable {
+    /// Prompts the user via Touch ID or account password before destructive operations.
     func authenticate(reason: String) async -> Bool
 }
 
 /// Abstracts passive status reads and explicit user-triggered CoreLocation permission requests.
 public protocol LocationPermissionProvider: Sendable {
+    /// Returns the current CoreLocation authorization state without triggering a prompt.
     func currentStatus() -> LocationPermissionStatus
+    /// Initiates a user-driven CoreLocation authorization prompt when status is undecided.
     func requestPermission()
 }
 
@@ -38,15 +51,18 @@ public extension LocationPermissionProvider {
 
 /// Abstracts CoreWLAN interface inspection without auto-prompting for Location permission.
 public protocol WiFiInfoProvider: Sendable {
+    /// Reads current Wi-Fi interface name, SSID, and security summary.
     func currentWiFiInfo() -> WiFiInfo
 }
 
 /// Abstracts APFS purgeable space inspection via Foundation volume resource values.
 public protocol StoragePurgeableProvider: Sendable {
+    /// Reads APFS purgeable space estimates for the volume containing `volumeURL`.
     func purgeableInfo(for volumeURL: URL) -> StoragePurgeableInfo
 }
 
 public extension StoragePurgeableProvider {
+    /// Reads APFS purgeable space estimates for the root startup volume (`/`).
     func purgeableInfo() -> StoragePurgeableInfo {
         purgeableInfo(for: URL(fileURLWithPath: "/"))
     }
@@ -54,17 +70,36 @@ public extension StoragePurgeableProvider {
 
 /// Abstracts connected Bluetooth device enumeration and HID battery lookup.
 public protocol BluetoothDeviceProvider: Sendable {
+    /// Lists currently connected Bluetooth peripherals alongside available battery percentages.
     func connectedDevices() -> [BluetoothDeviceInfo]
 }
 
 /// Abstracts macOS workspace actions (Finder reveal, volume eject, System Settings deep link).
 public protocol WorkspaceActionsProvider: Sendable {
+    /// Highlights the file or directory at `path` in Finder.
     func revealInFinder(path: String)
+    /// Unmounts and ejects an external volume at `mountPath`.
     func ejectVolume(mountPath: String) throws
+    /// Opens System Settings directly to the Full Disk Access privacy pane.
     func openFullDiskAccessSettings()
 }
 
 /// Runs an on-demand network throughput and latency measurement (e.g. via macOS `networkQuality`).
 public protocol NetworkSpeedTestProvider: Sendable {
+    /// Executes an on-demand network throughput and responsiveness test.
     func runSpeedTest() async throws -> NetworkSpeedTestResult
+}
+
+/// Samples live per-app RAM and CPU utilization for user GUI applications and allows graceful termination.
+public protocol ProcessMonitorProvider: Sendable {
+    /// Samples active GUI processes sorted or attributable by resource consumption.
+    func sampleRunningApps() -> [RunningAppUsage]
+    /// Attempts graceful termination of the application identified by `pid`.
+    func terminateApp(pid: Int32) -> Bool
+}
+
+/// Reads supplementary non-privileged macOS battery IORegistry metadata (temperature, design cycles).
+public protocol BatteryExtraInfoProvider: Sendable {
+    /// Reads supplementary non-privileged battery metadata such as temperature and cycle limits.
+    func readBatteryExtraInfo() -> BatteryExtraInfo
 }

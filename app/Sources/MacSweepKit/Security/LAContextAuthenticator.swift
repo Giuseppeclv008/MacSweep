@@ -5,6 +5,7 @@ import LocalAuthentication
 public struct LAContextAuthenticator: LocalAuthenticator, Sendable {
     public init() {}
 
+    /// Evaluates device owner authentication via Touch ID or macOS password for the given reason.
     public func authenticate(reason: String) async -> Bool {
         let context = LAContext()
         var policyError: NSError?
