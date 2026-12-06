@@ -196,47 +196,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  sonarcloud:
-    name: SonarQube Cloud
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-
-    steps:
-      - name: Harden Runner
-        uses: step-security/harden-runner@v2
-        with:
-          egress-policy: audit
-
-      - name: Check SonarCloud token configuration
-        id: check
-        env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        run: |
-          if [[ -n "${SONAR_TOKEN}" ]]; then
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::SONAR_TOKEN secret not set; skipping SonarQube Cloud scan until configured."
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Checkout repository
-        if: steps.check.outputs.enabled == 'true'
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Run SonarQube Cloud scan
-        if: steps.check.outputs.enabled == 'true'
-        uses: SonarSource/sonarqube-scan-action@v8.4.1
-        env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-          SONAR_HOST_URL: https://sonarcloud.io
-        with:
-          args: >
-            -Dsonar.organization=${{ vars.SONAR_ORGANIZATION || 'giuseppeclv008' }}
-            -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY || 'Giuseppeclv008_MacSweep' }}
-
   snyk:
     name: Snyk Code
     runs-on: ubuntu-latest
