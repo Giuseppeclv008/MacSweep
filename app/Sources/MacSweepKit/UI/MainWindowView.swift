@@ -466,6 +466,7 @@ public struct MainWindowView: View {
         }
     }
 
+    /// Renders a summary metric card used in Simple mode's post-scan overview.
     private func simpleSummaryStatCard(
         title: String,
         value: String,
@@ -533,6 +534,7 @@ public struct MainWindowView: View {
         .background(Color.orange.opacity(0.12))
     }
 
+    /// Displays a red inline banner describing a scan or cleanup error.
     private func errorBanner(_ message: String) -> some View {
         HStack(spacing: 10) {
             Image(systemName: "xmark.octagon.fill")
@@ -547,6 +549,7 @@ public struct MainWindowView: View {
         .background(Color.red.opacity(0.10))
     }
 
+    /// Displays a collapsible list of non-fatal warnings collected during scanning.
     private func warningsBanner(_ warnings: [String]) -> some View {
         DisclosureGroup {
             VStack(alignment: .leading, spacing: 4) {
@@ -613,6 +616,7 @@ public struct MainWindowView: View {
         .background(.quaternary.opacity(0.45))
     }
 
+    /// Summarizes freed disk space, item counts, and log link after a cleanup run.
     private func summaryBanner(_ report: CleanReport) -> some View {
         let failedResults = report.results.filter { $0.status == .failed || $0.status == .rejected }
 
@@ -659,6 +663,7 @@ public struct MainWindowView: View {
         .background(Color.green.opacity(0.10))
     }
 
+    /// Summarizes launchctl bootout and trash status after disabling a user LaunchAgent.
     private func disableSummaryBanner(_ report: DisableAgentReport) -> some View {
         HStack(spacing: 12) {
             Image(systemName: "checkmark.shield.fill")
@@ -723,6 +728,7 @@ public struct MainWindowView: View {
         .padding(.vertical, 10)
     }
 
+    /// Builds a tab title appended with the live count of discovered junk items or security findings.
     private func tabLabel(for tab: MainWindowTab) -> String {
         switch tab {
         case .junk:
@@ -784,6 +790,7 @@ public struct MainWindowView: View {
         }
     }
 
+    /// Renders an expandable card for a junk category with tri-state selection controls.
     private func junkGroupCard(_ group: JunkCategoryGroup) -> some View {
         let selectedInGroup = group.items.filter { smartScanStore.isItemSelected($0.id) }.count
         let allSelected = !group.items.isEmpty && selectedInGroup == group.items.count
@@ -884,6 +891,7 @@ public struct MainWindowView: View {
         )
     }
 
+    /// Renders a selectable junk item row with path, modification date, size, and Finder reveal action.
     private func junkItemRow(_ item: JunkItem) -> some View {
         let isSelectedBinding = Binding(
             get: { smartScanStore.isItemSelected(item.id) },
@@ -949,6 +957,7 @@ public struct MainWindowView: View {
         .padding(.vertical, 7)
     }
 
+    /// Shows a blue preview banner summarizing recoverable space from a dry-run cleanup.
     private func dryRunPreviewBanner(_ report: CleanReport) -> some View {
         let failedResults = report.results.filter { $0.status == .failed || $0.status == .rejected }
 
@@ -990,6 +999,7 @@ public struct MainWindowView: View {
         .background(Color.blue.opacity(0.08))
     }
 
+    /// Renders a disclosure group listing paths and error reasons for failed or rejected cleanup items.
     private func failedResultsDisclosure(title: String, results: [CleanItemResult]) -> some View {
         DisclosureGroup(title) {
             VStack(alignment: .leading, spacing: 3) {
@@ -1005,6 +1015,7 @@ public struct MainWindowView: View {
         .font(.caption)
     }
 
+    /// Displays a red alert strip linking directly to High-severity findings in the Security tab.
     private func highSecurityAlertStrip(count: Int) -> some View {
         HStack(spacing: 10) {
             Image(systemName: "exclamationmark.triangle.fill")
@@ -1155,6 +1166,7 @@ public struct MainWindowView: View {
         }
     }
 
+    /// Renders a selectable severity filter pill button for security findings.
     private func filterChip(title: String, severity: Severity?) -> some View {
         let isSelected = selectedSeverityFilter == severity
         return Button(title) {
@@ -1188,6 +1200,7 @@ public struct MainWindowView: View {
         }
     }
 
+    /// Renders a detailed card for a single security finding with severity badge and remediation actions.
     private func securityFindingCard(_ finding: SecurityFinding) -> some View {
         let severityColor = MacSweepFormatters.severityColor(finding.severity)
 
@@ -1306,6 +1319,7 @@ public struct MainWindowView: View {
         )
     }
 
+    /// Renders a monospaced key-value metadata row inside a security finding card.
     private func metadataRow(label: String, value: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Text("\(label):")
@@ -1377,6 +1391,7 @@ public struct MainWindowView: View {
         .frame(width: 460)
     }
 
+    /// Presents a confirmation dialog before unloading and trashing a user LaunchAgent plist.
     private func disableAgentConfirmationSheet(for finding: SecurityFinding) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 10) {
@@ -1433,6 +1448,7 @@ public struct MainWindowView: View {
 
     // MARK: - Actions
 
+    /// Opens a JSONL audit log in the default viewer, falling back to revealing it in Finder.
     private func openLogFile(_ path: String) {
         if let onOpenLog {
             onOpenLog(path)
@@ -1444,6 +1460,7 @@ public struct MainWindowView: View {
         }
     }
 
+    /// Copies text to the pasteboard via `onCopyText` and displays brief confirmation feedback.
     private func copyText(_ value: String, feedbackKey: String) {
         onCopyText(value)
         copiedFeedbackID = feedbackKey

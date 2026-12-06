@@ -426,6 +426,42 @@ struct BridgeAndNativeTests {
             try MacOSNetworkQualitySpeedTestProvider.parseNetworkQualityJSON(Data("not json".utf8))
         }
     }
+
+    @Test("NetworkSuitabilityItem, ProcessMonitor CPU calculation, and Battery temperature parsing handle boundaries accurately")
+    func testDetailHelpersAndParsers() {
+        // High speed + low ping -> all 6 workloads suitable
+        let fast = NetworkSpeedTestResult(downloadMbps: 629.0, uploadMbps: 180.0, baseRttMs: 18.0)
+        let fastItems = NetworkSuitabilityItem.evaluate(result: fast)
+        #expect(fastItems.count == 6)
+        #expect(fastItems.allSatisfy { $0.isSuitable })
+
+        // High latency -> gaming unsuitable while video streaming remains suitable
+        let laggy = NetworkSpeedTestResult(downloadMbps: 120.0, uploadMbps: 40.0, baseRttMs: 95.0)
+        let laggyMap = Dictionary(uniqueKeysWithValues: NetworkSuitabilityItem.evaluate(result: laggy).map { ($0.id, $0.isSuitable) })
+        #expect(laggyMap["gaming"] == false)
+        #expect(laggyMap["video-stream"] == true)
+
+        // Slow link -> only audio calls and messaging suitable
+        let slow = NetworkSpeedTestResult(downloadMbps: 1.5, uploadMbps: 0.8, baseRttMs: 35.0)
+        let slowMap = Dictionary(uniqueKeysWithValues: NetworkSuitabilityItem.evaluate(result: slow).map { ($0.id, $0.isSuitable) })
+        #expect(slowMap["gaming"] == false)
+        #expect(slowMap["music-stream"] == false)
+        #expect(slowMap["audio-calls"] == true)
+        #expect(slowMap["messaging"] == true)
+
+        // CPU % delta computation
+        #expect(MacOSProcessMonitorProvider.computeCpuPercent(previousCpuNs: nil, currentCpuNs: 500_000_000, elapsedSeconds: 2.0, maxPercent: 800) == 0)
+        let pct = MacOSProcessMonitorProvider.computeCpuPercent(previousCpuNs: 1_000_000_000, currentCpuNs: 2_000_000_000, elapsedSeconds: 2.0, maxPercent: 800)
+        #expect(abs(pct - 50.0) < 0.01)
+        let clamped = MacOSProcessMonitorProvider.computeCpuPercent(previousCpuNs: 0, currentCpuNs: 50_000_000_000, elapsedSeconds: 0.2, maxPercent: 400)
+        #expect(clamped == 400.0)
+
+        // Battery temperature parsing (centi-Kelvin vs centi-Celsius vs out-of-range)
+        #expect(abs((MacOSBatteryExtraInfoProvider.parseBatteryTemperatureC(30015) ?? 0) - 27.0) < 0.01)
+        #expect(abs((MacOSBatteryExtraInfoProvider.parseBatteryTemperatureC(2950) ?? 0) - 29.5) < 0.01)
+        #expect(MacOSBatteryExtraInfoProvider.parseBatteryTemperatureC(0) == nil)
+        #expect(MacOSBatteryExtraInfoProvider.parseBatteryTemperatureC(nil) == nil)
+    }
 }
 
 private actor SharedFfiTestEnvironment {
