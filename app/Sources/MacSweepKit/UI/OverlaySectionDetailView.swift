@@ -29,34 +29,37 @@ struct OverlaySectionDetailView: View {
                 .help("Chiudi dettagli")
             }
 
-            switch section {
-            case .storage:
-                storageDetail
-            case .memory:
-                memoryDetail
-            case .battery:
-                batteryDetail
-            case .cpu:
-                cpuDetail
-            case .network:
-                networkDetail
-            case .devices:
-                devicesDetail
+            ScrollView(.vertical, showsIndicators: false) {
+                switch section {
+                case .storage:
+                    storageDetail
+                case .memory:
+                    memoryDetail
+                case .battery:
+                    batteryDetail
+                case .cpu:
+                    cpuDetail
+                case .network:
+                    networkDetail
+                case .devices:
+                    devicesDetail
+                }
             }
-
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
         }
         .padding(16)
         .frame(width: 376)
-        .frame(minHeight: 540, alignment: .topLeading)
+        .frame(minHeight: 540, maxHeight: .infinity, alignment: .topLeading)
         .background(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .fill(MacSweepPalette.backdropGradient)
         )
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .strokeBorder(Color.white.opacity(0.14), lineWidth: 1)
         )
+        .preferredColorScheme(.dark)
     }
 
     private var sectionTitle: String {

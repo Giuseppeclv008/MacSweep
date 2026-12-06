@@ -417,7 +417,7 @@ struct UIViewTests {
         }
 
         for section in OverlayDetailSection.allCases {
-            let expandedPopover = MenuBarPopoverView(
+            let selectedPopover = MenuBarPopoverView(
                 telemetryStore: telemetryStore,
                 smartScanStore: smartScanStore,
                 settingsStore: settingsStore,
@@ -426,15 +426,64 @@ struct UIViewTests {
                 onActivateMainWindow: {},
                 onQuit: {}
             )
-            let outURL = tmpDir.appendingPathComponent("detail-\(section.rawValue).png")
-            try renderViewPNG(expandedPopover, size: CGSize(width: 798, height: 610), outputURL: outURL)
-            #expect(FileManager.default.fileExists(atPath: outURL.path))
+            let popoverOutURL = tmpDir.appendingPathComponent("popover-\(section.rawValue).png")
+            try renderViewPNG(selectedPopover, size: CGSize(width: 396, height: 610), outputURL: popoverOutURL)
+            #expect(FileManager.default.fileExists(atPath: popoverOutURL.path))
+
+            let detailView = OverlaySectionDetailView(
+                section: section,
+                telemetryStore: telemetryStore,
+                smartScanStore: smartScanStore,
+                settingsStore: settingsStore,
+                workspaceActions: workspace,
+                onOpenMainWindowAndScan: {},
+                onOpenMainWindow: {},
+                onClose: {}
+            )
+            let detailOutURL = tmpDir.appendingPathComponent("detail-\(section.rawValue).png")
+            try renderViewPNG(detailView, size: CGSize(width: 376, height: 610), outputURL: detailOutURL)
+            #expect(FileManager.default.fileExists(atPath: detailOutURL.path))
         }
 
         if ProcessInfo.processInfo.environment["MACSWEEP_DETAIL_PREVIEW_DIR"] == nil {
             try? FileManager.default.removeItem(at: tmpDir)
         }
         telemetryStore.stopPolling()
+    }
+
+    @Test("OverlayDetailPanelController positions floating panel cleanly beside host window")
+    func testOverlayDetailPanelControllerFramePlacement() {
+        let screen = NSRect(x: 0, y: 0, width: 1440, height: 875)
+
+        // Plenty of space on the left -> prefers left side, top-aligned with 10pt gap.
+        let rightSideHost = NSRect(x: 980, y: 240, width: 396, height: 610)
+        let leftPanel = OverlayDetailPanelController.computePanelFrame(
+            hostFrame: rightSideHost,
+            screenVisibleFrame: screen
+        )
+        #expect(leftPanel.width == 376)
+        #expect(leftPanel.height == 610)
+        #expect(leftPanel.maxX == rightSideHost.minX - 10)
+        #expect(leftPanel.maxY == rightSideHost.maxY)
+
+        // Host flush against left edge -> falls back to right side of host window.
+        let leftEdgeHost = NSRect(x: 20, y: 240, width: 396, height: 610)
+        let rightPanel = OverlayDetailPanelController.computePanelFrame(
+            hostFrame: leftEdgeHost,
+            screenVisibleFrame: screen
+        )
+        #expect(rightPanel.minX == leftEdgeHost.maxX + 10)
+        #expect(rightPanel.width == 376)
+
+        // Short display height -> clamps height and vertical origin within visible screen bounds.
+        let shortScreen = NSRect(x: 0, y: 0, width: 1280, height: 500)
+        let clampedPanel = OverlayDetailPanelController.computePanelFrame(
+            hostFrame: NSRect(x: 800, y: 50, width: 396, height: 420),
+            screenVisibleFrame: shortScreen
+        )
+        #expect(clampedPanel.height == 484)
+        #expect(clampedPanel.minY >= shortScreen.minY)
+        #expect(clampedPanel.maxY <= shortScreen.maxY)
     }
 }
 

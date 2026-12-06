@@ -18,6 +18,8 @@ public struct MenuBarPopoverView: View {
 
     @PopoverState private var showInlineSettings: Bool = false
     @PopoverState private var selectedSection: OverlayDetailSection?
+    @PopoverState private var hostWindow: NSWindow?
+    @PopoverState private var panelController = OverlayDetailPanelController()
 
     public init(
         telemetryStore: TelemetryStore,
@@ -51,27 +53,70 @@ public struct MenuBarPopoverView: View {
     }
 
     public var body: some View {
-        Group {
+        ZStack {
+            MacSweepPalette.backdropGradient
+                .ignoresSafeArea()
+
             if showInlineSettings {
-                ZStack {
-                    MacSweepPalette.backdropGradient
-                        .ignoresSafeArea()
-                    SettingsSheetView(
-                        settingsStore: settingsStore,
-                        smartScanStore: smartScanStore,
-                        telemetryStore: telemetryStore,
-                        workspaceActions: workspaceActions,
-                        onClose: {
-                            showInlineSettings = false
-                        },
-                        onQuit: onQuit
-                    )
+                SettingsSheetView(
+                    settingsStore: settingsStore,
+                    smartScanStore: smartScanStore,
+                    telemetryStore: telemetryStore,
+                    workspaceActions: workspaceActions,
+                    onClose: {
+                        showInlineSettings = false
+                    },
+                    onQuit: onQuit
+                )
+            } else {
+                dashboardBody
+            }
+        }
+        .frame(width: 396)
+        .background(
+            PopoverWindowHostBridge { window in
+                if hostWindow !== window {
+                    hostWindow = window
                 }
-                .frame(width: 396)
-            } else if let activeSection = selectedSection {
-                HStack(alignment: .top, spacing: 10) {
+            }
+        )
+        .preferredColorScheme(.dark)
+        .onAppear {
+            telemetryStore.setPopoverOpen(true)
+            Task { @MainActor in
+                await smartScanStore.refreshFDAStatus()
+            }
+            syncDetailPanel()
+        }
+        .onChange(of: selectedSection) { _, _ in
+            syncDetailPanel()
+        }
+        .onChange(of: showInlineSettings) { _, _ in
+            syncDetailPanel()
+        }
+        .onChange(of: hostWindow) { _, _ in
+            syncDetailPanel()
+        }
+        .onDisappear {
+            telemetryStore.setPopoverOpen(false)
+            panelController.dismiss()
+            showInlineSettings = false
+            selectedSection = nil
+        }
+    }
+
+    private func syncDetailPanel() {
+        let activeSection = showInlineSettings ? nil : selectedSection
+        panelController.sync(
+            section: activeSection,
+            hostWindow: hostWindow,
+            onHostDismissed: {
+                selectedSection = nil
+            },
+            makeContent: { section in
+                AnyView(
                     OverlaySectionDetailView(
-                        section: activeSection,
+                        section: section,
                         telemetryStore: telemetryStore,
                         smartScanStore: smartScanStore,
                         settingsStore: settingsStore,
@@ -84,41 +129,9 @@ public struct MenuBarPopoverView: View {
                             }
                         }
                     )
-
-                    dashboardBody
-                        .frame(width: 396)
-                        .background(
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .fill(MacSweepPalette.backdropGradient)
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .strokeBorder(Color.white.opacity(0.14), lineWidth: 1)
-                        )
-                }
-                .padding(8)
-                .frame(width: 798)
-            } else {
-                ZStack {
-                    MacSweepPalette.backdropGradient
-                        .ignoresSafeArea()
-                    dashboardBody
-                }
-                .frame(width: 396)
+                )
             }
-        }
-        .preferredColorScheme(.dark)
-        .onAppear {
-            telemetryStore.setPopoverOpen(true)
-            Task { @MainActor in
-                await smartScanStore.refreshFDAStatus()
-            }
-        }
-        .onDisappear {
-            telemetryStore.setPopoverOpen(false)
-            showInlineSettings = false
-            selectedSection = nil
-        }
+        )
     }
 
     // MARK: - Dashboard
