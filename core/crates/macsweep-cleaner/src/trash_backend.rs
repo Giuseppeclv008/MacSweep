@@ -20,6 +20,7 @@ impl MacOsTrashBackend {
         Self
     }
 
+    /// Invokes macOS `NSFileManager` Trash API for `path`.
     fn trash_item(path: &Path) -> Result<(), CleanError> {
         let mut ctx = TrashContext::new();
         ctx.set_delete_method(DeleteMethod::NsFileManager);
@@ -28,6 +29,7 @@ impl MacOsTrashBackend {
 }
 
 impl DeletionBackend for MacOsTrashBackend {
+    /// Verifies symlink expectations on disk and moves `target` to macOS Trash.
     fn move_to_trash(&self, target: &ValidatedPath) -> Result<(), CleanError> {
         let path = &target.canonical_path;
         let _meta = inspect_target_metadata(path, target.is_symlink)?;
@@ -38,6 +40,7 @@ impl DeletionBackend for MacOsTrashBackend {
         Self::trash_item(path)
     }
 
+    /// Permanently removes a confirmed `UserTrash` target without following leaf or inner symlinks.
     fn delete_permanently(&self, target: &ValidatedPath) -> Result<(), CleanError> {
         if target.category != Some(JunkCategory::UserTrash) {
             return Err(CleanError::Safety(SafetyError::OutsideAllowedRoot(
@@ -56,6 +59,7 @@ impl DeletionBackend for MacOsTrashBackend {
     }
 }
 
+/// Reads leaf symlink metadata without dereferencing and rejects unexpected symlink flips.
 fn inspect_target_metadata(
     path: &Path,
     expected_symlink: bool,
@@ -69,6 +73,7 @@ fn inspect_target_metadata(
     Ok(meta)
 }
 
+/// Maps `std::io::Error` into `CleanError::NotFound` or `CleanError::Io`.
 fn map_io_error(path: &Path, err: io::Error) -> CleanError {
     if err.kind() == io::ErrorKind::NotFound {
         CleanError::NotFound(path.display().to_string())
@@ -77,6 +82,7 @@ fn map_io_error(path: &Path, err: io::Error) -> CleanError {
     }
 }
 
+/// Maps `trash::Error` into structured `CleanError` variants.
 fn map_trash_error(err: trash::Error) -> CleanError {
     match err {
         trash::Error::CouldNotAccess { target } => CleanError::NotFound(target),

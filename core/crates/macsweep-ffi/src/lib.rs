@@ -265,6 +265,11 @@ pub unsafe extern "C" fn macsweep_free_string(ptr: *mut c_char) {
     }));
 }
 
+/// Validates a non-null C string pointer as UTF-8 for parameter `param_name`.
+///
+/// # Safety
+///
+/// If non-null, `ptr` must point to a valid NUL-terminated C string.
 unsafe fn cstr_to_str<'a>(ptr: *const c_char, param_name: &str) -> Result<&'a str, String> {
     if ptr.is_null() {
         return Err(format!("{param_name} must not be NULL"));
@@ -274,6 +279,7 @@ unsafe fn cstr_to_str<'a>(ptr: *const c_char, param_name: &str) -> Result<&'a st
         .map_err(|err| format!("{param_name} is not valid UTF-8: {err}"))
 }
 
+/// Serializes `resp` into a newly allocated raw C string, falling back to an internal-error payload.
 fn into_c_json<T: Serialize>(resp: &FfiResponse<T>) -> *mut c_char {
     let json = match resp.to_json() {
         Ok(s) => s,
@@ -298,6 +304,7 @@ fn into_c_json<T: Serialize>(resp: &FfiResponse<T>) -> *mut c_char {
     }
 }
 
+/// Converts a caught panic payload into an `FfiError` JSON response across the C-ABI boundary.
 fn panic_response<T: Serialize>(payload: Box<dyn Any + Send>) -> *mut c_char {
     let msg = if let Some(s) = payload.downcast_ref::<&'static str>() {
         format!("internal panic across FFI boundary: {s}")

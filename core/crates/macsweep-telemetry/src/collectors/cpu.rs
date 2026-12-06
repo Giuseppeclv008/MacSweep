@@ -13,6 +13,7 @@ struct ProcessorInfoGuard {
 }
 
 impl Drop for ProcessorInfoGuard {
+    /// Deallocates the `vm_allocate`d processor tick array returned by `host_processor_info`.
     fn drop(&mut self) {
         if !self.ptr.is_null() && self.len > 0 {
             let byte_len = (self.len as libc::vm_size_t)
@@ -44,14 +45,17 @@ impl MachCpuCollector {
 }
 
 impl TelemetryCollector for MachCpuCollector {
+    /// Returns `"mach_cpu"`.
     fn id(&self) -> &'static str {
         "mach_cpu"
     }
 
+    /// Returns `true` so CPU utilization updates during minimal polling.
     fn is_lightweight(&self) -> bool {
         true
     }
 
+    /// Samples Mach CPU ticks and computes delta percentages relative to the prior snapshot.
     fn collect(&self, out: &mut TelemetrySnapshot) {
         let Some(curr) = read_cpu_ticks() else {
             return;
@@ -70,6 +74,7 @@ impl TelemetryCollector for MachCpuCollector {
     }
 }
 
+/// Queries per-core CPU load ticks from `host_processor_info` and sums them across cores.
 fn read_cpu_ticks() -> Option<[u64; 4]> {
     let host = MachHostPort::acquire();
     let mut cpu_count: libc::natural_t = 0;
@@ -102,6 +107,7 @@ fn read_cpu_ticks() -> Option<[u64; 4]> {
     Some(accumulate_cpu_ticks(ticks, cpu_count as usize))
 }
 
+/// Sums `[user, system, idle, nice]` tick counts across `cpu_count` hardware threads.
 pub(crate) fn accumulate_cpu_ticks(ticks: &[libc::integer_t], cpu_count: usize) -> [u64; 4] {
     let stride = libc::CPU_STATE_MAX as usize;
     let state_offsets = [
@@ -126,6 +132,7 @@ pub(crate) fn accumulate_cpu_ticks(ticks: &[libc::integer_t], cpu_count: usize) 
     totals
 }
 
+/// Computes clamped `(total_pct, user_pct, system_pct)` CPU utilization from two tick snapshots.
 pub(crate) fn compute_cpu_delta(prev: [u64; 4], curr: [u64; 4]) -> (f32, f32, f32) {
     let du = curr[0].saturating_sub(prev[0]);
     let ds = curr[1].saturating_sub(prev[1]);

@@ -129,6 +129,7 @@ impl<'a> CleanUseCase<'a> {
         })
     }
 
+    /// Validates and executes (or dry-runs) a single cleanup target path.
     fn execute_target(
         &self,
         req: &CleanRequest,
@@ -264,6 +265,7 @@ impl<'a> CleanUseCase<'a> {
         let _ = self.record_audit(dry_run, action, category, path, bytes, outcome, error);
     }
 
+    /// Builds and writes an [`AuditLogEntry`] to [`AuditLogSink`].
     #[allow(clippy::too_many_arguments)]
     fn record_audit(
         &self,

@@ -28,19 +28,23 @@ const SYNTHETIC_FS_TYPES: &[&str] = &[
 pub struct ExternalVolumesCollector;
 
 impl TelemetryCollector for ExternalVolumesCollector {
+    /// Returns the collector identifier (`"volumes"`).
     fn id(&self) -> &'static str {
         "external_volumes"
     }
 
+    /// Marks external volume enumeration as non-lightweight for periodic polling.
     fn is_lightweight(&self) -> bool {
         false
     }
 
+    /// Populates `out.external_volumes` with mounted removable or external disks.
     fn collect(&self, out: &mut TelemetrySnapshot) {
         out.external_volumes = enumerate_external_volumes();
     }
 }
 
+/// Queries mounted volumes via `getfsstat` and collects non-system external volumes.
 fn enumerate_external_volumes() -> Vec<ExternalVolume> {
     // SAFETY: passing null buffer with size 0 queries the current mounted filesystem count.
     let count = unsafe { libc::getfsstat(std::ptr::null_mut(), 0, libc::MNT_NOWAIT) };
@@ -99,6 +103,7 @@ fn enumerate_external_volumes() -> Vec<ExternalVolume> {
     volumes
 }
 
+/// Filters mounted filesystems to exclude system, virtual, and non-user-facing mounts.
 pub(crate) fn should_include_volume(
     mount_path: &str,
     fstype: &str,

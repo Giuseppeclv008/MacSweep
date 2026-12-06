@@ -21,19 +21,23 @@ const USB_HUB_DEVICE_CLASS: i64 = 9;
 pub struct IoKitUsbCollector;
 
 impl TelemetryCollector for IoKitUsbCollector {
+    /// Returns the collector identifier (`"usb"`).
     fn id(&self) -> &'static str {
         "iokit_usb"
     }
 
+    /// Marks USB enumeration as non-lightweight so IOKit matching runs less frequently.
     fn is_lightweight(&self) -> bool {
         false
     }
 
+    /// Populates `out.usb_devices` with connected external USB peripherals.
     fn collect(&self, out: &mut TelemetrySnapshot) {
         out.usb_devices = enumerate_usb_devices();
     }
 }
 
+/// Traverses the IOKit USB registry to collect connected external USB devices.
 fn enumerate_usb_devices() -> Vec<UsbDevice> {
     // SAFETY: `"IOUSBHostDevice"` is a static NUL-terminated IOKit class name.
     let matching = unsafe { IOServiceMatching(c"IOUSBHostDevice".as_ptr()) };
@@ -135,6 +139,7 @@ fn enumerate_usb_devices() -> Vec<UsbDevice> {
     devices
 }
 
+/// Returns `true` when an entry represents an internal Apple root hub or host controller to skip.
 pub(crate) fn is_internal_root_hub(
     registry_name: &str,
     product: Option<&str>,
@@ -162,6 +167,7 @@ pub(crate) fn is_internal_root_hub(
         && (registry_name == "IOUSBHostDevice" || registry_name.starts_with("IOUSBHostDevice@"))
 }
 
+/// Maps IOKit USB device speed codes into approximate Mbps throughput values.
 pub(crate) fn usb_speed_to_mbps(
     usb_speed: Option<i64>,
     link_speed_bps: Option<i64>,

@@ -23,6 +23,7 @@ pub fn check_fda() -> i32 {
     check_fda_with_paths(Path::new(TCC_DB_PATH), &fallbacks)
 }
 
+/// Executes [`check_fda`] against injectable primary TCC database and fallback paths.
 pub(crate) fn check_fda_with_paths(tcc_db: &Path, fallback_paths: &[PathBuf]) -> i32 {
     match probe_readable(tcc_db) {
         ProbeOutcome::Readable => return 1,
@@ -51,6 +52,7 @@ enum ProbeOutcome {
     Error,
 }
 
+/// Probes whether a file or directory can be opened for reading without prompting macOS TCC.
 fn probe_readable(path: &Path) -> ProbeOutcome {
     match File::open(path) {
         Ok(_) => ProbeOutcome::Readable,
@@ -66,10 +68,12 @@ fn probe_readable(path: &Path) -> ProbeOutcome {
     }
 }
 
+/// Returns `true` for permission-denied errors (`PermissionDenied`, `EPERM`, or `EACCES`).
 fn is_permission_denied(err: &io::Error) -> bool {
     err.kind() == io::ErrorKind::PermissionDenied || matches!(err.raw_os_error(), Some(1 | 13))
 }
 
+/// Returns `true` when `err` corresponds to Unix `EISDIR` (`21`).
 fn is_is_a_directory(err: &io::Error) -> bool {
     #[cfg(unix)]
     {

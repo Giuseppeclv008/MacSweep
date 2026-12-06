@@ -12,18 +12,22 @@ use crate::walker::{
 pub struct UserTrashRule;
 
 impl JunkRule for UserTrashRule {
+    /// Returns the rule identifier (`"user_trash"`).
     fn id(&self) -> &'static str {
         "user_trash"
     }
 
+    /// Returns [`JunkCategory::UserTrash`].
     fn category(&self) -> JunkCategory {
         JunkCategory::UserTrash
     }
 
+    /// Returns priority `60`.
     fn priority(&self) -> u8 {
         60
     }
 
+    /// Scans `~/.Trash` entries while leaving all items unselected by default.
     fn scan(&self, ctx: &ScanContext) -> Result<Vec<JunkItem>, ScanError> {
         check_cancelled(ctx)?;
 

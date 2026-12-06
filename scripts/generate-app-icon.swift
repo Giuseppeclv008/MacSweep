@@ -18,6 +18,7 @@ let iconsetDir = tempDir.appendingPathComponent("AppIcon.iconset", isDirectory: 
 try fileManager.createDirectory(at: iconsetDir, withIntermediateDirectories: true)
 defer { try? fileManager.removeItem(at: tempDir) }
 
+/// Renders the MacSweep gradient icon with squircle backdrop, crescent arc, and sparkle to a PNG file.
 func drawIcon(pixelSize: Int, to url: URL) throws {
     let s = CGFloat(pixelSize)
     guard let rep = NSBitmapImageRep(

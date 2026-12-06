@@ -42,14 +42,17 @@ impl QuarantineCheck {
 }
 
 impl SecurityCheck for QuarantineCheck {
+    /// Returns `"quarantine"`.
     fn id(&self) -> &'static str {
         "quarantine"
     }
 
+    /// Returns `false` so Smart Scan runs quarantine and IOC checks without admin prompts.
     fn requires_admin(&self) -> bool {
         false
     }
 
+    /// Scans Downloads and application directories for `com.apple.quarantine` items up to `ctx.quarantine_cap`.
     fn audit(&self, ctx: &SecurityContext) -> Result<Vec<SecurityFinding>, SecurityError> {
         check_cancelled(ctx)?;
 
@@ -85,6 +88,7 @@ impl SecurityCheck for QuarantineCheck {
     }
 }
 
+/// Recursively walks `dir` up to `MAX_QUARANTINE_WALK_DEPTH` collecting quarantined files and `.app` bundles.
 fn collect_quarantined_in_dir(
     dir: &Path,
     depth: usize,
@@ -172,6 +176,7 @@ fn collect_quarantined_in_dir(
     Ok(())
 }
 
+/// Hashes Mach-O or `.app` executables for `candidate` and checks them against `ioc_repo`.
 fn evaluate_candidate(
     candidate: QuarantineCandidate,
     ctx: &SecurityContext,
@@ -255,6 +260,7 @@ fn evaluate_candidate(
     }
 }
 
+/// Reads raw `com.apple.quarantine` xattr bytes while recording permission-denied errors.
 fn read_quarantine_xattr(path: &Path, ctx: &SecurityContext) -> Option<Vec<u8>> {
     match xattr::get(path, QUARANTINE_XATTR) {
         Ok(val) => val,
@@ -266,6 +272,7 @@ fn read_quarantine_xattr(path: &Path, ctx: &SecurityContext) -> Option<Vec<u8>> 
     }
 }
 
+/// Extracts the third semicolon-delimited quarantine agent field (e.g., downloading app name).
 fn parse_quarantine_agent(raw: &[u8]) -> Option<String> {
     let text = std::str::from_utf8(raw).ok()?;
     let mut parts = text.split(';');
@@ -279,6 +286,7 @@ fn parse_quarantine_agent(raw: &[u8]) -> Option<String> {
     }
 }
 
+/// Returns `true` when `path` starts with a thin or universal Mach-O magic header.
 fn is_macho_file(path: &Path, ctx: &SecurityContext) -> bool {
     let mut file = match File::open(path) {
         Ok(file) => file,

@@ -104,11 +104,13 @@ impl JsonIocRepository {
 }
 
 impl IocRepository for JsonIocRepository {
+    /// Looks up a normalized lowercase hex SHA-256 hash in the loaded IOC denylist.
     fn lookup_sha256(&self, hex: &str) -> Option<IocMatch> {
         let normalized = hex.trim().to_ascii_lowercase();
         self.entries.get(&normalized).cloned()
     }
 
+    /// Returns warnings collected while loading bundled or override IOC JSON files.
     fn warnings(&self) -> &[String] {
         &self.warnings
     }
@@ -148,6 +150,7 @@ pub fn sha256_capped(path: &Path, max_bytes: u64) -> io::Result<Option<String>> 
     Ok(Some(hex))
 }
 
+/// Parses a version-1 IOC JSON string and inserts normalized lowercase digests into `out`.
 fn merge_json_into(raw: &str, out: &mut HashMap<String, IocMatch>) -> Result<(), String> {
     let parsed: IocFile = serde_json::from_str(raw).map_err(|e| e.to_string())?;
     if parsed.version != 1 {
