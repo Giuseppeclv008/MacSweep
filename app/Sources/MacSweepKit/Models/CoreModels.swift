@@ -907,6 +907,7 @@ public struct NetworkSuitabilityItem: Sendable, Equatable, Identifiable {
         self.isSuitable = isSuitable
     }
 
+    /// Evaluates connection suitability across common workloads from measured download throughput and base RTT.
     public static func evaluate(result: NetworkSpeedTestResult) -> [NetworkSuitabilityItem] {
         let dl = result.downloadMbps.isFinite ? max(0, result.downloadMbps) : 0
         let rtt = result.baseRttMs.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil } ?? 0

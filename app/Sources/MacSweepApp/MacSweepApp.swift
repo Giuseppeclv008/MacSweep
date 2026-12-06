@@ -127,6 +127,7 @@ private final class WeakTelemetryStoreRef {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var windowWillCloseObserver: (any NSObjectProtocol)?
 
+    /// Sets initial `.accessory` activation policy and observes normal window closures.
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
 
@@ -142,6 +143,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Brings existing normal windows forward when the user reopens the app from Dock or Finder.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         if flag {
             WindowPolicyCoordinator.activateMainWindow()
@@ -152,6 +154,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 @MainActor
 private enum WindowPolicyCoordinator {
+    /// Returns `true` when `window` is a standard titled top-level window rather than a panel or sheet.
     static func isNormalWindow(_ window: NSWindow) -> Bool {
         !(window is NSPanel)
             && window.level == .normal
@@ -159,6 +162,7 @@ private enum WindowPolicyCoordinator {
             && window.sheetParent == nil
     }
 
+    /// Returns `true` if any visible or miniaturized standard window remains open.
     static func hasOpenNormalWindows(excluding closingWindow: NSWindow? = nil) -> Bool {
         NSApp.windows.contains { window in
             guard window !== closingWindow else { return false }
@@ -167,6 +171,7 @@ private enum WindowPolicyCoordinator {
         }
     }
 
+    /// Switches activation policy to `.regular`, restores minimized windows, and focuses the app.
     static func activateMainWindow() {
         NSApp.setActivationPolicy(.regular)
         for window in NSApp.windows where isNormalWindow(window) && window.isMiniaturized {
@@ -175,6 +180,7 @@ private enum WindowPolicyCoordinator {
         NSApp.activate()
     }
 
+    /// Reverts activation policy to `.accessory` once the last standard window closes.
     static func handleWindowWillClose(_ closingWindow: NSWindow?) {
         if let closingWindow, !isNormalWindow(closingWindow) {
             return
@@ -184,6 +190,7 @@ private enum WindowPolicyCoordinator {
         }
     }
 
+    /// Ensures Dock icon visibility stays hidden when no standard windows are active.
     static func deactivateIfNoNormalWindows() {
         if !hasOpenNormalWindows(excluding: nil) {
             NSApp.setActivationPolicy(.accessory)

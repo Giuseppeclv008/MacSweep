@@ -220,6 +220,7 @@ public final class TelemetryStore {
         return terminated
     }
 
+    /// Cancels any prior polling loop and schedules periodic telemetry refreshes for the active cadence.
     private func schedulePollingLoop(immediateFirstPoll: Bool) {
         pollingGeneration &+= 1
         let generation = pollingGeneration
@@ -247,6 +248,7 @@ public final class TelemetryStore {
         pollingBox.replace(with: task)
     }
 
+    /// Executes a single telemetry refresh off the main actor while guarding against stale polling generations.
     private func performRefresh(expectedGeneration: UInt64, includeDevices: Bool) async {
         // Read on MainActor so CLLocationManager refreshes its cached authorization status safely.
         let locationPermission = locationPermissionProvider.currentStatus()
@@ -292,6 +294,7 @@ public final class TelemetryStore {
         }
     }
 
+    /// Appends network RX/TX throughput and CPU usage samples into bounded history ring buffers.
     private func recordHistory(from snapshot: TelemetrySnapshot) {
         networkRxHistory.append(snapshot.network.rxBytesPerSec)
         if networkRxHistory.count > Self.historyCapacity {
@@ -372,6 +375,7 @@ private final class PollingTaskBox: @unchecked Sendable {
     private let lock = NSLock()
     private var task: Task<Void, Never>?
 
+    /// Atomically swaps the tracked task and cancels the previous task if present.
     func replace(with newTask: Task<Void, Never>?) {
         lock.lock()
         let oldTask = task
@@ -380,6 +384,7 @@ private final class PollingTaskBox: @unchecked Sendable {
         oldTask?.cancel()
     }
 
+    /// Returns `true` when the currently tracked polling task exists and has not been cancelled.
     func hasActiveTask() -> Bool {
         lock.lock()
         let active = task.map { !$0.isCancelled } ?? false

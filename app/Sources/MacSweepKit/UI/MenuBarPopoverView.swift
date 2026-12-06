@@ -105,6 +105,7 @@ public struct MenuBarPopoverView: View {
         }
     }
 
+    /// Synchronizes the detached side-by-side detail panel with the active section and host window.
     private func syncDetailPanel() {
         let activeSection = showInlineSettings ? nil : selectedSection
         panelController.sync(
@@ -708,6 +709,7 @@ public struct MenuBarPopoverView: View {
         }
     }
 
+    /// Renders a recommendation banner card in the overlay footer with a quick action button.
     private func tipCard(
         badgeColor: Color,
         badgeSymbol: String,
@@ -808,6 +810,7 @@ public struct MenuBarPopoverView: View {
         }
     }
 
+    /// Displays a dismissible inline error banner for telemetry or action failures.
     private func errorBanner(_ message: String) -> some View {
         HStack(spacing: 8) {
             Image(systemName: "exclamationmark.triangle.fill")
@@ -836,6 +839,7 @@ public struct MenuBarPopoverView: View {
 
     // MARK: - Helpers
 
+    /// Toggles the expanded detail panel next to the overlay for the chosen dashboard tile.
     private func toggleSection(_ section: OverlayDetailSection) {
         withAnimation(.easeInOut(duration: 0.15)) {
             if selectedSection == section {
@@ -846,12 +850,14 @@ public struct MenuBarPopoverView: View {
         }
     }
 
+    /// Opens the main MacSweep window, brings it forward, and dismisses the popover.
     private func openMainWindow() {
         openWindow(id: "main")
         onActivateMainWindow()
         dismiss()
     }
 
+    /// Opens the main window and kicks off an immediate Smart Scan.
     private func openMainWindowAndStartScan() {
         openWindow(id: "main")
         onActivateMainWindow()
@@ -861,6 +867,7 @@ public struct MenuBarPopoverView: View {
         }
     }
 
+    /// Selects the SF Symbol representing current battery charge and AC/charging state.
     private func batterySymbol(_ battery: BatteryMetrics?) -> String {
         guard let battery, battery.present else {
             return "powerplug.fill"
@@ -876,6 +883,7 @@ public struct MenuBarPopoverView: View {
         }
     }
 
+    /// Builds a short Italian status headline describing battery charge state and ETA.
     private func batteryHeadline(_ battery: BatteryMetrics?) -> String {
         guard let battery else { return "Stato batteria: —" }
         guard battery.present else { return "Alimentazione AC" }
@@ -889,11 +897,13 @@ public struct MenuBarPopoverView: View {
         return base
     }
 
+    /// Formats a byte-per-second rate string for overlay Wi-Fi tile readouts.
     private func formatRate(_ bytesPerSec: UInt64) -> String {
         let formatted = MacSweepFormatters.fileBytes(bytesPerSec)
         return "\(formatted)/sec"
     }
 
+    /// Formats Mbps throughput values cleanly for compact overlay pills.
     private func formatMbps(_ mbps: Double) -> String {
         guard mbps.isFinite, mbps >= 0 else { return "0 Mbps" }
         if mbps >= 100 {

@@ -57,6 +57,7 @@ public enum MacHealthStatus: String, Equatable, Sendable {
         }
     }
 
+    /// Evaluates overall Mac health from live telemetry thresholds and high-severity security findings.
     public static func evaluate(metrics: SystemMetrics?, highSecurityCount: Int) -> MacHealthStatus {
         if highSecurityCount > 0 {
             return .attention
@@ -90,6 +91,7 @@ public enum MacDeviceInfo {
         displayName(forHardwareModel: rawHardwareModel())
     }
 
+    /// Maps an Apple hardware identifier (e.g. `Mac15,12`) to a user-friendly Mac family name.
     static func displayName(forHardwareModel hwModel: String) -> String {
         let m = hwModel.trimmingCharacters(in: .whitespacesAndNewlines)
         if m.hasPrefix("MacBookAir")
@@ -120,6 +122,7 @@ public enum MacDeviceInfo {
         return "Mac"
     }
 
+    /// Reads the raw `hw.model` sysctl string for the current Mac.
     private static func rawHardwareModel() -> String {
         var size = 0
         sysctlbyname("hw.model", nil, &size, nil, 0)
@@ -186,6 +189,7 @@ public struct MacSweepBrandIcon: View {
 }
 
 private struct FourPointSparkleShape: Shape {
+    /// Traces a symmetric four-point sparkle curve inside `rect`.
     func path(in rect: CGRect) -> Path {
         let cx = rect.midX
         let cy = rect.midY

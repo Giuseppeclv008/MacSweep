@@ -86,10 +86,12 @@ public final class SmartScanStore {
         }
     }
 
+    /// Returns whether the junk item identified by `id` is currently selected for cleanup.
     public func isItemSelected(_ id: String) -> Bool {
         selectedItemIDs.contains(id)
     }
 
+    /// Toggles cleanup selection state for the junk item identified by `id`.
     public func toggleItemSelection(_ id: String) {
         if selectedItemIDs.contains(id) {
             selectedItemIDs.remove(id)
@@ -98,6 +100,7 @@ public final class SmartScanStore {
         }
     }
 
+    /// Explicitly sets whether the junk item identified by `id` is selected for cleanup.
     public func setItemSelected(_ id: String, isSelected: Bool) {
         if isSelected {
             selectedItemIDs.insert(id)
@@ -106,6 +109,7 @@ public final class SmartScanStore {
         }
     }
 
+    /// Selects or deselects every junk item belonging to `category`.
     public func setCategorySelected(_ category: JunkCategory, isSelected: Bool) {
         guard let group = junkGroups.first(where: { $0.category == category }) else { return }
         for item in group.items {
@@ -279,6 +283,7 @@ public final class SmartScanStore {
         }
     }
 
+    /// Clears previous scan/clean results and bumps `scanGeneration` ahead of a new Smart Scan.
     private func resetForNewScan() {
         scanGeneration &+= 1
         phase = .scanning
@@ -299,6 +304,7 @@ public final class SmartScanStore {
         loginItemsScanned = false
     }
 
+    /// Polls the Rust scan registry at `pollInterval` until completion, cancellation, or error.
     private func pollUntilTerminal(scanId: UInt64) async {
         do {
             while true {
@@ -353,18 +359,21 @@ public final class SmartScanStore {
         }
     }
 
+    /// Dispatches at most one native cancellation call for the active scan ID.
     private func sendCancelOnceIfNeeded(scanId: UInt64) async {
         guard !cancelSentForActiveScan else { return }
         cancelSentForActiveScan = true
         _ = await engine.smartScanCancel(scanId: scanId)
     }
 
+    /// Releases native scan registry resources once `scanId` reaches a terminal state.
     private func dropActiveScanIfNeeded(scanId: UInt64) async {
         guard activeScanId == scanId else { return }
         activeScanId = nil
         await engine.smartScanDrop(scanId: scanId)
     }
 
+    /// Deselects items that were successfully removed according to `report`.
     private func removeSucceededItemsFromSelection(using report: CleanReport) {
         struct SucceededKey: Hashable {
             let category: JunkCategory
@@ -386,6 +395,7 @@ public final class SmartScanStore {
         }
     }
 
+    /// Collects the IDs of items marked `defaultSelected` across scanned junk groups.
     private static func defaultSelectedIDs(from groups: [JunkCategoryGroup]) -> Set<String> {
         var ids = Set<String>()
         for group in groups {
