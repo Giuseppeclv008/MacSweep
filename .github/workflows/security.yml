@@ -27,7 +27,7 @@ jobs:
           egress-policy: audit
 
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install cargo-audit and cargo-deny
         uses: taiki-e/install-action@v2
@@ -69,7 +69,7 @@ jobs:
           egress-policy: audit
 
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Initialize CodeQL
         uses: github/codeql-action/init@v4
@@ -93,7 +93,7 @@ jobs:
 
       - name: Build Swift target (for CodeQL Swift extraction)
         if: matrix.language == 'swift'
-        run: swift build --package-path app
+        run: swift build --package-path app --arch arm64
 
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@v4
@@ -115,10 +115,10 @@ jobs:
           egress-policy: audit
 
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Dependency Review
-        uses: actions/dependency-review-action@v4
+        uses: actions/dependency-review-action@v5
         with:
           fail-on-severity: high
           comment-summary-in-pr: always
@@ -136,7 +136,7 @@ jobs:
           egress-policy: audit
 
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Lint shell scripts
         run: shellcheck scripts/*.sh
@@ -158,12 +158,12 @@ jobs:
           egress-policy: audit
 
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
 
       - name: Run OpenSSF Scorecard
-        uses: ossf/scorecard-action@v2.4.1
+        uses: ossf/scorecard-action@v2.6.0
         with:
           results_file: results.sarif
           results_format: sarif
@@ -187,7 +187,7 @@ jobs:
           egress-policy: audit
 
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -212,9 +212,13 @@ jobs:
         id: check
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_ANALYSIS_METHOD: ${{ vars.SONAR_ANALYSIS_METHOD }}
         run: |
-          if [[ -n "${SONAR_TOKEN}" ]]; then
+          if [[ -n "${SONAR_TOKEN}" && "${SONAR_ANALYSIS_METHOD}" == "ci" ]]; then
             echo "enabled=true" >> "$GITHUB_OUTPUT"
+          elif [[ -n "${SONAR_TOKEN}" ]]; then
+            echo "::notice::SonarQube Cloud Automatic Analysis is active; set SONAR_ANALYSIS_METHOD=ci (after disabling Automatic Analysis in SonarCloud Project Settings) to run CI analysis."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
           else
             echo "::notice::SONAR_TOKEN secret not set; skipping SonarQube Cloud scan until configured."
             echo "enabled=false" >> "$GITHUB_OUTPUT"

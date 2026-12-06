@@ -63,3 +63,8 @@ public protocol WorkspaceActionsProvider: Sendable {
     func ejectVolume(mountPath: String) throws
     func openFullDiskAccessSettings()
 }
+
+/// Runs an on-demand network throughput and latency measurement (e.g. via macOS `networkQuality`).
+public protocol NetworkSpeedTestProvider: Sendable {
+    func runSpeedTest() async throws -> NetworkSpeedTestResult
+}

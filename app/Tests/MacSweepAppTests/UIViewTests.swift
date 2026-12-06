@@ -312,6 +312,74 @@ struct UIViewTests {
         #expect(scriptText.contains("AppIcon.icns"))
         #expect(scriptText.contains("<key>LSUIElement</key>"))
     }
+
+    @Test("MenuBarPopoverView renders Wi-Fi speed test states cleanly without layout failures")
+    func testPopoverSpeedTestRenderingAcrossStates() async throws {
+        let demoEngine = DemoScreenshotEngineClient()
+        let workspace = StubWorkspaceActionsProvider()
+        let speedProvider = ControlledSpeedTestProvider()
+        let telemetryStore = TelemetryStore(
+            engine: demoEngine,
+            wifiProvider: DemoWiFiProvider(),
+            storagePurgeableProvider: DemoStorageProvider(),
+            bluetoothProvider: DemoBluetoothProvider(),
+            locationPermissionProvider: StubLocationProvider(),
+            workspaceActions: workspace,
+            speedTestProvider: speedProvider,
+            startImmediately: false
+        )
+        let smartScanStore = SmartScanStore(engine: demoEngine, authenticator: StubLocalAuthenticator())
+
+        let suiteName = "local.macsweep.speedtest.ui.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let settingsStore = AppSettingsStore(userDefaults: defaults)
+
+        telemetryStore.setPopoverOpen(true)
+        await telemetryStore.refreshNow()
+
+        let popover = MenuBarPopoverView(
+            telemetryStore: telemetryStore,
+            smartScanStore: smartScanStore,
+            settingsStore: settingsStore,
+            workspaceActions: workspace,
+            onActivateMainWindow: {},
+            onQuit: {}
+        )
+
+        let tmpDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("macsweep-speedtest-ui-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tmpDir) }
+
+        // Render idle
+        try renderViewPNG(popover, size: CGSize(width: 396, height: 610), outputURL: tmpDir.appendingPathComponent("idle.png"))
+
+        // Render running
+        await speedProvider.setMode(.suspend)
+        telemetryStore.startSpeedTest()
+        for _ in 0..<20 where !(await speedProvider.isSuspended) {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        try renderViewPNG(popover, size: CGSize(width: 396, height: 610), outputURL: tmpDir.appendingPathComponent("running.png"))
+
+        // Render completed in Expert mode
+        settingsStore.mode = .expert
+        let completed = NetworkSpeedTestResult(
+            downloadMbps: 471.9,
+            uploadMbps: 193.0,
+            baseRttMs: 24,
+            responsivenessRpm: 551,
+            interfaceName: "en0"
+        )
+        await speedProvider.resume(with: .success(completed))
+        for _ in 0..<40 where telemetryStore.speedTestState == .running {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(telemetryStore.speedTestState == .completed(completed))
+        try renderViewPNG(popover, size: CGSize(width: 396, height: 610), outputURL: tmpDir.appendingPathComponent("completed.png"))
+        telemetryStore.stopPolling()
+    }
 }
 
 @MainActor
@@ -692,4 +760,39 @@ private struct StubWorkspaceActionsProvider: WorkspaceActionsProvider {
     func revealInFinder(path: String) {}
     func ejectVolume(mountPath: String) throws {}
     func openFullDiskAccessSettings() {}
+}
+
+private actor ControlledSpeedTestProvider: NetworkSpeedTestProvider {
+    enum Mode: Sendable {
+        case suspend
+        case fail
+    }
+
+    private var mode: Mode = .suspend
+    private var continuation: CheckedContinuation<NetworkSpeedTestResult, Error>?
+
+    var isSuspended: Bool {
+        continuation != nil
+    }
+
+    func setMode(_ mode: Mode) {
+        self.mode = mode
+    }
+
+    func resume(with result: Result<NetworkSpeedTestResult, Error>) {
+        guard let cont = continuation else { return }
+        continuation = nil
+        cont.resume(with: result)
+    }
+
+    func runSpeedTest() async throws -> NetworkSpeedTestResult {
+        switch mode {
+        case .suspend:
+            return try await withCheckedThrowingContinuation { continuation in
+                self.continuation = continuation
+            }
+        case .fail:
+            throw NetworkSpeedTestError.executionFailed("offline")
+        }
+    }
 }

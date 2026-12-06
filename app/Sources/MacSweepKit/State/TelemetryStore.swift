@@ -9,6 +9,7 @@ public final class TelemetryStore {
     public private(set) var metrics: SystemMetrics?
     public private(set) var isPopoverOpen: Bool = false
     public private(set) var lastError: String?
+    public private(set) var speedTestState: NetworkSpeedTestState = .idle
 
     private let engine: any CoreEngineClient
     private let wifiProvider: any WiFiInfoProvider
@@ -16,11 +17,14 @@ public final class TelemetryStore {
     private let bluetoothProvider: any BluetoothDeviceProvider
     private let locationPermissionProvider: any LocationPermissionProvider
     private let workspaceActions: any WorkspaceActionsProvider
+    private let speedTestProvider: any NetworkSpeedTestProvider
     private let fullInterval: Duration
     private let minimalInterval: Duration
 
     private let pollingBox = PollingTaskBox()
     private var pollingGeneration: UInt64 = 0
+    private let speedTestBox = PollingTaskBox()
+    private var speedTestGeneration: UInt64 = 0
     private var lastErrorOrigin: ErrorOrigin?
 
     private enum ErrorOrigin {
@@ -35,6 +39,7 @@ public final class TelemetryStore {
         bluetoothProvider: any BluetoothDeviceProvider,
         locationPermissionProvider: any LocationPermissionProvider,
         workspaceActions: any WorkspaceActionsProvider,
+        speedTestProvider: any NetworkSpeedTestProvider = MacOSNetworkQualitySpeedTestProvider(),
         fullInterval: Duration = .seconds(2),
         minimalInterval: Duration = .seconds(15),
         startImmediately: Bool = true
@@ -45,6 +50,7 @@ public final class TelemetryStore {
         self.bluetoothProvider = bluetoothProvider
         self.locationPermissionProvider = locationPermissionProvider
         self.workspaceActions = workspaceActions
+        self.speedTestProvider = speedTestProvider
         self.fullInterval = fullInterval
         self.minimalInterval = minimalInterval
 
@@ -59,10 +65,12 @@ public final class TelemetryStore {
         schedulePollingLoop(immediateFirstPoll: isPopoverOpen || metrics == nil)
     }
 
-    /// Cancels active adaptive polling.
+    /// Cancels active adaptive polling and any running speed test.
     public func stopPolling() {
         pollingGeneration &+= 1
         pollingBox.replace(with: nil)
+        speedTestGeneration &+= 1
+        speedTestBox.replace(with: nil)
     }
 
     /// Updates popover visibility, switching immediately to full device polling when opened
@@ -108,6 +116,50 @@ public final class TelemetryStore {
     public func clearError() {
         lastError = nil
         lastErrorOrigin = nil
+    }
+
+    /// Starts an asynchronous Wi-Fi / network speed test using `speedTestProvider`.
+    public func startSpeedTest() {
+        speedTestGeneration &+= 1
+        let generation = speedTestGeneration
+        speedTestState = .running
+
+        let provider = self.speedTestProvider
+        let task = Task { [weak self] in
+            do {
+                let result = try await provider.runSpeedTest()
+                guard let self, !Task.isCancelled, self.speedTestGeneration == generation else {
+                    return
+                }
+                self.speedTestState = .completed(result)
+            } catch is CancellationError {
+                guard let self, self.speedTestGeneration == generation else { return }
+                if case .running = self.speedTestState {
+                    self.speedTestState = .idle
+                }
+            } catch {
+                guard let self, !Task.isCancelled, self.speedTestGeneration == generation else {
+                    return
+                }
+                self.speedTestState = .failed(error.localizedDescription)
+            }
+        }
+        speedTestBox.replace(with: task)
+    }
+
+    /// Cancels an active speed test and returns to `.idle`.
+    public func cancelSpeedTest() {
+        speedTestGeneration &+= 1
+        speedTestBox.replace(with: nil)
+        speedTestState = .idle
+    }
+
+    /// Resets a completed or failed speed test result back to `.idle`.
+    public func clearSpeedTestResult() {
+        guard case .running = speedTestState else {
+            speedTestState = .idle
+            return
+        }
     }
 
     private func schedulePollingLoop(immediateFirstPoll: Bool) {

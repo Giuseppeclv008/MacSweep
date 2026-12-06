@@ -408,3 +408,261 @@ public struct MacOSWorkspaceActionsProvider: WorkspaceActionsProvider, Sendable 
         }
     }
 }
+
+// MARK: - macOS networkQuality Speed Test
+
+/// Errors raised while running or parsing `/usr/bin/networkQuality`.
+public enum NetworkSpeedTestError: Error, LocalizedError, Sendable, Equatable {
+    case toolUnavailable
+    case executionFailed(String)
+    case invalidOutput
+
+    public var errorDescription: String? {
+        switch self {
+        case .toolUnavailable:
+            return "Strumento networkQuality di macOS non disponibile."
+        case .executionFailed(let detail):
+            if detail.isEmpty {
+                return "Test di velocità non riuscito. Verifica la connessione."
+            }
+            return "Test di velocità non riuscito: \(detail)"
+        case .invalidOutput:
+            return "Risultato del test di velocità non valido."
+        }
+    }
+}
+
+/// Runs macOS's built-in `/usr/bin/networkQuality -c` asynchronously without elevated privileges.
+public struct MacOSNetworkQualitySpeedTestProvider: NetworkSpeedTestProvider, Sendable {
+    private static let executablePath = "/usr/bin/networkQuality"
+
+    public init() {}
+
+    public func runSpeedTest() async throws -> NetworkSpeedTestResult {
+        guard FileManager.default.isExecutableFile(atPath: Self.executablePath) else {
+            throw NetworkSpeedTestError.toolUnavailable
+        }
+
+        let box = SpeedTestProcessBox()
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                box.setContinuation(continuation)
+
+                DispatchQueue.global(qos: .userInitiated).async {
+                    if box.isCancelled {
+                        box.resume(with: .failure(CancellationError()))
+                        return
+                    }
+
+                    let process = Process()
+                    process.executableURL = URL(fileURLWithPath: Self.executablePath)
+                    process.arguments = ["-c"]
+
+                    let stdoutPipe = Pipe()
+                    let stderrPipe = Pipe()
+                    process.standardOutput = stdoutPipe
+                    process.standardError = stderrPipe
+
+                    box.attachProcess(process)
+                    if box.isCancelled {
+                        box.resume(with: .failure(CancellationError()))
+                        return
+                    }
+
+                    do {
+                        try process.run()
+                    } catch {
+                        box.resume(with: .failure(error))
+                        return
+                    }
+
+                    // Drain stdout and stderr concurrently before waitUntilExit() to avoid pipe deadlocks.
+                    let group = DispatchGroup()
+                    let pipeData = PipeDataBox()
+
+                    group.enter()
+                    DispatchQueue.global(qos: .userInitiated).async {
+                        let data = stdoutPipe.fileHandleForReading.readDataToEndOfFile()
+                        pipeData.setStdout(data)
+                        group.leave()
+                    }
+
+                    group.enter()
+                    DispatchQueue.global(qos: .userInitiated).async {
+                        let data = stderrPipe.fileHandleForReading.readDataToEndOfFile()
+                        pipeData.setStderr(data)
+                        group.leave()
+                    }
+
+                    process.waitUntilExit()
+                    group.wait()
+
+                    if box.isCancelled {
+                        box.resume(with: .failure(CancellationError()))
+                        return
+                    }
+
+                    guard process.terminationStatus == 0 else {
+                        let errText = String(data: pipeData.stderr, encoding: .utf8)?
+                            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                        box.resume(with: .failure(NetworkSpeedTestError.executionFailed(errText)))
+                        return
+                    }
+
+                    do {
+                        let parsed = try Self.parseNetworkQualityJSON(pipeData.stdout)
+                        box.resume(with: .success(parsed))
+                    } catch {
+                        box.resume(with: .failure(error))
+                    }
+                }
+            }
+        } onCancel: {
+            box.cancel()
+        }
+    }
+
+    /// Parses the JSON output produced by `/usr/bin/networkQuality -c`.
+    public static func parseNetworkQualityJSON(
+        _ data: Data,
+        measuredAt: Date = Date()
+    ) throws -> NetworkSpeedTestResult {
+        struct RawPayload: Decodable {
+            let dl_throughput: Double?
+            let ul_throughput: Double?
+            let base_rtt: Double?
+            let responsiveness: Double?
+            let interface_name: String?
+        }
+
+        let payload: RawPayload
+        do {
+            payload = try JSONDecoder().decode(RawPayload.self, from: data)
+        } catch {
+            throw NetworkSpeedTestError.invalidOutput
+        }
+
+        guard let dlBps = payload.dl_throughput,
+              let ulBps = payload.ul_throughput,
+              dlBps.isFinite, dlBps >= 0,
+              ulBps.isFinite, ulBps >= 0
+        else {
+            throw NetworkSpeedTestError.invalidOutput
+        }
+
+        let rtt = payload.base_rtt.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
+        let rpm = payload.responsiveness.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
+        let iface = payload.interface_name?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanInterface = (iface?.isEmpty == false) ? iface : nil
+
+        return NetworkSpeedTestResult(
+            downloadMbps: dlBps / 1_000_000.0,
+            uploadMbps: ulBps / 1_000_000.0,
+            baseRttMs: rtt,
+            responsivenessRpm: rpm,
+            interfaceName: cleanInterface,
+            measuredAt: measuredAt
+        )
+    }
+}
+
+private final class PipeDataBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var _stdout = Data()
+    private var _stderr = Data()
+
+    func setStdout(_ data: Data) {
+        lock.lock()
+        _stdout = data
+        lock.unlock()
+    }
+
+    func setStderr(_ data: Data) {
+        lock.lock()
+        _stderr = data
+        lock.unlock()
+    }
+
+    var stdout: Data {
+        lock.lock()
+        defer { lock.unlock() }
+        return _stdout
+    }
+
+    var stderr: Data {
+        lock.lock()
+        defer { lock.unlock() }
+        return _stderr
+    }
+}
+
+private final class SpeedTestProcessBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var process: Process?
+    private var continuation: CheckedContinuation<NetworkSpeedTestResult, Error>?
+    private var cancelled = false
+    private var resumed = false
+
+    var isCancelled: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return cancelled
+    }
+
+    func setContinuation(_ continuation: CheckedContinuation<NetworkSpeedTestResult, Error>) {
+        lock.lock()
+        self.continuation = continuation
+        let alreadyCancelled = cancelled
+        lock.unlock()
+        if alreadyCancelled {
+            resume(with: .failure(CancellationError()))
+        }
+    }
+
+    func attachProcess(_ process: Process) {
+        lock.lock()
+        self.process = process
+        let shouldTerminate = cancelled
+        lock.unlock()
+        if shouldTerminate && process.isRunning {
+            process.terminate()
+        }
+    }
+
+    func cancel() {
+        lock.lock()
+        cancelled = true
+        let currentProcess = process
+        let shouldResume = !resumed
+        let cont = shouldResume ? continuation : nil
+        if shouldResume {
+            resumed = true
+            continuation = nil
+        }
+        lock.unlock()
+
+        if let currentProcess, currentProcess.isRunning {
+            currentProcess.terminate()
+        }
+        cont?.resume(throwing: CancellationError())
+    }
+
+    func resume(with result: Result<NetworkSpeedTestResult, Error>) {
+        lock.lock()
+        guard !resumed else {
+            lock.unlock()
+            return
+        }
+        resumed = true
+        let cont = continuation
+        continuation = nil
+        lock.unlock()
+
+        switch result {
+        case .success(let value):
+            cont?.resume(returning: value)
+        case .failure(let error):
+            cont?.resume(throwing: error)
+        }
+    }
+}

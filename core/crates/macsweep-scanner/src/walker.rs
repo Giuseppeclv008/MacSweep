@@ -54,7 +54,7 @@ pub(crate) fn record_dir_read_error<C: jwalk::ClientState>(
     entry: &jwalk::DirEntry<C>,
     ctx: &ScanContext,
 ) -> bool {
-    if let Some(read_err) = entry.read_children_error.as_ref() {
+    if let Some(read_err) = entry.read_children.as_ref().and_then(|rc| rc.error()) {
         if read_err.io_error().is_some_and(is_permission_denied) {
             ctx.record_permission_denied();
             return true;

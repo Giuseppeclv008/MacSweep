@@ -390,6 +390,42 @@ struct BridgeAndNativeTests {
         let btProvider = MacOSBluetoothDeviceProvider()
         _ = btProvider.connectedDevices()
     }
+
+    @Test("MacOSNetworkQualitySpeedTestProvider parses valid macOS networkQuality JSON and rejects malformed payloads")
+    func testParseNetworkQualityJson() throws {
+        let validJson = """
+        {
+          "base_rtt": 23.786787,
+          "dl_throughput": 471909504,
+          "interface_name": "en0",
+          "responsiveness": 551.4111,
+          "ul_throughput": 193035888
+        }
+        """
+        let fixedDate = Date(timeIntervalSince1970: 1_765_000_000)
+        let parsed = try MacOSNetworkQualitySpeedTestProvider.parseNetworkQualityJSON(
+            Data(validJson.utf8),
+            measuredAt: fixedDate
+        )
+
+        #expect(abs(parsed.downloadMbps - 471.909504) < 0.0001)
+        #expect(abs(parsed.uploadMbps - 193.035888) < 0.0001)
+        #expect(abs((parsed.baseRttMs ?? 0) - 23.786787) < 0.0001)
+        #expect(abs((parsed.responsivenessRpm ?? 0) - 551.4111) < 0.0001)
+        #expect(parsed.interfaceName == "en0")
+        #expect(parsed.measuredAt == fixedDate)
+
+        // Missing ul_throughput throws invalidOutput.
+        let incompleteJson = #"{"dl_throughput": 100000000}"#
+        #expect(throws: NetworkSpeedTestError.invalidOutput) {
+            try MacOSNetworkQualitySpeedTestProvider.parseNetworkQualityJSON(Data(incompleteJson.utf8))
+        }
+
+        // Malformed JSON throws invalidOutput.
+        #expect(throws: NetworkSpeedTestError.invalidOutput) {
+            try MacOSNetworkQualitySpeedTestProvider.parseNetworkQualityJSON(Data("not json".utf8))
+        }
+    }
 }
 
 private actor SharedFfiTestEnvironment {

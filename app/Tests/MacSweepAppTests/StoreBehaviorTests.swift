@@ -576,6 +576,67 @@ struct StoreBehaviorTests {
         #expect(await engine2.disabledPlistPaths == [userAgent.itemPath])
         #expect(store2.securityFindings.isEmpty)
     }
+
+    @Test("TelemetryStore speed test transitions idle -> running -> completed, supports cancellation, and surfaces failures")
+    func testTelemetryStoreSpeedTestLifecycle() async throws {
+        let engine = MockCoreEngineClient()
+        let speedProvider = StubNetworkSpeedTestProvider()
+        let store = TelemetryStore(
+            engine: engine,
+            wifiProvider: SpyWiFiInfoProvider(info: WiFiInfo()),
+            storagePurgeableProvider: SpyStoragePurgeableProvider(info: StoragePurgeableInfo()),
+            bluetoothProvider: SpyBluetoothDeviceProvider(devices: []),
+            locationPermissionProvider: SpyLocationPermissionProvider(status: .notDetermined),
+            workspaceActions: SpyWorkspaceActionsProvider(),
+            speedTestProvider: speedProvider,
+            startImmediately: false
+        )
+
+        #expect(store.speedTestState == .idle)
+
+        // 1. Start -> running -> completed.
+        let expectedResult = NetworkSpeedTestResult(
+            downloadMbps: 420.5,
+            uploadMbps: 180.2,
+            baseRttMs: 19.0,
+            responsivenessRpm: 620.0,
+            interfaceName: "en0",
+            measuredAt: Date(timeIntervalSince1970: 1_765_000_000)
+        )
+        await speedProvider.setMode(.suspend)
+        store.startSpeedTest()
+        #expect(store.speedTestState == .running)
+        try await waitUntil {
+            await speedProvider.isSuspended
+        }
+        await speedProvider.resume(with: .success(expectedResult))
+        try await waitUntil {
+            store.speedTestState == .completed(expectedResult)
+        }
+
+        // 2. Start -> cancel ignores stale completion and stays idle.
+        await speedProvider.setMode(.suspend)
+        store.startSpeedTest()
+        #expect(store.speedTestState == .running)
+        try await waitUntil {
+            await speedProvider.isSuspended
+        }
+        store.cancelSpeedTest()
+        #expect(store.speedTestState == .idle)
+        await speedProvider.resume(with: .success(expectedResult))
+        try await Task.sleep(for: .milliseconds(25))
+        #expect(store.speedTestState == .idle)
+
+        // 3. Failure transitions to .failed(message) and clearSpeedTestResult resets to .idle.
+        await speedProvider.setMode(.immediate(.failure(NetworkSpeedTestError.executionFailed("offline"))))
+        store.startSpeedTest()
+        try await waitUntil {
+            if case .failed = store.speedTestState { return true }
+            return false
+        }
+        store.clearSpeedTestResult()
+        #expect(store.speedTestState == .idle)
+    }
 }
 
 // MARK: - Test Helpers & Mocks
@@ -1004,4 +1065,39 @@ private final class SpyWorkspaceActionsProvider: WorkspaceActionsProvider, @unch
     }
 
     func openFullDiskAccessSettings() {}
+}
+
+private actor StubNetworkSpeedTestProvider: NetworkSpeedTestProvider {
+    enum Mode: Sendable {
+        case immediate(Result<NetworkSpeedTestResult, Error>)
+        case suspend
+    }
+
+    private var mode: Mode = .suspend
+    private var continuation: CheckedContinuation<NetworkSpeedTestResult, Error>?
+
+    var isSuspended: Bool {
+        continuation != nil
+    }
+
+    func setMode(_ mode: Mode) {
+        self.mode = mode
+    }
+
+    func resume(with result: Result<NetworkSpeedTestResult, Error>) {
+        guard let cont = continuation else { return }
+        continuation = nil
+        cont.resume(with: result)
+    }
+
+    func runSpeedTest() async throws -> NetworkSpeedTestResult {
+        switch mode {
+        case .immediate(let result):
+            return try result.get()
+        case .suspend:
+            return try await withCheckedThrowingContinuation { continuation in
+                self.continuation = continuation
+            }
+        }
+    }
 }

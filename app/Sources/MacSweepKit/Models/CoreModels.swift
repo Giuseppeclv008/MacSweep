@@ -809,3 +809,37 @@ public struct SystemMetrics: Sendable, Equatable {
         self.locationPermission = locationPermission
     }
 }
+
+/// Result of an on-demand macOS `networkQuality` bandwidth and responsiveness measurement.
+public struct NetworkSpeedTestResult: Sendable, Equatable {
+    public let downloadMbps: Double
+    public let uploadMbps: Double
+    public let baseRttMs: Double?
+    public let responsivenessRpm: Double?
+    public let interfaceName: String?
+    public let measuredAt: Date
+
+    public init(
+        downloadMbps: Double,
+        uploadMbps: Double,
+        baseRttMs: Double? = nil,
+        responsivenessRpm: Double? = nil,
+        interfaceName: String? = nil,
+        measuredAt: Date = Date()
+    ) {
+        self.downloadMbps = downloadMbps
+        self.uploadMbps = uploadMbps
+        self.baseRttMs = baseRttMs
+        self.responsivenessRpm = responsivenessRpm
+        self.interfaceName = interfaceName
+        self.measuredAt = measuredAt
+    }
+}
+
+/// Lifecycle state for an on-demand Wi-Fi / network speed test.
+public enum NetworkSpeedTestState: Sendable, Equatable {
+    case idle
+    case running
+    case completed(NetworkSpeedTestResult)
+    case failed(String)
+}

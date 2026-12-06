@@ -23,7 +23,7 @@ jobs:
           egress-policy: audit
 
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install Rust stable toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -86,4 +86,4 @@ jobs:
             --notes "### Download & Install (macOS 14+ Apple Silicon)
           1. Download **MacSweep-${TAG}-arm64.dmg** (recommended) and drag **MacSweep.app** into **Applications**, or extract **MacSweep-${TAG}-arm64.zip**.
           2. Because builds are currently ad-hoc signed, on first launch right-click **MacSweep.app** -> **Open** (or run \`xattr -dr com.apple.quarantine /Applications/MacSweep.app\`).
-          3. Look for the shield icon in the top-right macOS menu bar."
+          3. Look for the sparkles icon in the top-right macOS menu bar."

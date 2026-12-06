@@ -186,7 +186,7 @@ fn collect_installed_apps(
                         .is_some_and(|n| n.ends_with(".app"));
                     if is_app_bundle {
                         // Do not recurse into Frameworks/Helpers inside .app bundles.
-                        child.read_children_path = None;
+                        child.read_children = None;
                     }
                 }
             });

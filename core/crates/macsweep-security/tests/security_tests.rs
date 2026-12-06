@@ -615,15 +615,30 @@ fn test_apple_security_framework_verifier_statuses_and_smart_scan_skips_admin() 
     assert_eq!(adhoc_info.status, SignatureStatus::AdHoc);
     assert_eq!(adhoc_info.signing_authority, None);
 
-    // Tamper the Mach-O payload and final LC_CODE_SIGNATURE blob after signing
-    // so validation deterministically fails on both thin and universal fat binaries.
+    // Tamper every embedded LC_CODE_SIGNATURE SuperBlob and write to a new path
+    // so validation deterministically fails across thin and universal Mach-O binaries.
     let mut bytes = fs::read(&adhoc_bin).unwrap();
-    let mid = bytes.len() / 2;
-    bytes[mid] ^= 0xFF;
-    let tail = bytes.len().saturating_sub(16);
-    bytes[tail] ^= 0xFF;
-    fs::write(&adhoc_bin, &bytes).unwrap();
-    let invalid_info = verifier.verify(&adhoc_bin);
+    const CSMAGIC_EMBEDDED_SIGNATURE: [u8; 4] = [0xFA, 0xDE, 0x0C, 0xC0];
+    let sig_offsets: Vec<usize> = bytes
+        .windows(4)
+        .enumerate()
+        .filter_map(|(idx, window)| (window == CSMAGIC_EMBEDDED_SIGNATURE).then_some(idx))
+        .collect();
+    assert!(
+        !sig_offsets.is_empty(),
+        "expected at least one embedded LC_CODE_SIGNATURE SuperBlob"
+    );
+    for offset in sig_offsets {
+        if offset + 16 < bytes.len() {
+            bytes[offset + 16] ^= 0xFF;
+        }
+        if offset + 20 < bytes.len() {
+            bytes[offset + 20] ^= 0xFF;
+        }
+    }
+    let tampered_bin = dir.path().join("tampered_true");
+    fs::write(&tampered_bin, &bytes).unwrap();
+    let invalid_info = verifier.verify(&tampered_bin);
     assert_eq!(invalid_info.status, SignatureStatus::Invalid);
 
     // Verify default_security_checks includes non-admin checks + BtmLoginItemsCheck (admin)

@@ -362,6 +362,7 @@ public struct MenuBarPopoverView: View {
         let net = metrics?.snapshot.network
         let wifi = metrics?.wifi
         let isAuthorized = metrics?.locationPermission.isAuthorized == true
+        let speedState = telemetryStore.speedTestState
 
         return BentoGlassCard(minHeight: 96) {
             VStack(alignment: .leading, spacing: 4) {
@@ -374,6 +375,18 @@ public struct MenuBarPopoverView: View {
                         .fontWeight(.semibold)
                         .foregroundStyle(.white)
                         .lineLimit(1)
+                    Spacer()
+                    if !isAuthorized {
+                        Button {
+                            telemetryStore.requestWiFiSSIDPermission()
+                        } label: {
+                            Image(systemName: "eye.slash")
+                                .font(.caption2)
+                                .foregroundStyle(MacSweepPalette.actionCyan.opacity(0.85))
+                        }
+                        .buttonStyle(.plain)
+                        .help("Mostra nome Wi-Fi")
+                    }
                 }
 
                 HStack(spacing: 5) {
@@ -404,19 +417,96 @@ public struct MenuBarPopoverView: View {
                         .lineLimit(1)
                 }
 
-                Spacer(minLength: 2)
-
-                if !isAuthorized {
+                switch speedState {
+                case .idle:
+                    Spacer(minLength: 2)
                     HStack {
                         Spacer()
-                        Button("Mostra nome Wi-Fi") {
-                            telemetryStore.requestWiFiSSIDPermission()
+                        Button("Test di velocità") {
+                            telemetryStore.startSpeedTest()
                         }
                         .buttonStyle(.plain)
                         .font(.caption)
                         .fontWeight(.semibold)
                         .foregroundStyle(MacSweepPalette.actionCyan)
                     }
+
+                case .running:
+                    Spacer(minLength: 2)
+                    HStack(spacing: 6) {
+                        ProgressView()
+                            .controlSize(.mini)
+                            .tint(MacSweepPalette.actionCyan)
+                        Text("Test in corso...")
+                            .font(.caption2)
+                            .foregroundStyle(.white.opacity(0.75))
+                            .lineLimit(1)
+                        Spacer()
+                        Button("Annulla") {
+                            telemetryStore.cancelSpeedTest()
+                        }
+                        .buttonStyle(.plain)
+                        .font(.caption)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(MacSweepPalette.actionCyan)
+                    }
+
+                case .completed(let result):
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("↓ \(formatMbps(result.downloadMbps)) · ↑ \(formatMbps(result.uploadMbps))")
+                            .font(.caption2)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(MacSweepPalette.mintGood)
+                            .monospacedDigit()
+                            .lineLimit(1)
+
+                        HStack(spacing: 4) {
+                            if let rtt = result.baseRttMs {
+                                let pingText = "Ping \(Int(rtt.rounded())) ms"
+                                if settingsStore.isExpert, let rpm = result.responsivenessRpm {
+                                    Text("\(pingText) · \(Int(rpm.rounded())) RPM")
+                                        .font(.caption2)
+                                        .foregroundStyle(.white.opacity(0.60))
+                                        .monospacedDigit()
+                                        .lineLimit(1)
+                                } else {
+                                    Text(pingText)
+                                        .font(.caption2)
+                                        .foregroundStyle(.white.opacity(0.60))
+                                        .monospacedDigit()
+                                        .lineLimit(1)
+                                }
+                            }
+                            Spacer()
+                            Button("Ripeti test") {
+                                telemetryStore.startSpeedTest()
+                            }
+                            .buttonStyle(.plain)
+                            .font(.caption)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(MacSweepPalette.actionCyan)
+                        }
+                    }
+                    .padding(.top, 2)
+
+                case .failed(let message):
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(message)
+                            .font(.caption2)
+                            .foregroundStyle(MacSweepPalette.amberWarning)
+                            .lineLimit(2)
+                        HStack {
+                            Spacer()
+                            Button("Riprova") {
+                                telemetryStore.startSpeedTest()
+                            }
+                            .buttonStyle(.plain)
+                            .font(.caption)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(MacSweepPalette.actionCyan)
+                        }
+                    }
+                    .padding(.top, 2)
                 }
             }
         }
@@ -720,6 +810,14 @@ public struct MenuBarPopoverView: View {
     private func formatRate(_ bytesPerSec: UInt64) -> String {
         let formatted = MacSweepFormatters.fileBytes(bytesPerSec)
         return "\(formatted)/sec"
+    }
+
+    private func formatMbps(_ mbps: Double) -> String {
+        guard mbps.isFinite, mbps >= 0 else { return "0 Mbps" }
+        if mbps >= 100 {
+            return "\(Int(mbps.rounded())) Mbps"
+        }
+        return String(format: "%.1f Mbps", mbps)
     }
 }
 
