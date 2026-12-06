@@ -1,0 +1,142 @@
+# MacSweep
+
+[![CI](https://github.com/Giuseppeclv008/MacSweep/actions/workflows/ci.yml/badge.svg)](https://github.com/Giuseppeclv008/MacSweep/actions/workflows/ci.yml)
+[![Security](https://github.com/Giuseppeclv008/MacSweep/actions/workflows/security.yml/badge.svg)](https://github.com/Giuseppeclv008/MacSweep/actions/workflows/security.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Giuseppeclv008/MacSweep/badge)](https://scorecard.dev/viewer/?uri=github.com/Giuseppeclv008/MacSweep)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+![Platform: macOS 14+ Apple Silicon](https://img.shields.io/badge/macOS-14%2B%20Apple%20Silicon-black)
+
+A lean, zero-privilege-escalation macOS maintenance utility built with a **Rust Clean Architecture** core and a native **SwiftUI** menu bar shell (`LSUIElement`).
+
+MacSweep combines a real-time hardware & network system monitor overlay with a passwordless Smart Scan, Trash-first junk cleanup protected by Touch ID / macOS password (`LAContext`), and an on-demand security audit.
+
+---
+
+## Screenshots
+
+| Menu Bar Overlay | Smart Scan & Cleanup | Security Audit |
+| :---: | :---: | :---: |
+| ![Menu Bar Overlay](docs/assets/menubar-overlay.png) | ![Smart Scan & Cleanup](docs/assets/smart-scan-junk.png) | ![Security Audit](docs/assets/security-audit.png) |
+
+---
+
+## Features
+
+### Menu Bar System Monitor Overlay (`MenuBarExtra`)
+- **Adaptive polling:** lightweight telemetry when closed; full device + volume polling every 2s when the popover is open.
+- **CPU & Apple Silicon thermals:** aggregate CPU usage (`user` / `system`) and averaged die sensor temperature via `IOHIDEventSystemClient`.
+- **Memory & APFS storage:** physical RAM breakdown, memory pressure (`Normale` / `Attenzione` / `Critica`), internal disk capacity, and APFS purgeable space.
+- **Battery, Wi-Fi & Peripherals:** charge/health/cycle/wattage, live Rx/Tx throughput, RSSI/Tx rate, Bluetooth HID battery levels, external USB speeds, and one-click external volume eject.
+- **Opt-in Wi-Fi SSID (zero unexpected Location popups):** displays `SSID nascosto` until the user explicitly clicks **Mostra nome Wi-Fi**.
+
+### Smart Scan & Safe Cleanup
+- **Categorized rules with deterministic ownership:** `DevJunk` -> `UserCaches` -> `UserLogs` -> `AppLeftovers` -> `LargeAndOldFiles` -> `UserTrash` (items are never double-counted).
+- **Safe defaults:** ambiguous app leftovers, large/old files, and Trash items start unchecked.
+- **Dry-Run & Audit Log:** preview every target before touching disk; every deletion and agent disable appends a structured JSONL audit log entry.
+- **Trash-first & path containment:** moves files to macOS Trash (`NSFileManager.trashItem`) without following symlinks; permanent deletion applies strictly to `UserTrash` after explicit two-step confirmation.
+
+### Security Audit (Passwordless by Default)
+- **User & System Persistence:** inspects `~/Library/LaunchAgents`, `/Library/LaunchAgents`, and `/Library/LaunchDaemons` read-only without elevation prompts.
+- **Quarantine & Code Signing:** verifies binaries against Apple Security framework (`SecStaticCodeCheckValidity`) and flags unsigned / ad-hoc quarantined downloads.
+- **Local IOC Matching:** compares SHA-256 hashes against bundled `resources/ioc-hashes.json` (plus optional user overrides).
+- **Opt-in BTM Login Items & Protected Mutations:** `sfltool dumpbtm` runs only when clicking the dedicated button; cleanup and `~/Library/LaunchAgents/*.plist` disablement always require Touch ID / password (`LAContext`).
+
+---
+
+## Architecture
+
+MacSweep follows **Clean Architecture** and **SOLID** boundaries. `macsweep-domain` has zero OS or I/O dependencies (`serde` / `serde_json` only), all adapter crates depend strictly inward on `macsweep-domain`, and `macsweep-ffi` wires the composition root exposed via an 11-function C ABI.
+
+```mermaid
+flowchart LR
+    UI["SwiftUI Views (MenuBarPopoverView / MainWindowView)"] --> Stores["Swift Stores (TelemetryStore / SmartScanStore)"]
+    Stores --> Protocols["Sendable Protocols & LAContext"]
+    Stores --> Bridge["RustBridge (C-ABI / CMacSweepCore)"]
+    Bridge --> FFI["macsweep-ffi (Composition Root)"]
+    FFI --> Domain["macsweep-domain (Entities, Ports, Use Cases)"]
+    Safety["macsweep-safety"] --> Domain
+    Scanner["macsweep-scanner"] --> Domain
+    Security["macsweep-security"] --> Domain
+    Cleaner["macsweep-cleaner"] --> Domain
+    Telemetry["macsweep-telemetry"] --> Domain
+    FFI --> Safety
+    FFI --> Scanner
+    FFI --> Security
+    FFI --> Cleaner
+    FFI --> Telemetry
+```
+
+| Layer | Crate / Module | Responsibility |
+| :--- | :--- | :--- |
+| Domain | `core/crates/macsweep-domain` | Pure entities, DTOs, port traits, and use cases (`SmartScan`, `Clean`, `Telemetry`) |
+| Safety | `core/crates/macsweep-safety` | Component-by-component symlink containment, allow/deny policies, JSONL audit sink |
+| Scanner | `core/crates/macsweep-scanner` | Parallel junk discovery (`rayon` + `jwalk`) and priority deduplication |
+| Security | `core/crates/macsweep-security` | Launch plist parser, quarantine check, Apple code signing, IOC SHA-256 matcher, `sfltool dumpbtm` |
+| Cleaner | `core/crates/macsweep-cleaner` | `NSFileManager` Trash backend (`trash`), guarded permanent Trash deletion, `launchctl bootout` |
+| Telemetry | `core/crates/macsweep-telemetry` | Darwin CPU/RAM, IOKit thermals/USB/battery, `statvfs`, `getifaddrs` network/volumes |
+| FFI | `core/crates/macsweep-ffi` | Panic-safe `extern "C"` C ABI (`macsweep_core.h`), async scan registry, FDA check |
+| App | `app/Sources/MacSweepKit` & `MacSweepApp` | Native SwiftUI UI, `CoreWLAN`/`CoreLocation`/`IOBluetooth`/`LAContext` providers, `@Observable` stores |
+
+---
+
+## Quick Start (Run Locally)
+
+### Requirements
+- **macOS 14+ on Apple Silicon (`arm64`)**
+- **Rust stable toolchain** (`cargo`, `rustc`)
+- **Swift 6+ / Xcode Command Line Tools**
+
+### Build and Launch
+```bash
+git clone https://github.com/Giuseppeclv008/MacSweep.git
+cd MacSweep
+./scripts/build-app.sh
+open dist/MacSweep.app
+```
+
+MacSweep launches as a menu bar utility (`LSUIElement = true`) — look for the shield icon in the top-right macOS menu bar. No Dock icon appears until you click **Scansione Rapida**.
+
+To install in `/Applications`:
+```bash
+cp -R dist/MacSweep.app /Applications/
+```
+
+> **Note on ad-hoc signed releases:** Prebuilt GitHub release archives are ad-hoc signed (`codesign --sign -`). If macOS Gatekeeper blocks the downloaded app on first launch, right-click `MacSweep.app` -> **Open**, or run:
+> ```bash
+> xattr -dr com.apple.quarantine MacSweep.app
+> ```
+
+### Optional Permissions
+- **Full Disk Access (System Settings):** optional; grants visibility into protected user caches/containers (without it, MacSweep skips protected paths cleanly and reports the skipped count).
+- **Location Services:** never requested automatically; prompted only if you click **Mostra nome Wi-Fi** inside the menu bar popover.
+
+---
+
+## Development & Testing
+
+```bash
+# Rust format, lint, and unit/integration tests
+cargo fmt --all --manifest-path core/Cargo.toml -- --check
+cargo clippy --workspace --all-targets --manifest-path core/Cargo.toml -- -D warnings
+cargo test --workspace --manifest-path core/Cargo.toml
+
+# Build Rust FFI static library (release) + run Swift test suite
+cargo build --release -p macsweep-ffi --manifest-path core/Cargo.toml
+swift test --package-path app
+
+# Optional: regenerate README GUI screenshots
+MACSWEEP_SCREENSHOT_DIR="$PWD/docs/assets" \
+  swift test --package-path app --filter testExportReadmeScreenshots
+```
+
+---
+
+## Automated CI & Security Pipeline
+
+Every push and pull request runs automated quality and security checks for free on GitHub Actions:
+- **CI (`.github/workflows/ci.yml`):** `rustfmt`, `clippy -D warnings`, Rust workspace tests, Swift tests, `MacSweep.app` bundle verification (`plutil`, `codesign`, `Mach-O arm64`).
+- **Supply Chain & Licenses (`core/deny.toml`):** `cargo-audit` (RustSec CVE checks), `cargo-deny` (yanked crates, license allowlist, unknown registry/git blocking), and GitHub Dependency Review on PRs.
+- **SAST & Secrets:** **CodeQL v4** (Rust, Swift, GitHub Actions), **Gitleaks**, **ShellCheck**, **OpenSSF Scorecard**, plus optional **SonarQube Cloud** (`SONAR_TOKEN`) and **Snyk Code** (`SNYK_TOKEN`).
+- **Supply-Chain Hardening & Releases:** **StepSecurity Harden-Runner** (`egress-policy: audit`), **Dependabot**, and automated tagged macOS releases (`v*.*.*`) with SHA-256 checksums and SLSA build provenance attestations (`actions/attest`).
+
+See [SECURITY.md](SECURITY.md) for private vulnerability reporting and [LICENSE](LICENSE) for MIT license terms.

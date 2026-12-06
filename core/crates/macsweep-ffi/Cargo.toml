@@ -3,6 +3,7 @@ name = "macsweep-ffi"
 version.workspace = true
 edition.workspace = true
 publish = false
+license.workspace = true
 
 [lib]
 name = "macsweep_core"

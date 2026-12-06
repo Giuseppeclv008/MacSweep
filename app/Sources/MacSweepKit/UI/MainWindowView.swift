@@ -43,6 +43,7 @@ public struct MainWindowView: View {
     public init(
         smartScanStore: SmartScanStore,
         workspaceActions: any WorkspaceActionsProvider,
+        initialTab: MainWindowTab = .junk,
         onWindowAppear: @escaping @MainActor @Sendable () -> Void = {
             NSApp.setActivationPolicy(.regular)
             NSApp.activate()
@@ -56,6 +57,7 @@ public struct MainWindowView: View {
     ) {
         self.smartScanStore = smartScanStore
         self.workspaceActions = workspaceActions
+        self._selectedTab = ViewState(initialValue: initialTab)
         self.onWindowAppear = onWindowAppear
         self.onWindowDisappear = onWindowDisappear
         self.onOpenLog = onOpenLog

@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import SwiftUI
 import Testing
@@ -107,6 +108,369 @@ struct UIViewTests {
         _ = mainWindow
         #expect(MainWindowTab.junk.title == "Pulizia File")
         #expect(MainWindowTab.security.title == "Controllo Sicurezza")
+    }
+
+    @Test("Export README screenshots when MACSWEEP_SCREENSHOT_DIR is set")
+    func testExportReadmeScreenshots() async throws {
+        guard let outputDir = ProcessInfo.processInfo.environment["MACSWEEP_SCREENSHOT_DIR"],
+              !outputDir.isEmpty
+        else {
+            return
+        }
+
+        let app = NSApplication.shared
+        app.setActivationPolicy(.prohibited)
+
+        let dirURL = URL(fileURLWithPath: outputDir, isDirectory: true)
+        try FileManager.default.createDirectory(at: dirURL, withIntermediateDirectories: true)
+
+        let demoEngine = DemoScreenshotEngineClient()
+        let workspace = StubWorkspaceActionsProvider()
+        let telemetryStore = TelemetryStore(
+            engine: demoEngine,
+            wifiProvider: DemoWiFiProvider(),
+            storagePurgeableProvider: DemoStorageProvider(),
+            bluetoothProvider: DemoBluetoothProvider(),
+            locationPermissionProvider: StubLocationProvider(),
+            workspaceActions: workspace,
+            startImmediately: false
+        )
+        let smartScanStore = SmartScanStore(engine: demoEngine, authenticator: StubLocalAuthenticator())
+
+        telemetryStore.setPopoverOpen(true)
+        await telemetryStore.refreshNow()
+        await smartScanStore.startSmartScan()
+
+        let popover = MenuBarPopoverView(
+            telemetryStore: telemetryStore,
+            smartScanStore: smartScanStore,
+            onActivateMainWindow: {},
+            onQuit: {}
+        )
+        try renderViewPNG(
+            popover,
+            size: CGSize(width: 360, height: 650),
+            outputURL: dirURL.appendingPathComponent("menubar-overlay.png")
+        )
+        telemetryStore.stopPolling()
+
+        let junkWindow = MainWindowView(
+            smartScanStore: smartScanStore,
+            workspaceActions: workspace,
+            initialTab: .junk,
+            onWindowAppear: {},
+            onWindowDisappear: {},
+            onOpenLog: { _ in },
+            onCopyText: { _ in }
+        )
+        try renderViewPNG(
+            junkWindow,
+            size: CGSize(width: 920, height: 660),
+            outputURL: dirURL.appendingPathComponent("smart-scan-junk.png")
+        )
+
+        let securityWindow = MainWindowView(
+            smartScanStore: smartScanStore,
+            workspaceActions: workspace,
+            initialTab: .security,
+            onWindowAppear: {},
+            onWindowDisappear: {},
+            onOpenLog: { _ in },
+            onCopyText: { _ in }
+        )
+        try renderViewPNG(
+            securityWindow,
+            size: CGSize(width: 920, height: 660),
+            outputURL: dirURL.appendingPathComponent("security-audit.png")
+        )
+        telemetryStore.stopPolling()
+    }
+}
+
+@MainActor
+private func renderViewPNG<V: View>(_ view: V, size: CGSize, outputURL: URL) throws {
+    let wrapped = ZStack {
+        Color(nsColor: .windowBackgroundColor)
+        view
+    }
+    .frame(width: size.width, height: size.height)
+    .preferredColorScheme(.dark)
+
+    let rect = NSRect(origin: .zero, size: size)
+    let window = NSWindow(
+        contentRect: rect,
+        styleMask: [.borderless],
+        backing: .buffered,
+        defer: false
+    )
+    window.appearance = NSAppearance(named: .darkAqua)
+    window.backgroundColor = .windowBackgroundColor
+    window.isOpaque = true
+
+    let hosting = NSHostingView(rootView: wrapped)
+    hosting.frame = rect
+    hosting.appearance = NSAppearance(named: .darkAqua)
+    window.contentView = hosting
+
+    hosting.layoutSubtreeIfNeeded()
+    RunLoop.main.run(until: Date().addingTimeInterval(0.08))
+    hosting.layoutSubtreeIfNeeded()
+
+    let scale = 2
+    guard let rep = NSBitmapImageRep(
+        bitmapDataPlanes: nil,
+        pixelsWide: Int(size.width) * scale,
+        pixelsHigh: Int(size.height) * scale,
+        bitsPerSample: 8,
+        samplesPerPixel: 4,
+        hasAlpha: true,
+        isPlanar: false,
+        colorSpaceName: .deviceRGB,
+        bytesPerRow: 0,
+        bitsPerPixel: 0
+    ) else {
+        throw NSError(domain: "ScreenshotExport", code: 1)
+    }
+    rep.size = size
+    hosting.cacheDisplay(in: rect, to: rep)
+
+    guard let pngData = rep.representation(using: .png, properties: [:]) else {
+        throw NSError(domain: "ScreenshotExport", code: 2)
+    }
+    try pngData.write(to: outputURL)
+    window.orderOut(nil)
+}
+
+private actor DemoScreenshotEngineClient: CoreEngineClient {
+    func telemetrySnapshot(includeDevices: Bool) async throws -> TelemetrySnapshot {
+        TelemetrySnapshot(
+            timestampMs: 1_765_000_000_000,
+            cpu: CpuMetrics(totalPct: 24.0, userPct: 18.0, systemPct: 6.0, temperatureC: 46.2, tempSensorCount: 32),
+            memory: MemoryMetrics(
+                totalBytes: 17_179_869_184,
+                availableBytes: 6_012_954_214,
+                activeBytes: 6_657_199_308,
+                wiredBytes: 2_576_980_377,
+                compressedBytes: 1_932_735_283,
+                swapUsedBytes: 0,
+                swapTotalBytes: 0,
+                pressure: .normal
+            ),
+            storage: StorageMetrics(
+                totalBytes: 549_755_813_888,
+                freeBytes: 283_467_841_536,
+                availableBytes: 302_795_194_368
+            ),
+            battery: BatteryMetrics(
+                present: true,
+                chargePct: 84.0,
+                state: .charging,
+                healthPct: 88.0,
+                cycleCount: 142,
+                powerWatts: 22.4,
+                timeRemainingMins: 42
+            ),
+            network: NetworkMetrics(
+                primaryInterface: "en0",
+                rxBytesPerSec: 14_889_779,
+                txBytesPerSec: 1_887_436
+            ),
+            usbDevices: includeDevices
+                ? [UsbDevice(name: "Samsung T7 Shield", vendor: "Samsung", speedMbps: 10_000, isInternal: false)]
+                : [],
+            externalVolumes: includeDevices
+                ? [ExternalVolume(
+                    name: "T7 Shield",
+                    mountPath: "/Volumes/T7 Shield",
+                    totalBytes: 1_000_204_886_016,
+                    freeBytes: 612_032_839_680
+                )]
+                : []
+        )
+    }
+
+    func smartScanStart(options: ScanOptions?) async throws -> UInt64 { 1 }
+
+    func smartScanPoll(scanId: UInt64) async throws -> ScanPollResponse {
+        ScanPollResponse(
+            scanId: scanId,
+            status: .completed,
+            phase: "Completed",
+            itemsScanned: 1842,
+            bytesFound: 10_822_565_888,
+            permissionDeniedCount: 0,
+            junkGroups: [
+                JunkCategoryGroup(category: .devJunk, items: [
+                    JunkItem(
+                        id: "dev-derived",
+                        path: "~/Library/Developer/Xcode/DerivedData",
+                        displayName: "Xcode DerivedData",
+                        sizeBytes: 5_153_960_755,
+                        modifiedEpochS: 1_764_800_000,
+                        confidence: .high,
+                        defaultSelected: true
+                    ),
+                    JunkItem(
+                        id: "dev-brew",
+                        path: "~/Library/Caches/Homebrew",
+                        displayName: "Homebrew Downloads",
+                        sizeBytes: 1_288_490_188,
+                        modifiedEpochS: 1_764_700_000,
+                        confidence: .high,
+                        defaultSelected: true
+                    ),
+                ]),
+                JunkCategoryGroup(category: .userCaches, items: [
+                    JunkItem(
+                        id: "cache-spotify",
+                        path: "~/Library/Caches/com.spotify.client",
+                        displayName: "Spotify Cache",
+                        sizeBytes: 713_031_680,
+                        modifiedEpochS: 1_764_900_000,
+                        confidence: .high,
+                        defaultSelected: true
+                    ),
+                ]),
+                JunkCategoryGroup(category: .userLogs, items: [
+                    JunkItem(
+                        id: "log-diag",
+                        path: "~/Library/Logs/DiagnosticReports",
+                        displayName: "DiagnosticReports",
+                        sizeBytes: 148_897_792,
+                        modifiedEpochS: 1_764_600_000,
+                        confidence: .high,
+                        defaultSelected: true
+                    ),
+                ]),
+                JunkCategoryGroup(category: .appLeftovers, items: [
+                    JunkItem(
+                        id: "leftover-editor",
+                        path: "~/Library/Application Support/OldEditor",
+                        displayName: "OldEditor",
+                        sizeBytes: 325_058_560,
+                        modifiedEpochS: 1_760_000_000,
+                        confidence: .ambiguous,
+                        defaultSelected: false
+                    ),
+                ]),
+                JunkCategoryGroup(category: .largeAndOldFiles, items: [
+                    JunkItem(
+                        id: "large-iso",
+                        path: "~/Downloads/ubuntu-24.04-desktop-arm64.iso",
+                        displayName: "ubuntu-24.04-desktop-arm64.iso",
+                        sizeBytes: 3_113_851_289,
+                        modifiedEpochS: 1_755_000_000,
+                        confidence: .high,
+                        defaultSelected: false
+                    ),
+                ]),
+                JunkCategoryGroup(category: .userTrash, items: [
+                    JunkItem(
+                        id: "trash-backup",
+                        path: "~/.Trash/archive-backup.zip",
+                        displayName: "archive-backup.zip",
+                        sizeBytes: 566_231_040,
+                        modifiedEpochS: 1_764_000_000,
+                        confidence: .high,
+                        defaultSelected: false
+                    ),
+                ]),
+            ],
+            securityFindings: [
+                SecurityFinding(
+                    id: "sec-agent-1",
+                    kind: .launchAgent,
+                    severity: .high,
+                    title: "com.example.updater.plist",
+                    reason: "LaunchAgent utente punta a un eseguibile non firmato in /tmp.",
+                    itemPath: "~/Library/LaunchAgents/com.example.updater.plist",
+                    executablePath: "/tmp/updater-helper",
+                    sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                    iocMatch: nil,
+                    signatureStatus: .unsigned,
+                    signingAuthority: nil,
+                    teamId: nil,
+                    canDisableUserAgent: true
+                ),
+                SecurityFinding(
+                    id: "sec-quarantine-1",
+                    kind: .quarantinedFile,
+                    severity: .medium,
+                    title: "UnknownInstaller.dmg",
+                    reason: "File scaricato da internet con attributo com.apple.quarantine e firma ad-hoc.",
+                    itemPath: "~/Downloads/UnknownInstaller.dmg",
+                    executablePath: "~/Downloads/UnknownInstaller.dmg",
+                    sha256: nil,
+                    iocMatch: nil,
+                    signatureStatus: .adHoc,
+                    signingAuthority: nil,
+                    teamId: nil,
+                    canDisableUserAgent: false
+                ),
+                SecurityFinding(
+                    id: "sec-btm-1",
+                    kind: .loginItem,
+                    severity: .info,
+                    title: "Docker Desktop",
+                    reason: "Elemento di login verificato con firma sviluppatore valida.",
+                    itemPath: "/Applications/Docker.app",
+                    executablePath: "/Applications/Docker.app/Contents/MacOS/Docker",
+                    sha256: nil,
+                    iocMatch: nil,
+                    signatureStatus: .valid,
+                    signingAuthority: "Developer ID Application: Docker Inc (9BNSXJN65R)",
+                    teamId: "9BNSXJN65R",
+                    canDisableUserAgent: false
+                ),
+            ],
+            warnings: []
+        )
+    }
+
+    func smartScanCancel(scanId: UInt64) async -> Bool { true }
+    func smartScanDrop(scanId: UInt64) async {}
+
+    func cleanExecute(request: CleanRequest) async throws -> CleanReport {
+        CleanReport(dryRun: request.dryRun, succeededCount: 0, failedCount: 0, bytesFreed: 0, logPath: "", results: [])
+    }
+
+    func disableUserAgent(plistPath: String) async throws -> DisableAgentReport {
+        DisableAgentReport(plistPath: plistPath, bootedOut: true, movedToTrash: true, logPath: "")
+    }
+
+    func scanLoginItems() async throws -> [SecurityFinding] { [] }
+    func checkFDA() async -> Bool { true }
+}
+
+private struct DemoWiFiProvider: WiFiInfoProvider {
+    func currentWiFiInfo() -> WiFiInfo {
+        WiFiInfo(
+            interfaceName: "en0",
+            isPoweredOn: true,
+            isConnected: true,
+            ssid: nil,
+            rssiDbm: -54,
+            txRateMbps: 866
+        )
+    }
+}
+
+private struct DemoStorageProvider: StoragePurgeableProvider {
+    func purgeableInfo(for volumeURL: URL) -> StoragePurgeableInfo {
+        StoragePurgeableInfo(
+            purgeableBytes: 19_327_352_832,
+            importantAvailableBytes: 302_795_194_368,
+            regularAvailableBytes: 283_467_841_536
+        )
+    }
+}
+
+private struct DemoBluetoothProvider: BluetoothDeviceProvider {
+    func connectedDevices() -> [BluetoothDeviceInfo] {
+        [
+            BluetoothDeviceInfo(id: "bt-1", name: "AirPods Pro", address: "AA:BB:CC:DD:EE:01", isConnected: true, batteryPercent: 92),
+            BluetoothDeviceInfo(id: "bt-2", name: "Keychron K3", address: "AA:BB:CC:DD:EE:02", isConnected: true, batteryPercent: 78),
+        ]
     }
 }
 
