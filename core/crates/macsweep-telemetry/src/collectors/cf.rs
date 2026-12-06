@@ -15,20 +15,26 @@ pub(crate) type IoObject = u32;
 extern "C" {
     pub(crate) static kIOMainPortDefault: libc::mach_port_t;
 
+    /// Decrements the retain count of an `IOKit` object handle.
     pub(crate) fn IOObjectRelease(object: IoObject) -> libc::kern_return_t;
+    /// Advances an `IOKit` service iterator and returns the next matching object.
     pub(crate) fn IOIteratorNext(iterator: IoObject) -> IoObject;
+    /// Builds an `IOKit` matching dictionary for a named driver or service class.
     pub(crate) fn IOServiceMatching(name: *const c_char) -> CFMutableDictionaryRef;
+    /// Populates an iterator over `IOKit` registry services matching the given dictionary.
     pub(crate) fn IOServiceGetMatchingServices(
         main_port: libc::mach_port_t,
         matching: CFDictionaryRef,
         existing: *mut IoObject,
     ) -> libc::kern_return_t;
+    /// Allocates a `CoreFoundation` dictionary containing all properties of an `IOKit` entry.
     pub(crate) fn IORegistryEntryCreateCFProperties(
         entry: IoObject,
         properties: *mut CFMutableDictionaryRef,
         allocator: CFAllocatorRef,
         options: u32,
     ) -> libc::kern_return_t;
+    /// Copies the C-string name of an `IOKit` registry entry into `name`.
     pub(crate) fn IORegistryEntryGetName(entry: IoObject, name: *mut c_char)
         -> libc::kern_return_t;
 }
@@ -37,6 +43,7 @@ extern "C" {
 pub(crate) struct OwnedIoObject(pub(crate) IoObject);
 
 impl Drop for OwnedIoObject {
+    /// Releases the underlying IOKit object handle via `IOObjectRelease`.
     fn drop(&mut self) {
         if self.0 != 0 {
             // SAFETY: `self.0` is an owned non-zero IOKit object handle.
@@ -51,6 +58,7 @@ impl Drop for OwnedIoObject {
 pub(crate) struct OwnedCfRef(pub(crate) CFTypeRef);
 
 impl Drop for OwnedCfRef {
+    /// Releases the retained CoreFoundation reference via `CFRelease`.
     fn drop(&mut self) {
         if !self.0.is_null() {
             // SAFETY: `self.0` was retained under CoreFoundation Create/Copy rules.
@@ -65,6 +73,7 @@ impl Drop for OwnedCfRef {
 pub(crate) struct MachHostPort(pub(crate) libc::mach_port_t);
 
 impl MachHostPort {
+    /// Acquires a send right to the current Mach host port via `mach_host_self`.
     pub(crate) fn acquire() -> Self {
         // SAFETY: `mach_host_self()` returns a send right to the host port.
         #[allow(deprecated)]
@@ -74,8 +83,10 @@ impl MachHostPort {
 }
 
 impl Drop for MachHostPort {
+    /// Deallocates the owned Mach host port send right.
     fn drop(&mut self) {
         extern "C" {
+            /// Releases a Mach port right held by the current task.
             fn mach_port_deallocate(
                 task: libc::mach_port_t,
                 name: libc::mach_port_t,
@@ -91,6 +102,7 @@ impl Drop for MachHostPort {
     }
 }
 
+/// Returns the current process's Mach task port via `mach_task_self`.
 pub(crate) fn mach_task_self_port() -> libc::mach_port_t {
     // SAFETY: reads the process's immutable Mach task self port.
     #[allow(deprecated)]
@@ -113,6 +125,7 @@ pub(crate) fn dict_get_cf_type(
     Some(unsafe { TCFType::wrap_under_get_rule(raw) })
 }
 
+/// Reads a trimmed non-empty string property for `key` from `dict`.
 pub(crate) fn dict_get_string(
     dict: &CFDictionary<*const c_void, *const c_void>,
     key: &str,
@@ -127,6 +140,7 @@ pub(crate) fn dict_get_string(
     }
 }
 
+/// Reads a signed 64-bit integer property for `key` from `dict`.
 pub(crate) fn dict_get_i64(
     dict: &CFDictionary<*const c_void, *const c_void>,
     key: &str,
@@ -135,6 +149,7 @@ pub(crate) fn dict_get_i64(
     val.downcast::<CFNumber>()?.to_i64()
 }
 
+/// Reads a boolean (or numeric non-zero) property for `key` from `dict`.
 pub(crate) fn dict_get_bool(
     dict: &CFDictionary<*const c_void, *const c_void>,
     key: &str,
@@ -146,6 +161,7 @@ pub(crate) fn dict_get_bool(
     val.downcast::<CFNumber>()?.to_i64().map(|n| n != 0)
 }
 
+/// Reads a nested CoreFoundation dictionary property for `key` from `dict`.
 pub(crate) fn dict_get_dict(
     dict: &CFDictionary<*const c_void, *const c_void>,
     key: &str,

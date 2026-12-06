@@ -17,8 +17,11 @@ use super::cf::{
 
 #[link(name = "IOKit", kind = "framework")]
 extern "C" {
+    /// Captures a snapshot of power-source information from `IOKit`.
     fn IOPSCopyPowerSourcesInfo() -> CFTypeRef;
+    /// Returns an array of power-source handles from an `IOPSCopyPowerSourcesInfo` blob.
     fn IOPSCopyPowerSourcesList(blob: CFTypeRef) -> CFArrayRef;
+    /// Retrieves the property dictionary describing a specific power source.
     fn IOPSGetPowerSourceDescription(blob: CFTypeRef, ps: CFTypeRef) -> CFDictionaryRef;
 }
 
@@ -47,14 +50,17 @@ struct SmartBatteryData {
 pub struct IoKitBatteryCollector;
 
 impl TelemetryCollector for IoKitBatteryCollector {
+    /// Returns `"iokit_battery"`.
     fn id(&self) -> &'static str {
         "iokit_battery"
     }
 
+    /// Returns `true` so battery status updates during background minimal polling.
     fn is_lightweight(&self) -> bool {
         true
     }
 
+    /// Collects internal battery metrics from IOPS and `AppleSmartBattery` into `out`.
     fn collect(&self, out: &mut TelemetrySnapshot) {
         let iops = read_iops_internal_battery();
         let smart = read_smart_battery_registry();
@@ -62,6 +68,7 @@ impl TelemetryCollector for IoKitBatteryCollector {
     }
 }
 
+/// Reads internal battery state and charge percentage via `IOPSCopyPowerSourcesInfo`.
 fn read_iops_internal_battery() -> Option<IopsData> {
     // SAFETY: `IOPSCopyPowerSourcesInfo` returns an owned `CFTypeRef` or null.
     let blob_raw = unsafe { IOPSCopyPowerSourcesInfo() };
@@ -138,6 +145,7 @@ fn read_iops_internal_battery() -> Option<IopsData> {
     None
 }
 
+/// Reads cycle count, design/max capacity, and power draw from `AppleSmartBattery`.
 fn read_smart_battery_registry() -> Option<SmartBatteryData> {
     // SAFETY: `"AppleSmartBattery"` is a static NUL-terminated class name; `IOServiceMatching`
     // returns a retained matching dictionary whose reference is consumed by `IOServiceGetMatchingServices`.
@@ -189,6 +197,7 @@ fn read_smart_battery_registry() -> Option<SmartBatteryData> {
     })
 }
 
+/// Maps CoreFoundation power source flags into [`BatteryState`].
 fn parse_battery_state(
     is_charging: Option<bool>,
     is_charged: Option<bool>,
@@ -207,6 +216,7 @@ fn parse_battery_state(
     }
 }
 
+/// Merges IOPS and `AppleSmartBattery` readings into [`BatteryMetrics`], or `None` when absent.
 fn build_battery_metrics(
     iops: Option<IopsData>,
     smart: Option<SmartBatteryData>,

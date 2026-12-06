@@ -91,6 +91,7 @@ impl MacOsSafetyGuard {
         }
     }
 
+    /// Returns `true` when `candidate` falls under any hard-denied system, sensitive home, or protected app path.
     fn is_hard_denied(&self, candidate: &Path) -> bool {
         if candidate == Path::new("/") {
             return true;
@@ -127,6 +128,7 @@ impl MacOsSafetyGuard {
             .any(|protected| candidate.starts_with(protected))
     }
 
+    /// Classifies `candidate` relative to the allowed root directory set of `category`.
     fn check_category_boundary(
         &self,
         candidate: &Path,
@@ -154,11 +156,13 @@ impl MacOsSafetyGuard {
         }
     }
 
+    /// Checks whether an intermediate symlink-walked path remains inside `category` allow-list roots.
     fn is_allowed_category_intermediate(&self, candidate: &Path, category: JunkCategory) -> bool {
         !self.is_hard_denied(candidate)
             && self.check_category_boundary(candidate, category) == CategoryBoundary::Allowed
     }
 
+    /// Walks `path` segment-by-segment on disk, expanding symlinks within `MAX_SYMLINK_HOPS` and tracking escapes.
     fn resolve_path_on_disk<F>(
         &self,
         path: &Path,
@@ -312,6 +316,7 @@ impl MacOsSafetyGuard {
 }
 
 impl SafetyGuard for MacOsSafetyGuard {
+    /// Validates `path` for deletion within `category`, returning a [`ValidatedPath`] proof token.
     fn validate(&self, path: &Path, category: JunkCategory) -> Result<ValidatedPath, SafetyError> {
         let raw_display = path.display().to_string();
         if path.as_os_str().is_empty() || !path.is_absolute() {
@@ -391,6 +396,7 @@ impl SafetyGuard for MacOsSafetyGuard {
         })
     }
 
+    /// Validates that `path` refers to a user LaunchAgent plist inside `~/Library/LaunchAgents`.
     fn validate_user_launch_agent(&self, path: &Path) -> Result<ValidatedPath, SafetyError> {
         let raw_display = path.display().to_string();
         if path.as_os_str().is_empty() || !path.is_absolute() {
@@ -494,6 +500,7 @@ enum CategoryBoundary {
     Outside,
 }
 
+/// Returns `true` if `err` represents an `ELOOP` symlink-loop error on the current OS.
 fn is_symlink_loop_error(err: &io::Error) -> bool {
     #[cfg(target_os = "macos")]
     const ELOOP: i32 = 62;
@@ -502,6 +509,7 @@ fn is_symlink_loop_error(err: &io::Error) -> bool {
     err.raw_os_error() == Some(ELOOP)
 }
 
+/// Checks whether `candidate` is strictly beneath `root`, equal to `root`, or outside it.
 fn check_strict_descendant(candidate: &Path, root: &Path) -> CategoryBoundary {
     if candidate == root {
         CategoryBoundary::RootDirectory
@@ -512,6 +520,7 @@ fn check_strict_descendant(candidate: &Path, root: &Path) -> CategoryBoundary {
     }
 }
 
+/// Checks `candidate` against multiple relative allow-list directories under `home_dir`.
 fn check_strict_descendant_any(
     candidate: &Path,
     home_dir: &Path,
@@ -527,6 +536,7 @@ fn check_strict_descendant_any(
     CategoryBoundary::Outside
 }
 
+/// Resolves `.` and `..` components lexically without accessing the filesystem.
 fn normalize_lexical(path: &Path) -> PathBuf {
     let mut out = PathBuf::new();
     for comp in path.components() {
@@ -545,6 +555,7 @@ fn normalize_lexical(path: &Path) -> PathBuf {
     out
 }
 
+/// Rewrites a prefix matching `raw_home` onto `canonical_home` when symlinked home paths differ.
 fn map_raw_home(lexical: &Path, raw_home: &Path, canonical_home: &Path) -> PathBuf {
     if raw_home != canonical_home {
         if let Ok(suffix) = lexical.strip_prefix(raw_home) {
@@ -558,6 +569,7 @@ fn map_raw_home(lexical: &Path, raw_home: &Path, canonical_home: &Path) -> PathB
     lexical.to_path_buf()
 }
 
+/// Canonicalizes the nearest existing ancestor directory and re-attaches non-existent trailing segments.
 fn resolve_with_existing_ancestors(path: &Path) -> PathBuf {
     let normalized = normalize_lexical(path);
     if let Ok(canon) = fs::canonicalize(&normalized) {
@@ -582,6 +594,7 @@ fn resolve_with_existing_ancestors(path: &Path) -> PathBuf {
     normalized
 }
 
+/// Sums apparent byte sizes beneath `path` without following symlinks.
 fn compute_entry_size(path: &Path, root_meta: &Metadata) -> u64 {
     if !root_meta.is_dir() {
         return root_meta.len();

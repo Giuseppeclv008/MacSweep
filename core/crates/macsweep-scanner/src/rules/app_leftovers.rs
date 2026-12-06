@@ -60,18 +60,22 @@ const NON_BUNDLE_EXTENSIONS: &[&str] = &[
 pub struct AppLeftoversRule;
 
 impl JunkRule for AppLeftoversRule {
+    /// Returns the rule identifier (`"app_leftovers"`).
     fn id(&self) -> &'static str {
         "app_leftovers"
     }
 
+    /// Returns [`JunkCategory::AppLeftovers`].
     fn category(&self) -> JunkCategory {
         JunkCategory::AppLeftovers
     }
 
+    /// Returns priority `40`.
     fn priority(&self) -> u8 {
         40
     }
 
+    /// Scans user Library support/preference folders for orphaned app remnants older than 7 days.
     fn scan(&self, ctx: &ScanContext) -> Result<Vec<JunkItem>, ScanError> {
         check_cancelled(ctx)?;
 
@@ -115,6 +119,7 @@ struct InstalledOwners {
 }
 
 impl InstalledOwners {
+    /// Records a lowercased bundle identifier owned by an installed app or LaunchAgent.
     fn add_bundle_id(&mut self, id: &str) {
         let lower = id.trim().to_ascii_lowercase();
         if !lower.is_empty() {
@@ -122,6 +127,7 @@ impl InstalledOwners {
         }
     }
 
+    /// Records a normalized alphanumeric application name owned by an installed app.
     fn add_name(&mut self, name: &str) {
         let norm = normalize_app_name(name);
         if !norm.is_empty() {
@@ -129,6 +135,7 @@ impl InstalledOwners {
         }
     }
 
+    /// Returns `true` when `stem` matches any known installed app bundle ID or normalized name.
     fn matches(&self, stem: &str) -> bool {
         let lower = stem.to_ascii_lowercase();
         let ungrouped = lower.strip_prefix("group.").unwrap_or(lower.as_str());
@@ -151,6 +158,7 @@ impl InstalledOwners {
     }
 }
 
+/// Discovers installed `.app` bundles under `application_dirs` and indexes their bundle IDs and names.
 fn collect_installed_apps(
     application_dirs: &[std::path::PathBuf],
     ctx: &ScanContext,
@@ -245,6 +253,7 @@ fn collect_installed_apps(
     Ok(())
 }
 
+/// Indexes bundle IDs from active user LaunchAgent plists so their data is not flagged as leftover.
 fn collect_active_launch_agents(
     launch_agents_dir: &Path,
     ctx: &ScanContext,
@@ -291,6 +300,7 @@ fn collect_active_launch_agents(
     Ok(())
 }
 
+/// Returns `true` if `path` belongs to MacSweep/Apple, escapes `root`, or was modified under 7 days ago.
 fn is_excluded_entry(
     name: &str,
     path: &Path,
@@ -315,6 +325,7 @@ fn is_excluded_entry(
     }
 }
 
+/// Returns `true` when `name` matches Apple/macOS system bundle prefixes or known system data folders.
 fn is_apple_or_system_entry(name: &str) -> bool {
     let lower = name.to_ascii_lowercase();
     if lower.starts_with("com.apple.")
@@ -329,6 +340,7 @@ fn is_apple_or_system_entry(name: &str) -> bool {
         .any(|excluded| excluded.eq_ignore_ascii_case(name))
 }
 
+/// Strips `.savedState`, `.plist`, `.binarycookies`, and `.LSSharedFileList` suffixes for owner matching.
 fn strip_leftover_suffix(name: &str) -> &str {
     let mut stem = name;
     for suffix in [".savedState", ".plist", ".binarycookies"] {
@@ -348,6 +360,7 @@ fn strip_leftover_suffix(name: &str) -> &str {
     stem
 }
 
+/// Normalizes an application name to lowercase ASCII alphanumeric characters.
 fn normalize_app_name(raw: &str) -> String {
     raw.chars()
         .filter(|c| c.is_ascii_alphanumeric())
@@ -355,6 +368,7 @@ fn normalize_app_name(raw: &str) -> String {
         .collect()
 }
 
+/// Returns `true` when `stem` looks like a 3+ label reverse-DNS bundle identifier rather than a plain file.
 fn is_reverse_dns_bundle_id(stem: &str) -> bool {
     let parts: Vec<&str> = stem.split('.').collect();
     if parts.len() < 3 {

@@ -24,18 +24,22 @@ const DEV_JUNK_ROOTS: &[(&str, bool)] = &[
 pub struct DevJunkRule;
 
 impl JunkRule for DevJunkRule {
+    /// Returns the rule identifier (`"dev_junk"`).
     fn id(&self) -> &'static str {
         "dev_junk"
     }
 
+    /// Returns [`JunkCategory::DevJunk`].
     fn category(&self) -> JunkCategory {
         JunkCategory::DevJunk
     }
 
+    /// Returns priority `10` (highest precedence among junk rules).
     fn priority(&self) -> u8 {
         10
     }
 
+    /// Enumerates cleanable developer caches and Xcode archives inside allowed roots.
     fn scan(&self, ctx: &ScanContext) -> Result<Vec<JunkItem>, ScanError> {
         check_cancelled(ctx)?;
 

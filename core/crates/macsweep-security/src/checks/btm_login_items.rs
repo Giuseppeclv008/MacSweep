@@ -27,6 +27,7 @@ pub struct CommandOutput {
 
 /// Command execution abstraction enabling deterministic tests for `/usr/bin/sfltool dumpbtm`.
 pub trait CommandRunner: Send + Sync {
+    /// Runs `program` with `args` and returns captured stdout/stderr and exit status.
     fn run(&self, program: &str, args: &[&str]) -> Result<CommandOutput, String>;
 }
 
@@ -35,6 +36,7 @@ pub trait CommandRunner: Send + Sync {
 pub struct StdCommandRunner;
 
 impl CommandRunner for StdCommandRunner {
+    /// Spawns `program` synchronously via `std::process::Command` and collects output.
     fn run(&self, program: &str, args: &[&str]) -> Result<CommandOutput, String> {
         let output = Command::new(program)
             .args(args)
@@ -80,14 +82,17 @@ impl BtmLoginItemsCheck {
 }
 
 impl SecurityCheck for BtmLoginItemsCheck {
+    /// Returns `"btm_login_items"`.
     fn id(&self) -> &'static str {
         "btm_login_items"
     }
 
+    /// Returns `true` because `sfltool dumpbtm` may trigger macOS authorization prompts.
     fn requires_admin(&self) -> bool {
         true
     }
 
+    /// Executes `sfltool dumpbtm`, parses registered login/background items, and verifies binaries.
     fn audit(&self, ctx: &SecurityContext) -> Result<Vec<SecurityFinding>, SecurityError> {
         check_cancelled(ctx)?;
 
@@ -189,6 +194,7 @@ pub fn parse_sfltool_dumpbtm(raw: &str) -> Vec<SecurityFinding> {
     findings
 }
 
+/// Returns `true` when `trimmed` marks the start of a numbered BTM record header (e.g. `#1:`).
 fn is_record_header(trimmed: &str) -> bool {
     let Some(rest) = trimmed.strip_prefix('#') else {
         return false;
@@ -204,6 +210,7 @@ fn is_record_header(trimmed: &str) -> bool {
         || after_digits.starts_with('\t')
 }
 
+/// Trims `raw` and converts empty or null sentinel strings into `None`.
 fn normalize_btm_value(raw: &str) -> Option<String> {
     let trimmed = raw.trim();
     if trimmed.is_empty() || trimmed == "(null)" || trimmed == "null" {
@@ -213,6 +220,7 @@ fn normalize_btm_value(raw: &str) -> Option<String> {
     }
 }
 
+/// Strips a `file://` scheme and percent-decodes local path strings.
 fn decode_file_url(raw: &str) -> String {
     let Some(path_part) = raw.strip_prefix("file://") else {
         return raw.to_string();
@@ -220,6 +228,7 @@ fn decode_file_url(raw: &str) -> String {
     percent_decode(path_part)
 }
 
+/// Percent-decodes UTF-8 URL path sequences losslessly.
 fn percent_decode(input: &str) -> String {
     let bytes = input.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
@@ -238,6 +247,7 @@ fn percent_decode(input: &str) -> String {
     String::from_utf8(out).unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned())
 }
 
+/// Converts an ASCII hex digit byte into its 0..15 nibble value.
 fn hex_val(b: u8) -> Option<u8> {
     match b {
         b'0'..=b'9' => Some(b - b'0'),
@@ -247,6 +257,7 @@ fn hex_val(b: u8) -> Option<u8> {
     }
 }
 
+/// Converts a parsed `RawBtmRecord` into a [`SecurityFinding`] if it carries identifying fields.
 fn build_btm_finding(rec: RawBtmRecord, index: usize) -> Option<SecurityFinding> {
     if rec.name.is_none()
         && rec.identifier.is_none()
@@ -333,6 +344,7 @@ fn build_btm_finding(rec: RawBtmRecord, index: usize) -> Option<SecurityFinding>
     })
 }
 
+/// Enriches a BTM finding with code-signature verification and capped SHA-256 IOC lookup.
 fn enrich_btm_finding(
     finding: &mut SecurityFinding,
     ctx: &SecurityContext,

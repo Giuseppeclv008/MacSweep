@@ -14,18 +14,22 @@ use crate::walker::{
 pub struct UserCachesRule;
 
 impl JunkRule for UserCachesRule {
+    /// Returns the rule identifier (`"user_caches"`).
     fn id(&self) -> &'static str {
         "user_caches"
     }
 
+    /// Returns [`JunkCategory::UserCaches`].
     fn category(&self) -> JunkCategory {
         JunkCategory::UserCaches
     }
 
+    /// Returns priority `20`.
     fn priority(&self) -> u8 {
         20
     }
 
+    /// Scans `~/Library/Caches` while excluding MacSweep, `DevJunk`-owned roots, and Apple container symlinks.
     fn scan(&self, ctx: &ScanContext) -> Result<Vec<JunkItem>, ScanError> {
         check_cancelled(ctx)?;
 
@@ -47,6 +51,7 @@ impl JunkRule for UserCachesRule {
     }
 }
 
+/// Returns `true` for package caches owned by `DevJunkRule` (`Homebrew`, `pip`).
 fn is_dev_junk_cache(name: &str) -> bool {
     name == "Homebrew" || name == "pip"
 }

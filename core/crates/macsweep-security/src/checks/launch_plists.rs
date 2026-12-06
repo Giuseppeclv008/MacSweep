@@ -35,14 +35,17 @@ impl LaunchPlistCheck {
 }
 
 impl SecurityCheck for LaunchPlistCheck {
+    /// Returns `"launch_plists"`.
     fn id(&self) -> &'static str {
         "launch_plists"
     }
 
+    /// Returns `false` so passwordless Smart Scan always includes plist audits.
     fn requires_admin(&self) -> bool {
         false
     }
 
+    /// Walks configured LaunchAgent and LaunchDaemon directories and emits persistence findings.
     fn audit(&self, ctx: &SecurityContext) -> Result<Vec<SecurityFinding>, SecurityError> {
         check_cancelled(ctx)?;
 
@@ -83,6 +86,7 @@ impl SecurityCheck for LaunchPlistCheck {
     }
 }
 
+/// Scans a single persistence directory for sorted `.plist` files and evaluates each entry.
 fn scan_plist_dir(
     dir: &Path,
     kind: FindingKind,
@@ -142,6 +146,7 @@ fn scan_plist_dir(
     Ok(())
 }
 
+/// Parses and scores a single LaunchAgent or LaunchDaemon plist alongside its executable.
 fn evaluate_plist(
     dir: &Path,
     plist_path: &Path,
@@ -328,6 +333,7 @@ fn evaluate_plist(
     })
 }
 
+/// Extracts `Program` or `ProgramArguments[0]` from `dict`, expanding a leading `~` when `home_dir` is set.
 fn extract_executable_path(dict: &plist::Dictionary, home_dir: &Path) -> Option<PathBuf> {
     let raw = dict
         .get("Program")
@@ -354,6 +360,7 @@ fn extract_executable_path(dict: &plist::Dictionary, home_dir: &Path) -> Option<
     Some(PathBuf::from(raw))
 }
 
+/// Hashes an executable or resolved `.app` main binary up to `ctx.max_ioc_hash_bytes`.
 fn compute_persistence_sha256(
     exec_path: &Path,
     sig: &SignatureInfo,
@@ -379,6 +386,7 @@ fn compute_persistence_sha256(
     }
 }
 
+/// Returns `true` if `plist_path` is a regular `.plist` (or stays inside `dir`) safe to disable via UI.
 fn is_disableable_user_agent(plist_path: &Path, dir: &Path) -> bool {
     if plist_path.extension().and_then(|e| e.to_str()) != Some("plist") {
         return false;
@@ -399,12 +407,14 @@ fn is_disableable_user_agent(plist_path: &Path, dir: &Path) -> bool {
     meta.is_file()
 }
 
+/// Returns `true` when POSIX permissions grant write access to other (`o+w`).
 fn is_world_writable(path: &Path) -> bool {
     fs::metadata(path)
         .map(|meta| (meta.permissions().mode() & 0o002) != 0)
         .unwrap_or(false)
 }
 
+/// Checks whether `exec_path` sits inside a hidden dot-directory under `home_dir`.
 fn is_hidden_dot_dir_in_home(exec_path: &Path, home_dir: &Path) -> bool {
     if home_dir.as_os_str().is_empty() {
         return false;
@@ -425,6 +435,7 @@ fn is_hidden_dot_dir_in_home(exec_path: &Path, home_dir: &Path) -> bool {
     false
 }
 
+/// Returns `true` when `rel` contains a dot-prefixed component other than allowed dev toolchains.
 fn has_disallowed_dot_component(rel: &Path) -> bool {
     let mut normals = rel.components().filter_map(|c| match c {
         Component::Normal(s) => s.to_str(),

@@ -16,14 +16,17 @@ const PRESSURE_CRITICAL_BIT: i32 = 0x04;
 pub struct MachMemoryCollector;
 
 impl TelemetryCollector for MachMemoryCollector {
+    /// Returns `"mach_memory"`.
     fn id(&self) -> &'static str {
         "mach_memory"
     }
 
+    /// Returns `true` so RAM/swap metrics update during minimal polling.
     fn is_lightweight(&self) -> bool {
         true
     }
 
+    /// Collects Mach VM page counts, sysctl swap usage, and virtual memory pressure into `out`.
     fn collect(&self, out: &mut TelemetrySnapshot) {
         let total_bytes = sysctl_read::<u64>(c"hw.memsize").unwrap_or(0);
         let host = MachHostPort::acquire();
@@ -66,6 +69,7 @@ impl TelemetryCollector for MachMemoryCollector {
     }
 }
 
+/// Reads a fixed-size `Copy` value for sysctl MIB `name` via `sysctlbyname`.
 fn sysctl_read<T: Copy>(name: &CStr) -> Option<T> {
     let mut val = std::mem::MaybeUninit::<T>::zeroed();
     let mut size = size_of::<T>();
@@ -87,8 +91,10 @@ fn sysctl_read<T: Copy>(name: &CStr) -> Option<T> {
     }
 }
 
+/// Queries the active kernel VM page size via `host_page_size`.
 fn query_page_size(host: libc::mach_port_t) -> Option<u64> {
     extern "C" {
+        /// Queries the Mach kernel virtual-memory page size for `host`.
         fn host_page_size(
             host: libc::host_t,
             out_page_size: *mut libc::vm_size_t,
@@ -104,6 +110,7 @@ fn query_page_size(host: libc::mach_port_t) -> Option<u64> {
     }
 }
 
+/// Queries 64-bit Mach VM page statistics with fallback to rev2 structure count.
 fn query_vm_statistics64(host: libc::mach_port_t) -> Option<libc::vm_statistics64> {
     // Try full `libc::HOST_VM_INFO64_COUNT` first, falling back to the rev2 field boundary
     // in case an older macOS kernel reports a smaller `HOST_VM_INFO64_LATEST_COUNT`.
@@ -131,6 +138,7 @@ fn query_vm_statistics64(host: libc::mach_port_t) -> Option<libc::vm_statistics6
     None
 }
 
+/// Maps macOS `kern.memorystatus_vm_pressure_level` bitmask values to [`MemoryPressure`].
 pub(crate) fn map_memory_pressure(level: i32) -> MemoryPressure {
     if (level & PRESSURE_CRITICAL_BIT) != 0 {
         MemoryPressure::Critical
@@ -141,6 +149,7 @@ pub(crate) fn map_memory_pressure(level: i32) -> MemoryPressure {
     }
 }
 
+/// Computes bounded memory, compressed, available, and swap byte totals from raw Mach counters.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn compute_memory_metrics(
     total_bytes: u64,
