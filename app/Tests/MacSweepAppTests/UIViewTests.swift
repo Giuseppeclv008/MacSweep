@@ -429,6 +429,7 @@ struct UIViewTests {
             let popoverOutURL = tmpDir.appendingPathComponent("popover-\(section.rawValue).png")
             try renderViewPNG(selectedPopover, size: CGSize(width: 396, height: 610), outputURL: popoverOutURL)
             #expect(FileManager.default.fileExists(atPath: popoverOutURL.path))
+            await Task.yield()
 
             let detailView = OverlaySectionDetailView(
                 section: section,
@@ -443,6 +444,7 @@ struct UIViewTests {
             let detailOutURL = tmpDir.appendingPathComponent("detail-\(section.rawValue).png")
             try renderViewPNG(detailView, size: CGSize(width: 376, height: 610), outputURL: detailOutURL)
             #expect(FileManager.default.fileExists(atPath: detailOutURL.path))
+            await Task.yield()
         }
 
         if ProcessInfo.processInfo.environment["MACSWEEP_DETAIL_PREVIEW_DIR"] == nil {

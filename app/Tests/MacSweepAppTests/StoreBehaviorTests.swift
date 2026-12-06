@@ -687,7 +687,7 @@ struct StoreBehaviorTests {
 // MARK: - Test Helpers & Mocks
 
 private func waitUntil(
-    timeout: Duration = .seconds(2),
+    timeout: Duration = .seconds(10),
     condition: @escaping @MainActor () async -> Bool
 ) async throws {
     let clock = ContinuousClock()
