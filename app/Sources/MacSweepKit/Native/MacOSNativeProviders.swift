@@ -1,6 +1,7 @@
 import AppKit
 import CoreLocation
 import CoreWLAN
+import Darwin
 import Foundation
 import IOBluetooth
 import IOKit
@@ -664,5 +665,187 @@ private final class SpeedTestProcessBox: @unchecked Sendable {
         case .failure(let error):
             cont?.resume(throwing: error)
         }
+    }
+}
+
+// MARK: - Process Monitor (Per-App RAM & CPU)
+
+/// Samples regular GUI apps via `NSWorkspace` + `proc_pid_rusage` and allows graceful quit.
+public final class MacOSProcessMonitorProvider: ProcessMonitorProvider, @unchecked Sendable {
+    private struct CpuSample {
+        let cpuNs: UInt64
+        let sampledAt: Date
+    }
+
+    private let lock = NSLock()
+    private var previousSamples: [Int32: CpuSample] = [:]
+
+    public init() {}
+
+    public func sampleRunningApps() -> [RunningAppUsage] {
+        let now = Date()
+        let selfPid = ProcessInfo.processInfo.processIdentifier
+        let apps = NSWorkspace.shared.runningApplications.filter {
+            $0.activationPolicy == .regular && !$0.isTerminated && $0.processIdentifier > 0
+        }
+
+        let maxPercent = Double(max(1, ProcessInfo.processInfo.activeProcessorCount) * 100)
+        var timebase = mach_timebase_info_data_t()
+        let timebaseStatus = mach_timebase_info(&timebase)
+
+        lock.lock()
+        let oldSamples = previousSamples
+        var nextSamples: [Int32: CpuSample] = [:]
+        lock.unlock()
+
+        var results: [RunningAppUsage] = []
+        results.reserveCapacity(apps.count)
+
+        for app in apps {
+            let pid = app.processIdentifier
+            var rusage = rusage_info_v4()
+            let rusageResult = withUnsafeMutablePointer(to: &rusage) { ptr -> Int32 in
+                ptr.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { rusagePtr in
+                    proc_pid_rusage(pid, RUSAGE_INFO_V4, rusagePtr)
+                }
+            }
+            guard rusageResult == 0 else { continue }
+
+            let totalTicks = rusage.ri_user_time &+ rusage.ri_system_time
+            let cpuNs: UInt64 = {
+                guard timebaseStatus == KERN_SUCCESS, timebase.denom > 0 else { return totalTicks }
+                return (totalTicks / UInt64(timebase.denom)) * UInt64(timebase.numer)
+            }()
+
+            let prev = oldSamples[pid]
+            let elapsed = prev.map { now.timeIntervalSince($0.sampledAt) } ?? 0
+            let cpuPct = Self.computeCpuPercent(
+                previousCpuNs: prev?.cpuNs,
+                currentCpuNs: cpuNs,
+                elapsedSeconds: elapsed,
+                maxPercent: maxPercent
+            )
+            nextSamples[pid] = CpuSample(cpuNs: cpuNs, sampledAt: now)
+
+            let rawName = app.localizedName?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let fallbackName = app.bundleURL?.deletingPathExtension().lastPathComponent
+            let name = (rawName?.isEmpty == false ? rawName : nil) ?? fallbackName ?? "App (\(pid))"
+            let bundleId = app.bundleIdentifier
+            let canTerminate = (pid != selfPid) && (bundleId != "com.apple.finder")
+
+            results.append(
+                RunningAppUsage(
+                    pid: pid,
+                    name: name,
+                    bundleIdentifier: bundleId,
+                    memoryBytes: rusage.ri_phys_footprint,
+                    cpuPercent: cpuPct,
+                    canTerminate: canTerminate
+                )
+            )
+        }
+
+        lock.lock()
+        previousSamples = nextSamples
+        lock.unlock()
+
+        return results
+    }
+
+    public func terminateApp(pid: Int32) -> Bool {
+        let selfPid = ProcessInfo.processInfo.processIdentifier
+        guard pid > 0, pid != selfPid else { return false }
+        guard let app = NSRunningApplication(processIdentifier: pid),
+              app.activationPolicy == .regular,
+              app.bundleIdentifier != "com.apple.finder"
+        else {
+            return false
+        }
+        return app.terminate()
+    }
+
+    /// Computes bounded CPU percentage delta from cumulative nanosecond totals.
+    public static func computeCpuPercent(
+        previousCpuNs: UInt64?,
+        currentCpuNs: UInt64,
+        elapsedSeconds: Double,
+        maxPercent: Double
+    ) -> Double {
+        guard let previousCpuNs,
+              currentCpuNs >= previousCpuNs,
+              elapsedSeconds.isFinite,
+              elapsedSeconds > 0.05,
+              maxPercent.isFinite,
+              maxPercent > 0
+        else {
+            return 0
+        }
+        let deltaNs = Double(currentCpuNs - previousCpuNs)
+        let rawPct = (deltaNs / (elapsedSeconds * 1_000_000_000.0)) * 100.0
+        return min(maxPercent, max(0, rawPct))
+    }
+}
+
+// MARK: - AppleSmartBattery Extra Metadata
+
+/// Reads non-privileged temperature and design cycle count from IOKit `AppleSmartBattery`.
+public struct MacOSBatteryExtraInfoProvider: BatteryExtraInfoProvider, Sendable {
+    public init() {}
+
+    public func readBatteryExtraInfo() -> BatteryExtraInfo {
+        guard let matching = IOServiceMatching("AppleSmartBattery") else {
+            return BatteryExtraInfo()
+        }
+        var iterator: io_iterator_t = 0
+        guard IOServiceGetMatchingServices(kIOMainPortDefault, matching, &iterator) == KERN_SUCCESS else {
+            return BatteryExtraInfo()
+        }
+        defer { IOObjectRelease(iterator) }
+
+        let service = IOIteratorNext(iterator)
+        guard service != 0 else {
+            return BatteryExtraInfo()
+        }
+        defer { IOObjectRelease(service) }
+
+        var propsRef: Unmanaged<CFMutableDictionary>?
+        guard IORegistryEntryCreateCFProperties(
+            service,
+            &propsRef,
+            kCFAllocatorDefault,
+            0
+        ) == KERN_SUCCESS,
+            let dict = propsRef?.takeRetainedValue() as? [String: Any]
+        else {
+            return BatteryExtraInfo()
+        }
+
+        let batteryData = dict["BatteryData"] as? [String: Any]
+        let rawTemp = (dict["Temperature"] as? NSNumber)?.int64Value
+            ?? (batteryData?["Temperature"] as? NSNumber)?.int64Value
+        let rawDesignCycles = (dict["DesignCycleCount9C"] as? NSNumber)?.intValue
+            ?? (batteryData?["DesignCycleCount9C"] as? NSNumber)?.intValue
+
+        let parsedTemp = Self.parseBatteryTemperatureC(rawTemp)
+        let designCycles: UInt32 = {
+            if let raw = rawDesignCycles, (100...5000).contains(raw) {
+                return UInt32(raw)
+            }
+            return 1000
+        }()
+
+        return BatteryExtraInfo(temperatureC: parsedTemp, designCycleCount: designCycles)
+    }
+
+    /// Parses AppleSmartBattery `Temperature` in either centi-Kelvin (`27000...35000`) or centi-Celsius (`1000...7500`).
+    public static func parseBatteryTemperatureC(_ raw: Int64?) -> Double? {
+        guard let raw else { return nil }
+        if (27_000...35_000).contains(raw) {
+            return (Double(raw) / 100.0) - 273.15
+        }
+        if (1_000...7_500).contains(raw) {
+            return Double(raw) / 100.0
+        }
+        return nil
     }
 }
