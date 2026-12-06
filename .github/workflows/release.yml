@@ -2,14 +2,59 @@ name: Release
 
 on:
   push:
+    branches:
+      - main
     tags:
       - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Optional semver override (e.g. v0.2.0); leave blank to auto-bump from Conventional Commits"
+        required: false
+        default: ""
+        type: string
 
 permissions: {}
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
+  resolve-version:
+    name: Resolve Release Version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      should_release: ${{ steps.meta.outputs.should_release }}
+      tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
+      bump: ${{ steps.meta.outputs.bump }}
+
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Resolve next semantic version
+        id: meta
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          EXPLICIT_VERSION: ${{ inputs.version }}
+        run: python3 scripts/next-version.py
+
   release-macos:
-    name: Build & Publish macOS Release
+    name: Build & Publish macOS Release (${{ needs.resolve-version.outputs.tag }})
+    needs: resolve-version
+    if: needs.resolve-version.outputs.should_release == 'true'
     runs-on: macos-15
     permissions:
       contents: write
@@ -18,41 +63,33 @@ jobs:
 
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@v2
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2
         with:
           egress-policy: audit
 
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Install Rust stable toolchain
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
 
       - name: Cache Rust build artifacts
-        uses: Swatinem/rust-cache@v2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: core -> target
 
       - name: Run Rust workspace tests
-        run: cargo test --workspace --manifest-path core/Cargo.toml
+        run: cargo test --locked --workspace --manifest-path core/Cargo.toml
 
       - name: Build Rust FFI static library (release)
-        run: cargo build --release -p macsweep-ffi --manifest-path core/Cargo.toml
+        run: cargo build --locked --release -p macsweep-ffi --manifest-path core/Cargo.toml
 
       - name: Run Swift tests
-        run: swift test --package-path app
-
-      - name: Extract release metadata
-        id: meta
-        run: |
-          TAG="${GITHUB_REF_NAME}"
-          VERSION="${TAG#v}"
-          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+        run: swift test --package-path app --disable-automatic-resolution
 
       - name: Build MacSweep.app bundle
         env:
-          MACSWEEP_VERSION: ${{ steps.meta.outputs.version }}
+          MACSWEEP_VERSION: ${{ needs.resolve-version.outputs.version }}
           MACSWEEP_BUILD_NUMBER: ${{ github.run_number }}
         run: ./scripts/build-app.sh
 
@@ -63,27 +100,40 @@ jobs:
           file dist/MacSweep.app/Contents/MacOS/MacSweep
 
       - name: Package DMG, ZIP, and SHA-256 checksums
-        run: ./scripts/package-release.sh "${{ steps.meta.outputs.tag }}"
+        env:
+          RELEASE_TAG: ${{ needs.resolve-version.outputs.tag }}
+        run: ./scripts/package-release.sh "${RELEASE_TAG}"
 
       - name: Generate build provenance attestations
-        uses: actions/attest@v4
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
         with:
           subject-path: |
-            dist/MacSweep-${{ steps.meta.outputs.tag }}-arm64.dmg
-            dist/MacSweep-${{ steps.meta.outputs.tag }}-arm64.zip
+            dist/MacSweep-${{ needs.resolve-version.outputs.tag }}-arm64.dmg
+            dist/MacSweep-${{ needs.resolve-version.outputs.tag }}-arm64.zip
 
-      - name: Publish GitHub Release
+      - name: Publish GitHub Release & create tag
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.resolve-version.outputs.tag }}
         run: |
-          TAG="${{ steps.meta.outputs.tag }}"
-          gh release create "${TAG}" \
-            "dist/MacSweep-${TAG}-arm64.dmg" \
-            "dist/MacSweep-${TAG}-arm64.zip" \
-            dist/SHA256SUMS.txt \
-            --title "MacSweep ${TAG}" \
-            --generate-notes \
-            --notes "### Download & Install (macOS 14+ Apple Silicon)
-          1. Download **MacSweep-${TAG}-arm64.dmg** (recommended) and drag **MacSweep.app** into **Applications**, or extract **MacSweep-${TAG}-arm64.zip**.
+          if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
+            echo "Release ${RELEASE_TAG} already exists; skipping."
+            exit 0
+          fi
+
+          INSTALL_NOTES=$(cat <<EOF
+          ### Download & Install (macOS 14+ Apple Silicon)
+          1. Download **MacSweep-${RELEASE_TAG}-arm64.dmg** (recommended) and drag **MacSweep.app** into **Applications**, or extract **MacSweep-${RELEASE_TAG}-arm64.zip**.
           2. Because builds are currently ad-hoc signed, on first launch right-click **MacSweep.app** -> **Open** (or run \`xattr -dr com.apple.quarantine /Applications/MacSweep.app\`).
-          3. Look for the sparkles icon in the top-right macOS menu bar."
+          3. Look for the sparkles icon in the top-right macOS menu bar.
+          EOF
+          )
+
+          gh release create "${RELEASE_TAG}" \
+            "dist/MacSweep-${RELEASE_TAG}-arm64.dmg" \
+            "dist/MacSweep-${RELEASE_TAG}-arm64.zip" \
+            dist/SHA256SUMS.txt \
+            --target "${GITHUB_SHA}" \
+            --title "MacSweep ${RELEASE_TAG}" \
+            --generate-notes \
+            --notes "${INSTALL_NOTES}"
