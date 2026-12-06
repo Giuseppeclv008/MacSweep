@@ -18,29 +18,29 @@ jobs:
 
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@v2
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2
         with:
           egress-policy: audit
 
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Install Rust stable toolchain
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
 
       - name: Cache Rust build artifacts
-        uses: Swatinem/rust-cache@v2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: core -> target
 
       - name: Run Rust workspace tests
-        run: cargo test --workspace --manifest-path core/Cargo.toml
+        run: cargo test --locked --workspace --manifest-path core/Cargo.toml
 
       - name: Build Rust FFI static library (release)
-        run: cargo build --release -p macsweep-ffi --manifest-path core/Cargo.toml
+        run: cargo build --locked --release -p macsweep-ffi --manifest-path core/Cargo.toml
 
       - name: Run Swift tests
-        run: swift test --package-path app
+        run: swift test --package-path app --disable-automatic-resolution
 
       - name: Extract release metadata
         id: meta
@@ -66,7 +66,7 @@ jobs:
         run: ./scripts/package-release.sh "${{ steps.meta.outputs.tag }}"
 
       - name: Generate build provenance attestations
-        uses: actions/attest@v4
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
         with:
           subject-path: |
             dist/MacSweep-${{ steps.meta.outputs.tag }}-arm64.dmg
