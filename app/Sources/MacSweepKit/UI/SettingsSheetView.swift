@@ -119,6 +119,7 @@ public struct SettingsSheetView: View {
         .frame(minWidth: 360, idealWidth: 460, maxWidth: 480)
     }
 
+    /// Renders a selectable card representing either Simple or Expert interface mode.
     private func modeCard(_ option: UIMode) -> some View {
         let selected = settingsStore.mode == option
 
@@ -160,6 +161,7 @@ public struct SettingsSheetView: View {
         .buttonStyle(.plain)
     }
 
+    /// Renders a macOS permission status row with optional quick-action button.
     private func permissionRow(
         title: String,
         statusText: String,

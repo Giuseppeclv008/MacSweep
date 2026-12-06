@@ -45,6 +45,7 @@ public struct RustBridge: CoreEngineClient, Sendable {
         }
     }
 
+    /// Fetches a point-in-time system telemetry snapshot from the Rust FFI layer.
     public func telemetrySnapshot(includeDevices: Bool) async throws -> TelemetrySnapshot {
         try await Task.detached(priority: .userInitiated) {
             let ptr = macsweep_telemetry_snapshot(includeDevices ? 1 : 0)
@@ -52,6 +53,7 @@ public struct RustBridge: CoreEngineClient, Sendable {
         }.value
     }
 
+    /// Encodes optional scan settings, starts a Rust Smart Scan worker, and returns its scan ID.
     public func smartScanStart(options: ScanOptions? = nil) async throws -> UInt64 {
         try await Task.detached(priority: .userInitiated) {
             let scanId: UInt64
@@ -71,6 +73,7 @@ public struct RustBridge: CoreEngineClient, Sendable {
         }.value
     }
 
+    /// Polls progress and current findings for `scanId` from the Rust registry.
     public func smartScanPoll(scanId: UInt64) async throws -> ScanPollResponse {
         try await Task.detached(priority: .userInitiated) {
             let ptr = macsweep_smart_scan_poll(scanId)
@@ -78,18 +81,21 @@ public struct RustBridge: CoreEngineClient, Sendable {
         }.value
     }
 
+    /// Signals cancellation for an active Rust Smart Scan ID.
     public func smartScanCancel(scanId: UInt64) async -> Bool {
         await Task.detached(priority: .userInitiated) {
             macsweep_smart_scan_cancel(scanId) == 0
         }.value
     }
 
+    /// Drops Rust-side state associated with `scanId`.
     public func smartScanDrop(scanId: UInt64) async {
         await Task.detached(priority: .userInitiated) {
             macsweep_smart_scan_drop(scanId)
         }.value
     }
 
+    /// Encodes a clean request and executes deletion or dry-run evaluation via Rust FFI.
     public func cleanExecute(request: CleanRequest) async throws -> CleanReport {
         try await Task.detached(priority: .userInitiated) {
             let data = try JSONEncoder().encode(request)
@@ -101,6 +107,7 @@ public struct RustBridge: CoreEngineClient, Sendable {
         }.value
     }
 
+    /// Disables and trashes the specified user LaunchAgent plist via Rust FFI.
     public func disableUserAgent(plistPath: String) async throws -> DisableAgentReport {
         try await Task.detached(priority: .userInitiated) {
             let ptr = plistPath.withCString { macsweep_disable_user_agent($0) }
@@ -108,6 +115,7 @@ public struct RustBridge: CoreEngineClient, Sendable {
         }.value
     }
 
+    /// Executes security checks for Login Items, LaunchAgents/Daemons, and quarantine flags via Rust FFI.
     public func scanLoginItems() async throws -> [SecurityFinding] {
         try await Task.detached(priority: .userInitiated) {
             let ptr = macsweep_scan_login_items()
@@ -115,12 +123,14 @@ public struct RustBridge: CoreEngineClient, Sendable {
         }.value
     }
 
+    /// Checks Full Disk Access status through the Rust FFI probe.
     public func checkFDA() async -> Bool {
         await Task.detached(priority: .userInitiated) {
             macsweep_check_fda() == 1
         }.value
     }
 
+    /// Decodes a Rust-allocated JSON `FfiResponse<T>` C string and always frees the native pointer.
     private static func decodeAndFree<T: Decodable & Sendable>(
         _ ptr: UnsafeMutablePointer<CChar>?,
         function: String

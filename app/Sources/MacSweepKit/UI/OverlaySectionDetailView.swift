@@ -876,6 +876,7 @@ struct OverlaySectionDetailView: View {
 
     // MARK: - Small UI Helpers
 
+    /// Renders a colored ring-chart legend row showing a metric label and formatted value.
     private func legendRow(color: Color, label: String, value: String) -> some View {
         HStack(spacing: 8) {
             Circle()
@@ -894,6 +895,7 @@ struct OverlaySectionDetailView: View {
         }
     }
 
+    /// Returns the Italian battery status heading for the Battery detail view.
     private func batteryHeadlineText(_ battery: BatteryMetrics?) -> String {
         guard let battery else { return "Stato batteria: —" }
         guard battery.present else { return "Mac desktop / AC" }
@@ -901,6 +903,7 @@ struct OverlaySectionDetailView: View {
         return MacSweepFormatters.batteryStateLabel(battery.state)
     }
 
+    /// Returns a contextual subtitle explaining current AC adapter or battery runtime state.
     private func batterySourceSubtitle(_ battery: BatteryMetrics?) -> String {
         guard let battery, battery.present else {
             return "Alimentazione esterna"
@@ -918,6 +921,7 @@ struct OverlaySectionDetailView: View {
         }
     }
 
+    /// Formats the network header subtitle from interface name and expert Wi-Fi radio metrics.
     private func networkSubtitle(net: NetworkMetrics?, wifi: WiFiInfo?) -> String {
         var parts: [String] = []
         if let iface = net?.primaryInterface ?? wifi?.interfaceName {
@@ -935,6 +939,7 @@ struct OverlaySectionDetailView: View {
         return parts.joined(separator: " · ")
     }
 
+    /// Formats numeric Mbps speeds without unit suffix for the center of the speed gauge.
     private func formatMbpsValue(_ mbps: Double) -> String {
         guard mbps.isFinite, mbps >= 0 else { return "0" }
         if mbps >= 100 {
@@ -943,6 +948,7 @@ struct OverlaySectionDetailView: View {
         return String(format: "%.1f", mbps)
     }
 
+    /// Maps the speed test lifecycle state to a normalized gauge progress fraction.
     private func speedGaugeFraction(_ state: NetworkSpeedTestState) -> Double {
         switch state {
         case .idle, .failed: return 0.25
@@ -951,6 +957,7 @@ struct OverlaySectionDetailView: View {
         }
     }
 
+    /// Builds the interactive center content inside the network speed test tick gauge.
     @ViewBuilder
     private func speedGaugeCenter(_ state: NetworkSpeedTestState) -> some View {
         switch state {
@@ -1029,6 +1036,7 @@ private struct SegmentedDonutChart<CenterContent: View>: View {
         .padding(lineWidth / 2)
     }
 
+    /// Clamps and accumulates segment fractions into sequential `[start, end]` ring ranges.
     private func normalizedSegments() -> [(start: CGFloat, end: CGFloat, color: Color)] {
         var cursor: CGFloat = 0
         var out: [(CGFloat, CGFloat, Color)] = []
@@ -1275,6 +1283,7 @@ private struct TopResourceAppsList: View {
         }
     }
 
+    /// Resolves the macOS app icon for `pid`, falling back to a generic symbol when unavailable.
     @ViewBuilder
     private func appIcon(pid: Int32) -> some View {
         if let nsImage = NSRunningApplication(processIdentifier: pid)?.icon {
@@ -1291,6 +1300,7 @@ private struct TopResourceAppsList: View {
         }
     }
 
+    /// Formats a top-consumer app's usage metric in RAM bytes or CPU percentage mode.
     private func formattedMetric(_ app: RunningAppUsage) -> String {
         switch metricMode {
         case .memory:
@@ -1300,6 +1310,7 @@ private struct TopResourceAppsList: View {
         }
     }
 
+    /// Highlights high RAM or CPU consumer values in amber warning color above threshold.
     private func metricColor(_ app: RunningAppUsage) -> Color {
         switch metricMode {
         case .memory:
