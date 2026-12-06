@@ -3,14 +3,17 @@ import SwiftUI
 
 /// Pure formatting and Italian localization helpers shared by MacSweep SwiftUI views.
 enum MacSweepFormatters {
+    /// Formats a byte count using decimal file-size units (e.g. MB, GB).
     static func fileBytes(_ bytes: UInt64) -> String {
         ByteCountFormatter.string(fromByteCount: Int64(clamping: bytes), countStyle: .file)
     }
 
+    /// Formats a byte count using binary memory units (e.g. MiB/GiB display style).
     static func memoryBytes(_ bytes: UInt64) -> String {
         ByteCountFormatter.string(fromByteCount: Int64(clamping: bytes), countStyle: .memory)
     }
 
+    /// Formats network throughput in human-readable bytes per second.
     static func throughput(_ bytesPerSec: UInt64) -> String {
         if bytesPerSec == 0 {
             return "0 B/s"
@@ -18,22 +21,26 @@ enum MacSweepFormatters {
         return "\(fileBytes(bytesPerSec))/s"
     }
 
+    /// Clamps `value` to `[0, 100]` and formats it as a percentage string.
     static func percent(_ value: Double, decimals: Int = 0) -> String {
         guard value.isFinite else { return "N/D" }
         let clamped = max(0.0, min(100.0, value))
         return String(format: "%.\(decimals)f%%", clamped)
     }
 
+    /// Formats an optional Celsius temperature reading, returning `"N/D"` when unavailable.
     static func temperature(_ celsius: Double?) -> String {
         guard let celsius, celsius.isFinite else { return "N/D" }
         return String(format: "%.1f °C", celsius)
     }
 
+    /// Formats an optional wattage reading in watts, returning `"N/D"` when unavailable.
     static func watts(_ watts: Double?) -> String {
         guard let watts, watts.isFinite else { return "N/D" }
         return String(format: "%.1f W", watts)
     }
 
+    /// Formats a positive minute count into `Xh Ym` or `Ym` duration text.
     static func durationMinutes(_ mins: UInt32?) -> String? {
         guard let mins, mins > 0 else { return nil }
         let hours = mins / 60
@@ -44,11 +51,13 @@ enum MacSweepFormatters {
         return "\(remaining)m"
     }
 
+    /// Formats a Unix epoch timestamp in seconds using an abbreviated local date and shortened time.
     static func epochDate(_ epochSeconds: UInt64) -> String {
         Date(timeIntervalSince1970: TimeInterval(epochSeconds))
             .formatted(date: .abbreviated, time: .shortened)
     }
 
+    /// Returns the Italian display label for a `BatteryState` value.
     static func batteryStateLabel(_ state: BatteryState) -> String {
         switch state {
         case .charging:
@@ -64,6 +73,7 @@ enum MacSweepFormatters {
         }
     }
 
+    /// Returns the Italian display label for a `MemoryPressure` level.
     static func memoryPressureLabel(_ pressure: MemoryPressure) -> String {
         switch pressure {
         case .normal:
@@ -75,6 +85,7 @@ enum MacSweepFormatters {
         }
     }
 
+    /// Returns the semantic status color associated with a `MemoryPressure` level.
     static func memoryPressureColor(_ pressure: MemoryPressure) -> Color {
         switch pressure {
         case .normal:
@@ -86,6 +97,7 @@ enum MacSweepFormatters {
         }
     }
 
+    /// Returns the localized Italian heading for a `JunkCategory`.
     static func junkCategoryTitle(_ category: JunkCategory) -> String {
         switch category {
         case .devJunk:
@@ -103,6 +115,7 @@ enum MacSweepFormatters {
         }
     }
 
+    /// Returns a concise Italian description explaining what a `JunkCategory` contains.
     static func junkCategorySubtitle(_ category: JunkCategory) -> String {
         switch category {
         case .devJunk:
@@ -120,6 +133,7 @@ enum MacSweepFormatters {
         }
     }
 
+    /// Returns the SF Symbol icon name for a `JunkCategory`.
     static func junkCategorySymbol(_ category: JunkCategory) -> String {
         switch category {
         case .devJunk:
@@ -137,6 +151,7 @@ enum MacSweepFormatters {
         }
     }
 
+    /// Returns the display label for a security `FindingKind`.
     static func findingKindLabel(_ kind: FindingKind) -> String {
         switch kind {
         case .launchAgent:
@@ -152,10 +167,12 @@ enum MacSweepFormatters {
         }
     }
 
+    /// Returns the display string for a security finding `Severity`.
     static func severityLabel(_ severity: Severity) -> String {
         severity.rawValue
     }
 
+    /// Maps a security `Severity` to its UI accent color.
     static func severityColor(_ severity: Severity) -> Color {
         switch severity {
         case .high:
@@ -167,6 +184,7 @@ enum MacSweepFormatters {
         }
     }
 
+    /// Returns the localized Italian label for a code-signing `SignatureStatus`.
     static func signatureStatusLabel(_ status: SignatureStatus) -> String {
         switch status {
         case .valid:
@@ -182,6 +200,7 @@ enum MacSweepFormatters {
         }
     }
 
+    /// Translates raw Rust scan phase identifiers into localized Italian status strings.
     static func scanPhaseLabel(_ rawPhase: String) -> String {
         let trimmed = rawPhase.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty || trimmed == "Starting" {
@@ -207,12 +226,14 @@ enum MacSweepFormatters {
         return trimmed
     }
 
+    /// Computes active + wired + compressed memory capped at total physical RAM.
     static func usedMemoryBytes(_ memory: MemoryMetrics) -> UInt64 {
         let activePlusWired = memory.activeBytes.saturatingAdd(memory.wiredBytes)
         let used = activePlusWired.saturatingAdd(memory.compressedBytes)
         return min(used, memory.totalBytes)
     }
 
+    /// Computes a clamped `[0, 1]` utilization ratio from `used` and `total` byte counts.
     static func usedFraction(used: UInt64, total: UInt64) -> Double {
         guard total > 0 else { return 0 }
         return min(1.0, max(0.0, Double(used) / Double(total)))
@@ -220,6 +241,7 @@ enum MacSweepFormatters {
 }
 
 private extension UInt64 {
+    /// Adds `rhs` to `self`, saturating at `UInt64.max` on unsigned overflow.
     func saturatingAdd(_ rhs: UInt64) -> UInt64 {
         let (sum, overflow) = addingReportingOverflow(rhs)
         return overflow ? UInt64.max : sum

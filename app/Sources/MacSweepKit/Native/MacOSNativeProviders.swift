@@ -1,6 +1,7 @@
 import AppKit
 import CoreLocation
 import CoreWLAN
+import Darwin
 import Foundation
 import IOBluetooth
 import IOKit
@@ -11,6 +12,7 @@ import IOKit
 protocol LocationManagerAdapting: AnyObject {
     var authorizationStatus: CLAuthorizationStatus { get }
     var delegate: CLLocationManagerDelegate? { get set }
+    /// Requests temporary When-In-Use location authorization from macOS CoreLocation.
     func requestWhenInUseAuthorization()
 }
 
@@ -22,6 +24,7 @@ public final class MacOSLocationPermissionProvider: LocationPermissionProvider, 
     private final class DelegateProxy: NSObject, CLLocationManagerDelegate {
         weak var owner: MacOSLocationPermissionProvider?
 
+        /// Relays `CLLocationManager` authorization state changes to the enclosing provider.
         func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
             owner?.handleAuthorizationChange(fromCallbackManager: manager)
         }
@@ -84,6 +87,7 @@ public final class MacOSLocationPermissionProvider: LocationPermissionProvider, 
         }
     }
 
+    /// Returns the cached or live CoreLocation authorization status without triggering a prompt.
     public func currentStatus() -> LocationPermissionStatus {
         lock.lock()
         let mgr = manager
@@ -99,6 +103,7 @@ public final class MacOSLocationPermissionProvider: LocationPermissionProvider, 
         return status
     }
 
+    /// Initiates a user-triggered Location Services authorization request on the main thread.
     public func requestPermission() {
         if requiresMainThread && !Thread.isMainThread {
             DispatchQueue.main.async {
@@ -109,6 +114,7 @@ public final class MacOSLocationPermissionProvider: LocationPermissionProvider, 
         }
     }
 
+    /// Lazily instantiates the `CLLocationManager` adapter on the active thread.
     private func configureManagerOnCurrentThread() {
         lock.lock()
         let alreadyConfigured = manager != nil
@@ -125,6 +131,7 @@ public final class MacOSLocationPermissionProvider: LocationPermissionProvider, 
         lock.unlock()
     }
 
+    /// Ensures the manager exists and prompts the user for location authorization.
     private func performRequestPermissionOnCurrentThread() {
         configureManagerOnCurrentThread()
         lock.lock()
@@ -133,6 +140,7 @@ public final class MacOSLocationPermissionProvider: LocationPermissionProvider, 
         target?.requestWhenInUseAuthorization()
     }
 
+    /// Synchronizes cached authorization status and notifies observers after a delegate callback.
     private func handleAuthorizationChange(fromCallbackManager cbManager: CLLocationManager) {
         lock.lock()
         let effectiveRawStatus: CLAuthorizationStatus
@@ -148,6 +156,7 @@ public final class MacOSLocationPermissionProvider: LocationPermissionProvider, 
         callback?(mapped)
     }
 
+    /// Maps macOS `CLAuthorizationStatus` constants to domain `LocationPermissionStatus` cases.
     private static func mapStatus(_ status: CLAuthorizationStatus) -> LocationPermissionStatus {
         switch status {
         case .authorizedAlways:
@@ -194,6 +203,7 @@ public struct MacOSWiFiInfoProvider: WiFiInfoProvider, Sendable {
         self.reader = reader
     }
 
+    /// Reads current Wi-Fi interface state, redacting SSID when Location Services are unauthorized.
     public func currentWiFiInfo() -> WiFiInfo {
         let isAuthorized = locationPermissionProvider.isAuthorized
         let raw = reader()
@@ -207,6 +217,7 @@ public struct MacOSWiFiInfoProvider: WiFiInfoProvider, Sendable {
         )
     }
 
+    /// Queries `CWWiFiClient.shared().interface()` for raw power, RSSI, TX rate, and SSID metrics.
     private static func readCurrentCoreWLANInterface() -> RawWiFiReading {
         guard let iface = CWWiFiClient.shared().interface() else {
             return RawWiFiReading(
@@ -239,6 +250,7 @@ public struct MacOSWiFiInfoProvider: WiFiInfoProvider, Sendable {
 public struct MacOSStoragePurgeableProvider: StoragePurgeableProvider, Sendable {
     public init() {}
 
+    /// Fetches APFS purgeable and available capacity metadata for `volumeURL`.
     public func purgeableInfo(for volumeURL: URL) -> StoragePurgeableInfo {
         let keys: Set<URLResourceKey> = [
             .volumeAvailableCapacityForImportantUsageKey,
@@ -256,6 +268,7 @@ public struct MacOSStoragePurgeableProvider: StoragePurgeableProvider, Sendable 
         )
     }
 
+    /// Computes purgeable byte delta from important-usage and regular available volume capacities.
     static func compute(importantRaw: Int64?, regularRaw: Int?) -> StoragePurgeableInfo {
         let rawImportant = UInt64(max(0, importantRaw ?? 0))
         let regular = UInt64(max(0, regularRaw ?? 0))
@@ -277,6 +290,7 @@ public struct MacOSStoragePurgeableProvider: StoragePurgeableProvider, Sendable 
 public struct MacOSBluetoothDeviceProvider: BluetoothDeviceProvider, Sendable {
     public init() {}
 
+    /// Returns connected paired Bluetooth devices paired with available HID battery percentages.
     public func connectedDevices() -> [BluetoothDeviceInfo] {
         guard let paired = IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice] else {
             return []
@@ -316,6 +330,7 @@ public struct MacOSBluetoothDeviceProvider: BluetoothDeviceProvider, Sendable {
         var byProduct: [String: Int] = [:]
     }
 
+    /// Scans IORegistry HID services to build a battery-percentage lookup by address and product name.
     private static func readHIDBatteryLevels() -> BatteryLookup {
         var lookup = BatteryLookup()
         let serviceClasses = ["AppleDeviceManagementHIDEventService", "IOBluetoothHIDDriver"]
@@ -363,6 +378,7 @@ public struct MacOSBluetoothDeviceProvider: BluetoothDeviceProvider, Sendable {
         return lookup
     }
 
+    /// Normalizes a Bluetooth MAC address to lowercase alphanumeric characters for matching.
     private static func normalizeAddress(_ raw: String) -> String {
         raw.lowercased()
             .replacingOccurrences(of: ":", with: "")
@@ -381,6 +397,7 @@ public struct MacOSWorkspaceActionsProvider: WorkspaceActionsProvider, Sendable 
 
     public init() {}
 
+    /// Opens Finder and selects the filesystem item at `path`.
     public func revealInFinder(path: String) {
         let url = URL(fileURLWithPath: path)
         if Thread.isMainThread {
@@ -392,11 +409,13 @@ public struct MacOSWorkspaceActionsProvider: WorkspaceActionsProvider, Sendable 
         }
     }
 
+    /// Unmounts and ejects the external device mounted at `mountPath`.
     public func ejectVolume(mountPath: String) throws {
         let url = URL(fileURLWithPath: mountPath)
         try NSWorkspace.shared.unmountAndEjectDevice(at: url)
     }
 
+    /// Launches System Settings directly to Privacy & Security -> Full Disk Access.
     public func openFullDiskAccessSettings() {
         let url = Self.fullDiskAccessSettingsURL
         if Thread.isMainThread {
@@ -438,6 +457,7 @@ public struct MacOSNetworkQualitySpeedTestProvider: NetworkSpeedTestProvider, Se
 
     public init() {}
 
+    /// Executes `/usr/bin/networkQuality -c` asynchronously and decodes throughput/RTT metrics.
     public func runSpeedTest() async throws -> NetworkSpeedTestResult {
         guard FileManager.default.isExecutableFile(atPath: Self.executablePath) else {
             throw NetworkSpeedTestError.toolUnavailable
@@ -571,12 +591,14 @@ private final class PipeDataBox: @unchecked Sendable {
     private var _stdout = Data()
     private var _stderr = Data()
 
+    /// Stores captured standard output bytes from `networkQuality`.
     func setStdout(_ data: Data) {
         lock.lock()
         _stdout = data
         lock.unlock()
     }
 
+    /// Stores captured standard error bytes from `networkQuality`.
     func setStderr(_ data: Data) {
         lock.lock()
         _stderr = data
@@ -609,6 +631,7 @@ private final class SpeedTestProcessBox: @unchecked Sendable {
         return cancelled
     }
 
+    /// Registers the async continuation or fails immediately if cancellation already occurred.
     func setContinuation(_ continuation: CheckedContinuation<NetworkSpeedTestResult, Error>) {
         lock.lock()
         self.continuation = continuation
@@ -619,6 +642,7 @@ private final class SpeedTestProcessBox: @unchecked Sendable {
         }
     }
 
+    /// Attaches the launched `Process` instance and terminates it immediately if pre-cancelled.
     func attachProcess(_ process: Process) {
         lock.lock()
         self.process = process
@@ -629,6 +653,7 @@ private final class SpeedTestProcessBox: @unchecked Sendable {
         }
     }
 
+    /// Terminates any active `networkQuality` subprocess and fails the continuation with cancellation.
     func cancel() {
         lock.lock()
         cancelled = true
@@ -647,6 +672,7 @@ private final class SpeedTestProcessBox: @unchecked Sendable {
         cont?.resume(throwing: CancellationError())
     }
 
+    /// Resumes the stored continuation exactly once with the completed or failed result.
     func resume(with result: Result<NetworkSpeedTestResult, Error>) {
         lock.lock()
         guard !resumed else {
@@ -664,5 +690,190 @@ private final class SpeedTestProcessBox: @unchecked Sendable {
         case .failure(let error):
             cont?.resume(throwing: error)
         }
+    }
+}
+
+// MARK: - Process Monitor (Per-App RAM & CPU)
+
+/// Samples regular GUI apps via `NSWorkspace` + `proc_pid_rusage` and allows graceful quit.
+public final class MacOSProcessMonitorProvider: ProcessMonitorProvider, @unchecked Sendable {
+    private struct CpuSample {
+        let cpuNs: UInt64
+        let sampledAt: Date
+    }
+
+    private let lock = NSLock()
+    private var previousSamples: [Int32: CpuSample] = [:]
+
+    public init() {}
+
+    /// Samples active regular GUI processes via `proc_pid_rusage` to compute footprint RAM and CPU %.
+    public func sampleRunningApps() -> [RunningAppUsage] {
+        let now = Date()
+        let selfPid = ProcessInfo.processInfo.processIdentifier
+        let apps = NSWorkspace.shared.runningApplications.filter {
+            $0.activationPolicy == .regular && !$0.isTerminated && $0.processIdentifier > 0
+        }
+
+        let maxPercent = Double(max(1, ProcessInfo.processInfo.activeProcessorCount) * 100)
+        var timebase = mach_timebase_info_data_t()
+        let timebaseStatus = mach_timebase_info(&timebase)
+
+        lock.lock()
+        let oldSamples = previousSamples
+        var nextSamples: [Int32: CpuSample] = [:]
+        lock.unlock()
+
+        var results: [RunningAppUsage] = []
+        results.reserveCapacity(apps.count)
+
+        for app in apps {
+            let pid = app.processIdentifier
+            var rusage = rusage_info_v4()
+            let rusageResult = withUnsafeMutablePointer(to: &rusage) { ptr -> Int32 in
+                ptr.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { rusagePtr in
+                    proc_pid_rusage(pid, RUSAGE_INFO_V4, rusagePtr)
+                }
+            }
+            guard rusageResult == 0 else { continue }
+
+            let totalTicks = rusage.ri_user_time &+ rusage.ri_system_time
+            let cpuNs: UInt64 = {
+                guard timebaseStatus == KERN_SUCCESS, timebase.denom > 0 else { return totalTicks }
+                return (totalTicks / UInt64(timebase.denom)) * UInt64(timebase.numer)
+            }()
+
+            let prev = oldSamples[pid]
+            let elapsed = prev.map { now.timeIntervalSince($0.sampledAt) } ?? 0
+            let cpuPct = Self.computeCpuPercent(
+                previousCpuNs: prev?.cpuNs,
+                currentCpuNs: cpuNs,
+                elapsedSeconds: elapsed,
+                maxPercent: maxPercent
+            )
+            nextSamples[pid] = CpuSample(cpuNs: cpuNs, sampledAt: now)
+
+            let rawName = app.localizedName?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let fallbackName = app.bundleURL?.deletingPathExtension().lastPathComponent
+            let name = (rawName?.isEmpty == false ? rawName : nil) ?? fallbackName ?? "App (\(pid))"
+            let bundleId = app.bundleIdentifier
+            let canTerminate = (pid != selfPid) && (bundleId != "com.apple.finder")
+
+            results.append(
+                RunningAppUsage(
+                    pid: pid,
+                    name: name,
+                    bundleIdentifier: bundleId,
+                    memoryBytes: rusage.ri_phys_footprint,
+                    cpuPercent: cpuPct,
+                    canTerminate: canTerminate
+                )
+            )
+        }
+
+        lock.lock()
+        previousSamples = nextSamples
+        lock.unlock()
+
+        return results
+    }
+
+    /// Sends a graceful terminate request to the running GUI app with `pid` (excluding Finder and self).
+    public func terminateApp(pid: Int32) -> Bool {
+        let selfPid = ProcessInfo.processInfo.processIdentifier
+        guard pid > 0, pid != selfPid else { return false }
+        guard let app = NSRunningApplication(processIdentifier: pid),
+              app.activationPolicy == .regular,
+              app.bundleIdentifier != "com.apple.finder"
+        else {
+            return false
+        }
+        return app.terminate()
+    }
+
+    /// Computes bounded CPU percentage delta from cumulative nanosecond totals.
+    public static func computeCpuPercent(
+        previousCpuNs: UInt64?,
+        currentCpuNs: UInt64,
+        elapsedSeconds: Double,
+        maxPercent: Double
+    ) -> Double {
+        guard let previousCpuNs,
+              currentCpuNs >= previousCpuNs,
+              elapsedSeconds.isFinite,
+              elapsedSeconds > 0.05,
+              maxPercent.isFinite,
+              maxPercent > 0
+        else {
+            return 0
+        }
+        let deltaNs = Double(currentCpuNs - previousCpuNs)
+        let rawPct = (deltaNs / (elapsedSeconds * 1_000_000_000.0)) * 100.0
+        return min(maxPercent, max(0, rawPct))
+    }
+}
+
+// MARK: - AppleSmartBattery Extra Metadata
+
+/// Reads non-privileged temperature and design cycle count from IOKit `AppleSmartBattery`.
+public struct MacOSBatteryExtraInfoProvider: BatteryExtraInfoProvider, Sendable {
+    public init() {}
+
+    /// Queries IORegistry `AppleSmartBattery` for battery temperature and design cycle count.
+    public func readBatteryExtraInfo() -> BatteryExtraInfo {
+        guard let matching = IOServiceMatching("AppleSmartBattery") else {
+            return BatteryExtraInfo()
+        }
+        var iterator: io_iterator_t = 0
+        guard IOServiceGetMatchingServices(kIOMainPortDefault, matching, &iterator) == KERN_SUCCESS else {
+            return BatteryExtraInfo()
+        }
+        defer { IOObjectRelease(iterator) }
+
+        let service = IOIteratorNext(iterator)
+        guard service != 0 else {
+            return BatteryExtraInfo()
+        }
+        defer { IOObjectRelease(service) }
+
+        var propsRef: Unmanaged<CFMutableDictionary>?
+        guard IORegistryEntryCreateCFProperties(
+            service,
+            &propsRef,
+            kCFAllocatorDefault,
+            0
+        ) == KERN_SUCCESS,
+            let dict = propsRef?.takeRetainedValue() as? [String: Any]
+        else {
+            return BatteryExtraInfo()
+        }
+
+        let batteryData = dict["BatteryData"] as? [String: Any]
+        let rawTemp = (dict["Temperature"] as? NSNumber)?.int64Value
+            ?? (batteryData?["Temperature"] as? NSNumber)?.int64Value
+        let rawDesignCycles = (dict["DesignCycleCount9C"] as? NSNumber)?.intValue
+            ?? (batteryData?["DesignCycleCount9C"] as? NSNumber)?.intValue
+
+        let parsedTemp = Self.parseBatteryTemperatureC(rawTemp)
+        let designCycles: UInt32 = {
+            if let raw = rawDesignCycles, (100...5000).contains(raw) {
+                return UInt32(raw)
+            }
+            return 1000
+        }()
+
+        return BatteryExtraInfo(temperatureC: parsedTemp, designCycleCount: designCycles)
+    }
+
+    /// Parses AppleSmartBattery `Temperature` in either centi-Kelvin (`27000...35000`) or centi-Celsius (`1000...7500`).
+    public static func parseBatteryTemperatureC(_ raw: Int64?) -> Double? {
+        guard let raw else { return nil }
+        if (27_000...35_000).contains(raw) {
+            return (Double(raw) / 100.0) - 273.15
+        }
+        if (1_000...7_500).contains(raw) {
+            return Double(raw) / 100.0
+        }
+        return nil
     }
 }
