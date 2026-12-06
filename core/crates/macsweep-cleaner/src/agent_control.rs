@@ -19,10 +19,12 @@ pub struct CommandOutput {
 
 /// Command execution abstraction enabling deterministic tests for `launchctl bootout`.
 pub trait CommandRunner: Send + Sync {
+    /// Executes `program` with `args` and returns captured stdout/stderr and exit status.
     fn run(&self, program: &str, args: &[&str]) -> Result<CommandOutput, String>;
 }
 
 impl<T: CommandRunner + ?Sized> CommandRunner for Arc<T> {
+    /// Delegates command execution through an `Arc`-wrapped runner.
     fn run(&self, program: &str, args: &[&str]) -> Result<CommandOutput, String> {
         (**self).run(program, args)
     }
@@ -33,6 +35,7 @@ impl<T: CommandRunner + ?Sized> CommandRunner for Arc<T> {
 pub struct StdCommandRunner;
 
 impl CommandRunner for StdCommandRunner {
+    /// Spawns `program` synchronously via `std::process::Command` and captures output.
     fn run(&self, program: &str, args: &[&str]) -> Result<CommandOutput, String> {
         let output = Command::new(program)
             .args(args)
@@ -62,6 +65,7 @@ impl SystemUserAgentControl<StdCommandRunner> {
 }
 
 impl Default for SystemUserAgentControl<StdCommandRunner> {
+    /// Returns a [`SystemUserAgentControl`] using [`StdCommandRunner`].
     fn default() -> Self {
         Self::new()
     }
@@ -75,6 +79,7 @@ impl<R: CommandRunner> SystemUserAgentControl<R> {
 }
 
 impl<R: CommandRunner> UserAgentControl for SystemUserAgentControl<R> {
+    /// Boots out a validated user LaunchAgent plist via `launchctl bootout gui/<uid>`.
     fn bootout_user_agent(&self, plist_path: &ValidatedPath) -> Result<(), CleanError> {
         if plist_path.is_dir
             || plist_path
@@ -122,6 +127,7 @@ impl<R: CommandRunner> UserAgentControl for SystemUserAgentControl<R> {
     }
 }
 
+/// Returns the caller's effective Unix user ID via `libc::geteuid`.
 fn current_effective_uid() -> libc::uid_t {
     // SAFETY: `geteuid()` has no preconditions and always returns the calling process's effective UID.
     unsafe { libc::geteuid() }

@@ -11,6 +11,7 @@ use macsweep_domain::ports::TelemetryCollector;
 struct IfAddrsGuard(*mut libc::ifaddrs);
 
 impl Drop for IfAddrsGuard {
+    /// Frees the interface address linked list allocated by `getifaddrs`.
     fn drop(&mut self) {
         if !self.0.is_null() {
             // SAFETY: `self.0` was allocated by `getifaddrs`.
@@ -52,14 +53,17 @@ impl IfaddrsNetworkCollector {
 }
 
 impl TelemetryCollector for IfaddrsNetworkCollector {
+    /// Returns the collector identifier (`"network"`).
     fn id(&self) -> &'static str {
         "ifaddrs_network"
     }
 
+    /// Marks network telemetry collection as lightweight for background polling.
     fn is_lightweight(&self) -> bool {
         false
     }
 
+    /// Populates `out.network` with primary interface speeds and cumulative traffic totals.
     fn collect(&self, out: &mut TelemetrySnapshot) {
         let candidates = read_en_interfaces();
         let Some(selected) = select_primary_interface(&candidates) else {
@@ -99,6 +103,7 @@ impl TelemetryCollector for IfaddrsNetworkCollector {
     }
 }
 
+/// Enumerates active Ethernet and Wi-Fi (`en*`) interfaces and their byte counters.
 fn read_en_interfaces() -> Vec<InterfaceCandidate> {
     let mut head: *mut libc::ifaddrs = std::ptr::null_mut();
     // SAFETY: `head` is a valid out-pointer; `getifaddrs` allocates a linked list freed by `IfAddrsGuard`.
@@ -157,6 +162,7 @@ fn read_en_interfaces() -> Vec<InterfaceCandidate> {
     by_name.into_values().collect()
 }
 
+/// Selects the primary active interface from candidate `en*` interfaces.
 pub(crate) fn select_primary_interface(
     candidates: &[InterfaceCandidate],
 ) -> Option<&InterfaceCandidate> {
@@ -173,6 +179,7 @@ pub(crate) fn select_primary_interface(
         .or_else(|| candidates.iter().find(eligible))
 }
 
+/// Computes transfer throughput in bytes per second between two counter snapshots.
 pub(crate) fn compute_rate_bytes_per_sec(prev: u64, curr: u64, elapsed_ms: u64) -> u64 {
     if elapsed_ms == 0 {
         return 0;

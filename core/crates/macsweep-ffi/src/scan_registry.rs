@@ -34,6 +34,7 @@ struct ScanJob {
 }
 
 impl ScanJob {
+    /// Creates initial [`ScanJob`] state for a newly spawned background Smart Scan.
     fn new(scan_id: u64, cancel: Arc<AtomicBool>, live_permission_denied: Arc<AtomicU64>) -> Self {
         Self {
             scan_id,
@@ -50,6 +51,7 @@ impl ScanJob {
         }
     }
 
+    /// Snapshots live progress, results, and atomic permission-denied counters into a poll response.
     fn to_poll_response(&self) -> ScanPollResponse {
         let live_denied = self.live_permission_denied.load(Ordering::Relaxed);
         ScanPollResponse {
@@ -90,6 +92,7 @@ impl ScanRegistry {
         self.start_with_built(built)
     }
 
+    /// Registers `built` as an active job, spawns its worker thread, and returns its `scan_id`.
     pub(crate) fn start_with_built(&self, built: BuiltSmartScan) -> Result<u64, String> {
         let mut scan_id = self.next_id.fetch_add(1, Ordering::Relaxed);
         if scan_id == 0 {
@@ -198,11 +201,13 @@ impl ScanRegistry {
 }
 
 impl Default for ScanRegistry {
+    /// Returns a new empty [`ScanRegistry`].
     fn default() -> Self {
         Self::new()
     }
 }
 
+/// Extracts a human-readable string from a caught `catch_unwind` panic payload.
 fn panic_message(payload: Box<dyn Any + Send>) -> String {
     if let Some(s) = payload.downcast_ref::<&'static str>() {
         (*s).to_string()

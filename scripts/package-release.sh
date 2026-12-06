@@ -15,6 +15,7 @@ plutil -lint "$APP_BUNDLE/Contents/Info.plist"
 codesign --verify --deep --strict "$APP_BUNDLE"
 
 DMG_STAGE=""
+# Removes the temporary DMG staging directory on script exit.
 cleanup() {
     if [[ -n "$DMG_STAGE" && -d "$DMG_STAGE" ]]; then
         rm -rf "$DMG_STAGE"

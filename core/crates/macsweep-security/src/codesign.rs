@@ -38,30 +38,35 @@ extern "C" {
     static kSecCodeInfoCertificates: CFStringRef;
     static kSecCodeInfoTeamIdentifier: CFStringRef;
 
+    /// Creates a `SecStaticCodeRef` handle for the filesystem object at `path`.
     fn SecStaticCodeCreateWithPath(
         path: CFURLRef,
         flags: u32,
         static_code: *mut SecStaticCodeRef,
     ) -> i32;
 
+    /// Validates the code signature of a static code object against system requirements.
     fn SecStaticCodeCheckValidity(
         static_code: SecStaticCodeRef,
         flags: u32,
         requirement: *const c_void,
     ) -> i32;
 
+    /// Copies code-signing metadata and certificates for a static code object.
     fn SecCodeCopySigningInformation(
         code: SecStaticCodeRef,
         flags: u32,
         information: *mut CFDictionaryRef,
     ) -> i32;
 
+    /// Returns a human-readable summary string for a signing certificate.
     fn SecCertificateCopySubjectSummary(certificate: SecCertificateRef) -> CFStringRef;
 }
 
 struct OwnedStaticCode(SecStaticCodeRef);
 
 impl Drop for OwnedStaticCode {
+    /// Releases the retained `SecStaticCodeRef` when dropped.
     fn drop(&mut self) {
         if !self.0.is_null() {
             // SAFETY: `self.0` was retained by `SecStaticCodeCreateWithPath`.
@@ -77,6 +82,7 @@ impl Drop for OwnedStaticCode {
 pub struct AppleSecurityFrameworkVerifier;
 
 impl CodeSignatureVerifier for AppleSecurityFrameworkVerifier {
+    /// Evaluates static code signature validity across all architectures without network OCSP calls.
     fn verify(&self, path: &Path) -> SignatureInfo {
         if let Err(err) = fs::metadata(path) {
             if err.kind() == std::io::ErrorKind::NotFound {
@@ -126,6 +132,7 @@ impl CodeSignatureVerifier for AppleSecurityFrameworkVerifier {
     }
 }
 
+/// Extracts signing authority, team ID, and ad-hoc flags from a valid `SecStaticCodeRef`.
 fn extract_signing_info(static_code: SecStaticCodeRef) -> SignatureInfo {
     let mut info_ref: CFDictionaryRef = std::ptr::null();
     // SAFETY: `static_code` is valid; `info_ref` receives a retained `CFDictionaryRef` on success.
@@ -170,6 +177,7 @@ fn extract_signing_info(static_code: SecStaticCodeRef) -> SignatureInfo {
     }
 }
 
+/// Borrows a typed `CFType` value for `key` from a signing-information dictionary.
 unsafe fn dict_get_cf_type(
     dict: &CFDictionary<*const c_void, *const c_void>,
     key: CFStringRef,
@@ -184,6 +192,7 @@ unsafe fn dict_get_cf_type(
     Some(TCFType::wrap_under_get_rule(raw))
 }
 
+/// Reads an unsigned 32-bit integer value for `key` from a signing-information dictionary.
 unsafe fn dict_get_u32(
     dict: &CFDictionary<*const c_void, *const c_void>,
     key: CFStringRef,
@@ -193,6 +202,7 @@ unsafe fn dict_get_u32(
     num.to_i64().map(|v| v as u32)
 }
 
+/// Reads a non-empty UTF-8 string value for `key` from a signing-information dictionary.
 unsafe fn dict_get_string(
     dict: &CFDictionary<*const c_void, *const c_void>,
     key: CFStringRef,
@@ -206,6 +216,7 @@ unsafe fn dict_get_string(
     }
 }
 
+/// Extracts the subject summary from the leaf X.509 certificate in `key`'s certificate array.
 unsafe fn dict_get_leaf_certificate_summary(
     dict: &CFDictionary<*const c_void, *const c_void>,
     key: CFStringRef,
@@ -232,6 +243,7 @@ unsafe fn dict_get_leaf_certificate_summary(
     }
 }
 
+/// Returns a `SignatureInfo` representing a missing executable on disk.
 fn missing_binary() -> SignatureInfo {
     SignatureInfo {
         status: SignatureStatus::MissingBinary,
@@ -240,6 +252,7 @@ fn missing_binary() -> SignatureInfo {
     }
 }
 
+/// Returns a `SignatureInfo` representing an unsigned binary.
 fn unsigned_signature() -> SignatureInfo {
     SignatureInfo {
         status: SignatureStatus::Unsigned,
@@ -248,6 +261,7 @@ fn unsigned_signature() -> SignatureInfo {
     }
 }
 
+/// Returns a `SignatureInfo` representing a tampered or invalid code signature.
 fn invalid_signature() -> SignatureInfo {
     SignatureInfo {
         status: SignatureStatus::Invalid,

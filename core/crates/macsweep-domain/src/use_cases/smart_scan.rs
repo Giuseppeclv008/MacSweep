@@ -185,6 +185,7 @@ impl SmartScanUseCase {
     }
 }
 
+/// Emits a [`ScanProgress`] update with the combined permission-denied count.
 fn emit_progress(
     on_progress: &dyn Fn(ScanProgress),
     phase: String,
@@ -201,10 +202,12 @@ fn emit_progress(
     });
 }
 
+/// Returns `true` if either `scan_ctx` or `security_ctx` has been cancelled.
 fn is_any_cancelled(scan_ctx: &ScanContext, security_ctx: &SecurityContext) -> bool {
     scan_ctx.is_cancelled() || security_ctx.is_cancelled()
 }
 
+/// Returns combined permission-denied counts without double-counting shared atomics.
 fn total_permission_denied(scan_ctx: &ScanContext, security_ctx: &SecurityContext) -> u64 {
     let scan_denied = scan_ctx.permission_denied_count.load(Ordering::Relaxed);
     if Arc::ptr_eq(

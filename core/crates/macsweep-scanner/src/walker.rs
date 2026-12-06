@@ -33,10 +33,12 @@ pub fn build_scan_pool() -> rayon::ThreadPool {
         })
 }
 
+/// Returns the process-wide shared bounded scan thread pool.
 pub(crate) fn shared_scan_pool() -> &'static Arc<rayon::ThreadPool> {
     SHARED_SCAN_POOL.get_or_init(|| Arc::new(build_scan_pool()))
 }
 
+/// Returns `Err(ScanError::Cancelled)` if the scan context cancellation flag is set.
 #[inline]
 pub(crate) fn check_cancelled(ctx: &ScanContext) -> Result<(), ScanError> {
     if ctx.is_cancelled() {
@@ -46,10 +48,12 @@ pub(crate) fn check_cancelled(ctx: &ScanContext) -> Result<(), ScanError> {
     }
 }
 
+/// Returns `true` when `err` represents `PermissionDenied`, `EPERM`, or `EACCES`.
 pub(crate) fn is_permission_denied(err: &io::Error) -> bool {
     err.kind() == io::ErrorKind::PermissionDenied || matches!(err.raw_os_error(), Some(1 | 13))
 }
 
+/// Records permission-denied errors attached to a `jwalk` directory entry's child read.
 pub(crate) fn record_dir_read_error<C: jwalk::ClientState>(
     entry: &jwalk::DirEntry<C>,
     ctx: &ScanContext,
@@ -63,6 +67,7 @@ pub(crate) fn record_dir_read_error<C: jwalk::ClientState>(
     false
 }
 
+/// Records permission-denied errors yielded directly by a `jwalk` iterator item.
 pub(crate) fn record_iter_error(err: &jwalk::Error, ctx: &ScanContext) -> bool {
     if err.io_error().is_some_and(is_permission_denied) {
         ctx.record_permission_denied();
@@ -71,6 +76,7 @@ pub(crate) fn record_iter_error(err: &jwalk::Error, ctx: &ScanContext) -> bool {
     false
 }
 
+/// Extracts whole seconds since the Unix epoch from `meta.modified()` when available.
 pub(crate) fn modified_epoch_s(meta: &Metadata) -> Option<u64> {
     meta.modified()
         .ok()
@@ -78,10 +84,12 @@ pub(crate) fn modified_epoch_s(meta: &Metadata) -> Option<u64> {
         .map(|dur| dur.as_secs())
 }
 
+/// Returns `true` for Finder metadata files (`.DS_Store`, `.localized`) skipped by rules.
 pub(crate) fn is_metadata_filename(name: &str) -> bool {
     name == ".DS_Store" || name == ".localized"
 }
 
+/// Returns `true` when `name` refers to MacSweep itself so rules never self-delete caches.
 pub(crate) fn is_macsweep_entry(name: &str) -> bool {
     name.eq_ignore_ascii_case("MacSweep") || name.eq_ignore_ascii_case("local.macsweep.app")
 }
@@ -110,6 +118,7 @@ pub(crate) fn is_escaping_symlink(entry_path: &Path, root_dir: &Path) -> bool {
     !resolved_lexical.starts_with(&root_canon) && !resolved_lexical.starts_with(&raw_root_norm)
 }
 
+/// Resolves `.` and `..` path components lexically without accessing the filesystem.
 fn normalize_lexical(path: &Path) -> PathBuf {
     let mut out = PathBuf::new();
     for comp in path.components() {
@@ -244,6 +253,7 @@ pub(crate) fn measure_candidates(
     Ok(items)
 }
 
+/// Computes the byte size for a single candidate entry (direct size or recursive directory sum).
 fn measure_single_candidate(
     rule_id: &'static str,
     candidate: CandidateEntry,

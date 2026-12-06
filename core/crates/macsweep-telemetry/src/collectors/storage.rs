@@ -8,14 +8,17 @@ use macsweep_domain::ports::TelemetryCollector;
 pub struct StatvfsStorageCollector;
 
 impl TelemetryCollector for StatvfsStorageCollector {
+    /// Returns the collector identifier (`"storage"`).
     fn id(&self) -> &'static str {
         "statvfs_storage"
     }
 
+    /// Marks storage telemetry collection as lightweight for background polling.
     fn is_lightweight(&self) -> bool {
         true
     }
 
+    /// Populates `out.storage` with root volume capacity and available free space.
     fn collect(&self, out: &mut TelemetrySnapshot) {
         // SAFETY: `statvfs` is plain C POD fields; all-zero initialization is valid.
         let mut stat: libc::statvfs = unsafe { std::mem::zeroed() };
@@ -33,6 +36,7 @@ impl TelemetryCollector for StatvfsStorageCollector {
     }
 }
 
+/// Converts `statvfs` block counts and fragment size into normalized storage totals.
 pub(crate) fn storage_from_statvfs(
     bsize: u64,
     frsize: u64,

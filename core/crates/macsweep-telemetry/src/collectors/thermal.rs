@@ -42,14 +42,17 @@ static IOHID_API: OnceLock<Option<IoHidApi>> = OnceLock::new();
 pub struct IoHidThermalCollector;
 
 impl TelemetryCollector for IoHidThermalCollector {
+    /// Returns the collector identifier (`"thermal"`).
     fn id(&self) -> &'static str {
         "iohid_thermal"
     }
 
+    /// Marks thermal sensor polling as non-lightweight so it respects slower intervals.
     fn is_lightweight(&self) -> bool {
         true
     }
 
+    /// Populates `out.thermal` with aggregated temperature sensor readings.
     fn collect(&self, out: &mut TelemetrySnapshot) {
         let (temperature_c, temp_sensor_count) = read_temperature_sensors();
         out.cpu.temperature_c = temperature_c;
@@ -57,6 +60,7 @@ impl TelemetryCollector for IoHidThermalCollector {
     }
 }
 
+/// Dynamically loads `IOKit` HID event symbols needed to query Apple Silicon temperature sensors.
 fn load_iohid_api() -> Option<&'static IoHidApi> {
     IOHID_API
         .get_or_init(|| {
@@ -114,6 +118,7 @@ fn load_iohid_api() -> Option<&'static IoHidApi> {
         .as_ref()
 }
 
+/// Queries available HID temperature sensors and returns the average temperature and sensor count.
 fn read_temperature_sensors() -> (Option<f32>, u32) {
     let Some(api) = load_iohid_api() else {
         return (None, 0);
@@ -172,6 +177,7 @@ fn read_temperature_sensors() -> (Option<f32>, u32) {
     aggregate_temperatures(readings)
 }
 
+/// Filters out invalid sensor readings and averages valid temperatures in Celsius.
 pub(crate) fn aggregate_temperatures<I: IntoIterator<Item = f64>>(
     readings: I,
 ) -> (Option<f32>, u32) {
