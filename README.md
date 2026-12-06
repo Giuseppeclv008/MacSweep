@@ -79,9 +79,15 @@ flowchart LR
 
 ---
 
-## Quick Start (Run Locally)
+## Quick Start
 
-### Requirements
+### Download Prebuilt Release
+Download the latest release from [GitHub Releases](https://github.com/Giuseppeclv008/MacSweep/releases):
+- **`MacSweep-vX.Y.Z-arm64.dmg`** (recommended): open the disk image and drag `MacSweep.app` into **Applications**.
+- **`MacSweep-vX.Y.Z-arm64.zip`**: portable compressed app bundle + `SHA256SUMS.txt` verification file.
+
+### Build from Source
+#### Requirements
 - **macOS 14+ on Apple Silicon (`arm64`)**
 - **Rust stable toolchain** (`cargo`, `rustc`)
 - **Swift 6+ / Xcode Command Line Tools**
