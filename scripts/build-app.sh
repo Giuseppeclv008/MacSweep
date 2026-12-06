@@ -38,10 +38,10 @@ if [[ -z "${SWIFTPM_CUSTOM_LIBS_DIR:-}" ]]; then
 fi
 
 echo "==> Building Rust FFI static library (release)..."
-cargo build --release -p macsweep-ffi --manifest-path "$CORE_MANIFEST"
+cargo build --locked --release -p macsweep-ffi --manifest-path "$CORE_MANIFEST"
 
 echo "==> Building Swift MacSweepApp executable (release)..."
-SWIFT_BUILD_ARGS=(-c release --package-path "$APP_PKG")
+SWIFT_BUILD_ARGS=(-c release --package-path "$APP_PKG" --disable-automatic-resolution)
 if [[ -n "${MACSWEEP_SWIFT_DISABLE_SANDBOX:-}" ]]; then
     SWIFT_BUILD_ARGS+=(--disable-sandbox)
 fi
