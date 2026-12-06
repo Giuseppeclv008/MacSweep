@@ -10,6 +10,7 @@ private typealias ViewState = SwiftUI.State
 public enum MainWindowTab: String, CaseIterable, Identifiable, Sendable {
     case junk
     case security
+    case docker
 
     public var id: Self { self }
 
@@ -19,6 +20,8 @@ public enum MainWindowTab: String, CaseIterable, Identifiable, Sendable {
             return "Pulizia File"
         case .security:
             return "Controllo Sicurezza"
+        case .docker:
+            return "Docker"
         }
     }
 }
@@ -30,6 +33,7 @@ public struct MainWindowView: View {
     private let workspaceActions: any WorkspaceActionsProvider
     private let settingsStore: AppSettingsStore
     private let telemetryStore: TelemetryStore?
+    private let dockerStore: DockerCleanupStore?
     private let onWindowAppear: @MainActor @Sendable () -> Void
     private let onWindowDisappear: @MainActor @Sendable () -> Void
     private let onOpenLog: (@MainActor @Sendable (String) -> Void)?
@@ -48,6 +52,7 @@ public struct MainWindowView: View {
         workspaceActions: any WorkspaceActionsProvider,
         settingsStore: AppSettingsStore = AppSettingsStore(),
         telemetryStore: TelemetryStore? = nil,
+        dockerStore: DockerCleanupStore? = nil,
         initialTab: MainWindowTab = .junk,
         onWindowAppear: @escaping @MainActor @Sendable () -> Void = {
             NSApp.setActivationPolicy(.regular)
@@ -64,6 +69,7 @@ public struct MainWindowView: View {
         self.workspaceActions = workspaceActions
         self.settingsStore = settingsStore
         self.telemetryStore = telemetryStore
+        self.dockerStore = dockerStore
         self._selectedTab = ViewState(initialValue: initialTab)
         self.onWindowAppear = onWindowAppear
         self.onWindowDisappear = onWindowDisappear
@@ -119,6 +125,16 @@ public struct MainWindowView: View {
                         junkTabContent
                     case .security:
                         securityTabContent
+                    case .docker:
+                        if let dockerStore {
+                            DockerCleanupView(dockerStore: dockerStore)
+                        } else {
+                            ContentUnavailableView(
+                                "Pulizia Docker non configurata",
+                                systemImage: "shippingbox",
+                                description: Text("Inizializza DockerCleanupStore per analizzare le risorse Docker locali.")
+                            )
+                        }
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -706,7 +722,7 @@ public struct MainWindowView: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .frame(maxWidth: 420)
+            .frame(maxWidth: 480)
 
             Spacer()
 
@@ -722,13 +738,21 @@ public struct MainWindowView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
+            } else if selectedTab == .docker,
+                      let dockerSnapshot = dockerStore?.snapshot,
+                      case .available = dockerSnapshot.availability
+            {
+                Text("Recuperabili: \(MacSweepFormatters.fileBytes(dockerSnapshot.totalReclaimableBytes))")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
             }
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 10)
     }
 
-    /// Builds a tab title appended with the live count of discovered junk items or security findings.
+    /// Builds a tab title appended with item count or reclaimable Docker bytes.
     private func tabLabel(for tab: MainWindowTab) -> String {
         switch tab {
         case .junk:
@@ -737,6 +761,14 @@ public struct MainWindowView: View {
         case .security:
             let count = smartScanStore.securityFindings.count
             return count > 0 ? "\(tab.title) (\(count))" : tab.title
+        case .docker:
+            guard let dockerSnapshot = dockerStore?.snapshot,
+                  case .available = dockerSnapshot.availability,
+                  dockerSnapshot.totalReclaimableBytes > 0
+            else {
+                return tab.title
+            }
+            return "\(tab.title) (\(MacSweepFormatters.fileBytes(dockerSnapshot.totalReclaimableBytes)))"
         }
     }
 
