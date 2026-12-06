@@ -185,6 +185,21 @@ struct UIViewTests {
         )
         telemetryStore.stopPolling()
     }
+
+    @Test("build-app.sh embeds mandatory macOS TCC privacy keys in Info.plist")
+    func testBuildAppScriptEmbedsRequiredPrivacyKeys() throws {
+        let repoRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let scriptURL = repoRoot.appendingPathComponent("scripts/build-app.sh")
+        let scriptText = try String(contentsOf: scriptURL, encoding: .utf8)
+
+        #expect(scriptText.contains("<key>NSBluetoothAlwaysUsageDescription</key>"))
+        #expect(scriptText.contains("<key>NSLocationWhenInUseUsageDescription</key>"))
+        #expect(scriptText.contains("<key>LSUIElement</key>"))
+    }
 }
 
 @MainActor

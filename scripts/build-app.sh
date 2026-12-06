@@ -95,9 +95,15 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
     <true/>
     <key>NSLocationWhenInUseUsageDescription</key>
     <string>MacSweep usa la posizione solo se scegli di mostrare il nome della rete Wi-Fi (SSID) nell'overlay.</string>
+    <key>NSLocationUsageDescription</key>
+    <string>MacSweep usa la posizione solo se scegli di mostrare il nome della rete Wi-Fi (SSID) nell'overlay.</string>
+    <key>NSBluetoothAlwaysUsageDescription</key>
+    <string>MacSweep usa il Bluetooth solo per mostrare i dispositivi collegati e il loro livello batteria nell'overlay della barra dei menu.</string>
 </dict>
 </plist>
 EOF
+
+plutil -lint "$APP_BUNDLE/Contents/Info.plist"
 
 echo "==> Code signing $APP_BUNDLE (ad-hoc)..."
 codesign --force --deep --sign - "$APP_BUNDLE"
