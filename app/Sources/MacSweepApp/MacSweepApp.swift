@@ -74,6 +74,8 @@ private final class AppContainer {
         let storagePurgeableProvider = MacOSStoragePurgeableProvider()
         let bluetoothProvider = MacOSBluetoothDeviceProvider()
         let speedTestProvider = MacOSNetworkQualitySpeedTestProvider()
+        let processMonitorProvider = MacOSProcessMonitorProvider()
+        let batteryExtraProvider = MacOSBatteryExtraInfoProvider()
 
         let telemetryStore = TelemetryStore(
             engine: bridge,
@@ -82,7 +84,9 @@ private final class AppContainer {
             bluetoothProvider: bluetoothProvider,
             locationPermissionProvider: locationProvider,
             workspaceActions: workspaceActions,
-            speedTestProvider: speedTestProvider
+            speedTestProvider: speedTestProvider,
+            processMonitorProvider: processMonitorProvider,
+            batteryExtraProvider: batteryExtraProvider
         )
         let smartScanStore = SmartScanStore(
             engine: bridge,

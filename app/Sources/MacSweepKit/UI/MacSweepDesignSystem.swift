@@ -8,7 +8,9 @@ public enum MacSweepPalette {
     public static let backdropBottom = Color(red: 0.075, green: 0.043, blue: 0.157)    // #130B28
 
     public static let cardFill = Color.white.opacity(0.085)
+    public static let cardSelectedFill = Color.white.opacity(0.135)
     public static let cardStroke = Color.white.opacity(0.13)
+    public static let selectionStroke = Color(red: 0.365, green: 0.569, blue: 1.000)   // #5D91FF
     public static let pillFill = Color.white.opacity(0.12)
 
     public static let actionCyan = Color(red: 0.420, green: 0.894, blue: 1.000)        // #6BE4FF
@@ -16,6 +18,7 @@ public enum MacSweepPalette {
     public static let limeFair = Color(red: 0.863, green: 0.949, blue: 0.541)          // #DCF28A
     public static let amberWarning = Color(red: 1.000, green: 0.722, blue: 0.361)      // #FFB85C
     public static let magentaAccent = Color(red: 0.910, green: 0.180, blue: 0.588)     // #E82E96
+    public static let highlightYellow = Color(red: 0.996, green: 0.859, blue: 0.365)   // #FEDB5D
 
     public static var backdropGradient: LinearGradient {
         LinearGradient(

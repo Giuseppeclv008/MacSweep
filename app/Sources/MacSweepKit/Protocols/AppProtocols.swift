@@ -68,3 +68,14 @@ public protocol WorkspaceActionsProvider: Sendable {
 public protocol NetworkSpeedTestProvider: Sendable {
     func runSpeedTest() async throws -> NetworkSpeedTestResult
 }
+
+/// Samples live per-app RAM and CPU utilization for user GUI applications and allows graceful termination.
+public protocol ProcessMonitorProvider: Sendable {
+    func sampleRunningApps() -> [RunningAppUsage]
+    func terminateApp(pid: Int32) -> Bool
+}
+
+/// Reads supplementary non-privileged macOS battery IORegistry metadata (temperature, design cycles).
+public protocol BatteryExtraInfoProvider: Sendable {
+    func readBatteryExtraInfo() -> BatteryExtraInfo
+}

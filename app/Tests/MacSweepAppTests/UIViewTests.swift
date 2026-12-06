@@ -380,6 +380,62 @@ struct UIViewTests {
         try renderViewPNG(popover, size: CGSize(width: 396, height: 610), outputURL: tmpDir.appendingPathComponent("completed.png"))
         telemetryStore.stopPolling()
     }
+
+    @Test("All six OverlayDetailSection side-by-side detail panels render cleanly without layout failures")
+    func testAllSixDetailPanelsRenderCleanly() async throws {
+        let demoEngine = DemoScreenshotEngineClient()
+        let workspace = StubWorkspaceActionsProvider()
+        let telemetryStore = TelemetryStore(
+            engine: demoEngine,
+            wifiProvider: DemoWiFiProvider(),
+            storagePurgeableProvider: DemoStorageProvider(),
+            bluetoothProvider: DemoBluetoothProvider(),
+            locationPermissionProvider: StubLocationProvider(),
+            workspaceActions: workspace,
+            processMonitorProvider: DemoProcessMonitorProvider(),
+            batteryExtraProvider: DemoBatteryExtraProvider(),
+            startImmediately: false
+        )
+        let smartScanStore = SmartScanStore(engine: demoEngine, authenticator: StubLocalAuthenticator())
+        let suiteName = "local.macsweep.details.ui.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let settingsStore = AppSettingsStore(userDefaults: defaults)
+
+        telemetryStore.setPopoverOpen(true)
+        await telemetryStore.refreshNow()
+        await telemetryStore.refreshNow()
+
+        let tmpDir: URL
+        if let previewDir = ProcessInfo.processInfo.environment["MACSWEEP_DETAIL_PREVIEW_DIR"], !previewDir.isEmpty {
+            tmpDir = URL(fileURLWithPath: previewDir, isDirectory: true)
+            try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
+        } else {
+            tmpDir = FileManager.default.temporaryDirectory
+                .appendingPathComponent("macsweep-details-ui-\(UUID().uuidString)", isDirectory: true)
+            try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
+        }
+
+        for section in OverlayDetailSection.allCases {
+            let expandedPopover = MenuBarPopoverView(
+                telemetryStore: telemetryStore,
+                smartScanStore: smartScanStore,
+                settingsStore: settingsStore,
+                workspaceActions: workspace,
+                initialSelectedSection: section,
+                onActivateMainWindow: {},
+                onQuit: {}
+            )
+            let outURL = tmpDir.appendingPathComponent("detail-\(section.rawValue).png")
+            try renderViewPNG(expandedPopover, size: CGSize(width: 798, height: 610), outputURL: outURL)
+            #expect(FileManager.default.fileExists(atPath: outURL.path))
+        }
+
+        if ProcessInfo.processInfo.environment["MACSWEEP_DETAIL_PREVIEW_DIR"] == nil {
+            try? FileManager.default.removeItem(at: tmpDir)
+        }
+        telemetryStore.stopPolling()
+    }
 }
 
 @MainActor
@@ -794,5 +850,25 @@ private actor ControlledSpeedTestProvider: NetworkSpeedTestProvider {
         case .fail:
             throw NetworkSpeedTestError.executionFailed("offline")
         }
+    }
+}
+
+private struct DemoProcessMonitorProvider: ProcessMonitorProvider, Sendable {
+    func sampleRunningApps() -> [RunningAppUsage] {
+        [
+            RunningAppUsage(pid: 1001, name: "Brave Browser", bundleIdentifier: "com.brave.Browser", memoryBytes: 5_200_000_000, cpuPercent: 18.6, canTerminate: true),
+            RunningAppUsage(pid: 1002, name: "Xcode", bundleIdentifier: "com.apple.dt.Xcode", memoryBytes: 2_450_000_000, cpuPercent: 12.1, canTerminate: true),
+            RunningAppUsage(pid: 1003, name: "Antigravity", bundleIdentifier: "local.antigravity", memoryBytes: 1_820_000_000, cpuPercent: 7.4, canTerminate: true),
+            RunningAppUsage(pid: 1004, name: "Notion", bundleIdentifier: "notion.id", memoryBytes: 1_100_000_000, cpuPercent: 2.3, canTerminate: true),
+            RunningAppUsage(pid: 1005, name: "Finder", bundleIdentifier: "com.apple.finder", memoryBytes: 420_000_000, cpuPercent: 0.4, canTerminate: false),
+        ]
+    }
+
+    func terminateApp(pid: Int32) -> Bool { true }
+}
+
+private struct DemoBatteryExtraProvider: BatteryExtraInfoProvider, Sendable {
+    func readBatteryExtraInfo() -> BatteryExtraInfo {
+        BatteryExtraInfo(temperatureC: 29.0, designCycleCount: 1000)
     }
 }
