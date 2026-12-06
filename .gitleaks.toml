@@ -1,0 +1,10 @@
+title = "MacSweep Gitleaks Config"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Public SonarCloud project key (not a secret)"
+regexes = [
+    '''Giuseppeclv008_MacSweep''',
+]

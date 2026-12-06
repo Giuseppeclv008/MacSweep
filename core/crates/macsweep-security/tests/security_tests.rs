@@ -615,10 +615,13 @@ fn test_apple_security_framework_verifier_statuses_and_smart_scan_skips_admin() 
     assert_eq!(adhoc_info.status, SignatureStatus::AdHoc);
     assert_eq!(adhoc_info.signing_authority, None);
 
-    // Tamper the Mach-O payload after signing.
+    // Tamper the Mach-O payload and final LC_CODE_SIGNATURE blob after signing
+    // so validation deterministically fails on both thin and universal fat binaries.
     let mut bytes = fs::read(&adhoc_bin).unwrap();
     let mid = bytes.len() / 2;
     bytes[mid] ^= 0xFF;
+    let tail = bytes.len().saturating_sub(16);
+    bytes[tail] ^= 0xFF;
     fs::write(&adhoc_bin, &bytes).unwrap();
     let invalid_info = verifier.verify(&adhoc_bin);
     assert_eq!(invalid_info.status, SignatureStatus::Invalid);
