@@ -14,10 +14,12 @@ struct MacSweepApp: App {
     var body: some Scene {
         let currentContainer = container
 
-        MenuBarExtra("MacSweep", systemImage: "shield.lefthalf.filled") {
+        MenuBarExtra("MacSweep", systemImage: "sparkles") {
             MenuBarPopoverView(
                 telemetryStore: currentContainer.telemetryStore,
                 smartScanStore: currentContainer.smartScanStore,
+                settingsStore: currentContainer.settingsStore,
+                workspaceActions: currentContainer.workspaceActions,
                 onActivateMainWindow: {
                     WindowPolicyCoordinator.activateMainWindow()
                 },
@@ -32,6 +34,8 @@ struct MacSweepApp: App {
             MainWindowView(
                 smartScanStore: currentContainer.smartScanStore,
                 workspaceActions: currentContainer.workspaceActions,
+                settingsStore: currentContainer.settingsStore,
+                telemetryStore: currentContainer.telemetryStore,
                 onWindowAppear: {
                     WindowPolicyCoordinator.activateMainWindow()
                 },
@@ -53,6 +57,7 @@ private final class AppContainer {
     let workspaceActions: MacOSWorkspaceActionsProvider
     let telemetryStore: TelemetryStore
     let smartScanStore: SmartScanStore
+    let settingsStore: AppSettingsStore
 
     init() {
         let bridge = RustBridge()
@@ -81,14 +86,17 @@ private final class AppContainer {
             engine: bridge,
             authenticator: authenticator
         )
+        let settingsStore = AppSettingsStore()
 
         storeRef.store = telemetryStore
         self.workspaceActions = workspaceActions
         self.telemetryStore = telemetryStore
         self.smartScanStore = smartScanStore
+        self.settingsStore = settingsStore
 
         Task {
             try? await bridge.initialize()
+            await smartScanStore.refreshFDAStatus()
         }
 
         NotificationCenter.default.addObserver(

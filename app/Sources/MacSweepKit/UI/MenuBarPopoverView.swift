@@ -1,20 +1,28 @@
 import AppKit
 import SwiftUI
 
-/// Compact 360pt MenuBarExtra popover displaying live hardware, network, and peripheral telemetry.
+private typealias PopoverState = SwiftUI.State
+
+/// CleanMyMac-inspired dark-violet 2-column Bento system monitor overlay for `MenuBarExtra(.window)`.
 @MainActor
 public struct MenuBarPopoverView: View {
     private let telemetryStore: TelemetryStore
     private let smartScanStore: SmartScanStore
+    private let settingsStore: AppSettingsStore
+    private let workspaceActions: any WorkspaceActionsProvider
     private let onActivateMainWindow: @MainActor @Sendable () -> Void
     private let onQuit: @MainActor @Sendable () -> Void
 
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismiss) private var dismiss
 
+    @PopoverState private var showInlineSettings: Bool = false
+
     public init(
         telemetryStore: TelemetryStore,
         smartScanStore: SmartScanStore,
+        settingsStore: AppSettingsStore = AppSettingsStore(),
+        workspaceActions: any WorkspaceActionsProvider,
         onActivateMainWindow: @escaping @MainActor @Sendable () -> Void = {
             NSApp.setActivationPolicy(.regular)
             NSApp.activate()
@@ -25,482 +33,683 @@ public struct MenuBarPopoverView: View {
     ) {
         self.telemetryStore = telemetryStore
         self.smartScanStore = smartScanStore
+        self.settingsStore = settingsStore
+        self.workspaceActions = workspaceActions
         self.onActivateMainWindow = onActivateMainWindow
         self.onQuit = onQuit
     }
 
+    private var highSecurityCount: Int {
+        smartScanStore.securityFindings.filter { $0.severity == .high }.count
+    }
+
+    private var healthStatus: MacHealthStatus {
+        MacHealthStatus.evaluate(metrics: telemetryStore.metrics, highSecurityCount: highSecurityCount)
+    }
+
     public var body: some View {
-        VStack(spacing: 0) {
-            headerBar
+        ZStack {
+            MacSweepPalette.backdropGradient
+                .ignoresSafeArea()
+
+            if showInlineSettings {
+                SettingsSheetView(
+                    settingsStore: settingsStore,
+                    smartScanStore: smartScanStore,
+                    telemetryStore: telemetryStore,
+                    workspaceActions: workspaceActions,
+                    onClose: {
+                        showInlineSettings = false
+                    },
+                    onQuit: onQuit
+                )
+                .frame(width: 396)
+                .preferredColorScheme(.dark)
+            } else {
+                dashboardBody
+            }
+        }
+        .frame(width: 396)
+        .preferredColorScheme(.dark)
+        .onAppear {
+            telemetryStore.setPopoverOpen(true)
+            Task { @MainActor in
+                await smartScanStore.refreshFDAStatus()
+            }
+        }
+        .onDisappear {
+            telemetryStore.setPopoverOpen(false)
+            showInlineSettings = false
+        }
+    }
+
+    // MARK: - Dashboard
+
+    private var dashboardBody: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            headerRow
 
             if let error = telemetryStore.lastError {
                 errorBanner(error)
             }
 
-            Divider()
+            bentoGrid
 
-            ScrollView {
-                VStack(spacing: 10) {
-                    if let metrics = telemetryStore.metrics {
-                        storageCard(metrics)
-                        memoryCard(metrics.snapshot.memory)
-                        batteryCard(metrics.snapshot.battery)
-                        cpuCard(metrics.snapshot.cpu)
-                        wifiAndNetworkCard(metrics)
-                        connectedDevicesCard(metrics)
-                    } else {
-                        ProgressView("Caricamento telemetria...")
-                            .controlSize(.small)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 36)
+            tipOfTodaySection
+
+            Divider()
+                .overlay(Color.white.opacity(0.12))
+
+            footerBar
+        }
+        .padding(.horizontal, 14)
+        .padding(.top, 14)
+        .padding(.bottom, 12)
+    }
+
+    private var headerRow: some View {
+        HStack(alignment: .center, spacing: 10) {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 5) {
+                    Text("Stato del Mac:")
+                        .font(.system(size: 17, weight: .bold))
+                        .foregroundStyle(.white)
+                    Text(healthStatus.label)
+                        .font(.system(size: 17, weight: .bold))
+                        .foregroundStyle(healthStatus.color)
+                }
+
+                HStack(spacing: 6) {
+                    Text(MacDeviceInfo.modelDisplayName)
+                        .font(.caption)
+                        .foregroundStyle(.white.opacity(0.70))
+
+                    if settingsStore.isExpert {
+                        Text("Esperto")
+                            .font(.caption2)
+                            .fontWeight(.semibold)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 1.5)
+                            .background(Capsule().fill(MacSweepPalette.actionCyan.opacity(0.20)))
+                            .foregroundStyle(MacSweepPalette.actionCyan)
                     }
                 }
-                .padding(12)
             }
-            .frame(maxHeight: 540)
 
-            Divider()
+            Spacer()
 
-            footerActions
-        }
-        .frame(width: 360)
-        .background(.regularMaterial)
-        .onAppear {
-            telemetryStore.setPopoverOpen(true)
-        }
-        .onDisappear {
-            telemetryStore.setPopoverOpen(false)
+            MacModelGlyphView()
         }
     }
 
-    private var headerBar: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "shield.lefthalf.filled")
-                .font(.headline)
-                .foregroundStyle(.tint)
-            VStack(alignment: .leading, spacing: 1) {
-                Text("MacSweep")
-                    .font(.headline)
-                Text("Monitor di sistema")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-            Button {
-                Task { @MainActor in
-                    await telemetryStore.refreshNow()
-                }
-            } label: {
-                Image(systemName: "arrow.clockwise")
-                    .font(.caption)
-            }
-            .buttonStyle(.borderless)
-            .help("Aggiorna telemetria")
+    private var bentoGrid: some View {
+        let columns = [
+            GridItem(.flexible(), spacing: 10),
+            GridItem(.flexible(), spacing: 10),
+        ]
+
+        return LazyVGrid(columns: columns, spacing: 10) {
+            storageCard
+            memoryCard
+            batteryCard
+            cpuCard
+            wifiCard
+            connectedDevicesCard
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+    }
+
+    // MARK: - Bento Cards
+
+    private var storageCard: some View {
+        let storage = telemetryStore.metrics?.snapshot.storage
+        let purgeable = telemetryStore.metrics?.storagePurgeable
+        let availableBytes = storage.map { max($0.availableBytes, purgeable?.importantAvailableBytes ?? 0) }
+        let lowSpace: Bool = {
+            guard let storage, storage.totalBytes > 0 else { return false }
+            return Double(storage.freeBytes) / Double(storage.totalBytes) < 0.20
+        }()
+
+        return BentoGlassCard(minHeight: 84) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Image(systemName: "internaldrive.fill")
+                        .font(.subheadline)
+                        .foregroundStyle(.white.opacity(0.85))
+                    Text("Macintosh HD")
+                        .font(.subheadline)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                }
+
+                Text(
+                    availableBytes.map { "Disponibile: \(MacSweepFormatters.fileBytes($0))" }
+                        ?? "Disponibile: —"
+                )
+                .font(.caption)
+                .foregroundStyle(lowSpace ? MacSweepPalette.amberWarning : .white.opacity(0.80))
+                .lineLimit(1)
+
+                if settingsStore.isExpert, let storage {
+                    let used = storage.totalBytes >= storage.freeBytes ? storage.totalBytes - storage.freeBytes : 0
+                    Text("Purgabile: \(MacSweepFormatters.fileBytes(purgeable?.purgeableBytes ?? 0)) · Usati \(MacSweepFormatters.fileBytes(used))")
+                        .font(.caption2)
+                        .foregroundStyle(.white.opacity(0.55))
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: 2)
+
+                HStack {
+                    Spacer()
+                    Button("Libera") {
+                        openMainWindowAndStartScan()
+                    }
+                    .buttonStyle(.plain)
+                    .font(.caption)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(MacSweepPalette.actionCyan)
+                }
+            }
+        }
+    }
+
+    private var memoryCard: some View {
+        let memory = telemetryStore.metrics?.snapshot.memory
+        let usedBytes = memory.map { MacSweepFormatters.usedMemoryBytes($0) }
+        let pressurePct: Int? = memory.flatMap { mem in
+            guard mem.totalBytes > 0 else { return nil }
+            let pct = Int(((Double(MacSweepFormatters.usedMemoryBytes(mem)) / Double(mem.totalBytes)) * 100.0).rounded())
+            return min(100, max(0, pct))
+        }
+        let pressureColor: Color = {
+            guard let pressure = memory?.pressure else { return .white.opacity(0.80) }
+            switch pressure {
+            case .normal: return .white.opacity(0.85)
+            case .warning: return MacSweepPalette.amberWarning
+            case .critical: return Color(red: 1.0, green: 0.42, blue: 0.45)
+            }
+        }()
+
+        return BentoGlassCard(minHeight: 84) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Image(systemName: "memorychip.fill")
+                        .font(.subheadline)
+                        .foregroundStyle(.white.opacity(0.85))
+                    Text("Memoria")
+                        .font(.subheadline)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(.white)
+                }
+
+                Text(
+                    pressurePct.map { "Pressione: \($0)%" } ?? "Pressione: —"
+                )
+                .font(.caption)
+                .foregroundStyle(pressureColor)
+
+                if settingsStore.isExpert, let memory, let usedBytes {
+                    Text("\(MacSweepFormatters.memoryBytes(usedBytes)) / \(MacSweepFormatters.memoryBytes(memory.totalBytes)) · Swap \(MacSweepFormatters.memoryBytes(memory.swapUsedBytes))")
+                        .font(.caption2)
+                        .foregroundStyle(.white.opacity(0.55))
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: 2)
+
+                HStack {
+                    Spacer()
+                    Button("Libera") {
+                        Task { @MainActor in
+                            await telemetryStore.refreshNow()
+                        }
+                        openMainWindow()
+                    }
+                    .buttonStyle(.plain)
+                    .font(.caption)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(MacSweepPalette.actionCyan)
+                }
+            }
+        }
+    }
+
+    private var batteryCard: some View {
+        let battery = telemetryStore.metrics?.snapshot.battery
+
+        return BentoGlassCard(minHeight: 62) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Image(systemName: batterySymbol(battery))
+                        .font(.subheadline)
+                        .foregroundStyle(.white.opacity(0.85))
+                    Text("Batteria")
+                        .font(.subheadline)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(.white)
+                    Spacer()
+                    if let battery, battery.present {
+                        Text(MacSweepFormatters.percent(battery.chargePct))
+                            .font(.subheadline)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(.white)
+                            .monospacedDigit()
+                    }
+                }
+
+                Text(batteryHeadline(battery))
+                    .font(.caption)
+                    .foregroundStyle(.white.opacity(0.75))
+                    .lineLimit(1)
+
+                if settingsStore.isExpert, let battery, battery.present {
+                    let health = battery.healthPct.map { MacSweepFormatters.percent($0) } ?? "N/D"
+                    let cycles = battery.cycleCount.map { "\($0) cicli" } ?? "—"
+                    let watts = MacSweepFormatters.watts(battery.powerWatts)
+                    Text("Salute \(health) · \(cycles) · \(watts)")
+                        .font(.caption2)
+                        .foregroundStyle(.white.opacity(0.55))
+                        .lineLimit(1)
+                }
+            }
+        }
+    }
+
+    private var cpuCard: some View {
+        let cpu = telemetryStore.metrics?.snapshot.cpu
+
+        return BentoGlassCard(minHeight: 62) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Image(systemName: "cpu")
+                        .font(.subheadline)
+                        .foregroundStyle(.white.opacity(0.85))
+                    Text("CPU")
+                        .font(.subheadline)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(.white)
+                    Spacer()
+                    if let temp = cpu?.temperatureC, temp.isFinite {
+                        Text("\(Int(temp.rounded()))°C")
+                            .font(.subheadline)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(temp >= 75 ? MacSweepPalette.amberWarning : MacSweepPalette.limeFair)
+                            .monospacedDigit()
+                    }
+                }
+
+                Text(
+                    cpu.map { "Utilizzo: \(MacSweepFormatters.percent($0.totalPct))" }
+                        ?? "Utilizzo: —"
+                )
+                .font(.caption)
+                .foregroundStyle(.white.opacity(0.75))
+                .monospacedDigit()
+
+                if settingsStore.isExpert, let cpu {
+                    Text("Utente \(MacSweepFormatters.percent(cpu.userPct)) · Sys \(MacSweepFormatters.percent(cpu.systemPct))")
+                        .font(.caption2)
+                        .foregroundStyle(.white.opacity(0.55))
+                        .lineLimit(1)
+                }
+            }
+        }
+    }
+
+    private var wifiCard: some View {
+        let metrics = telemetryStore.metrics
+        let net = metrics?.snapshot.network
+        let wifi = metrics?.wifi
+        let isAuthorized = metrics?.locationPermission.isAuthorized == true
+
+        return BentoGlassCard(minHeight: 96) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Image(systemName: (wifi?.isConnected ?? true) ? "wifi" : "network")
+                        .font(.subheadline)
+                        .foregroundStyle(.white.opacity(0.85))
+                    Text(isAuthorized ? (wifi?.ssid ?? "Wi-Fi") : "Wi-Fi")
+                        .font(.subheadline)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                }
+
+                HStack(spacing: 5) {
+                    Text("↑")
+                        .foregroundStyle(.white.opacity(0.65))
+                    Text(net.map { formatRate($0.txBytesPerSec) } ?? "—")
+                        .foregroundStyle(.white.opacity(0.90))
+                        .monospacedDigit()
+                }
+                .font(.caption)
+
+                HStack(spacing: 5) {
+                    Text("↓")
+                        .foregroundStyle(.white.opacity(0.65))
+                    Text(net.map { formatRate($0.rxBytesPerSec) } ?? "—")
+                        .foregroundStyle(.white.opacity(0.90))
+                        .monospacedDigit()
+                }
+                .font(.caption)
+
+                if settingsStore.isExpert, let wifi {
+                    let iface = net?.primaryInterface ?? wifi.interfaceName ?? "—"
+                    let rssi = wifi.rssiDbm.map { "\($0) dBm" } ?? "N/D"
+                    let txRate = wifi.txRateMbps.map { "\(Int($0.rounded())) Mbps" } ?? "N/D"
+                    Text("\(iface) · \(rssi) · \(txRate)")
+                        .font(.caption2)
+                        .foregroundStyle(.white.opacity(0.55))
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: 2)
+
+                if !isAuthorized {
+                    HStack {
+                        Spacer()
+                        Button("Mostra nome Wi-Fi") {
+                            telemetryStore.requestWiFiSSIDPermission()
+                        }
+                        .buttonStyle(.plain)
+                        .font(.caption)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(MacSweepPalette.actionCyan)
+                    }
+                }
+            }
+        }
+    }
+
+    private var connectedDevicesCard: some View {
+        let bluetooth = telemetryStore.metrics?.bluetoothDevices ?? []
+        let volumes = telemetryStore.metrics?.snapshot.externalVolumes ?? []
+        let usb = telemetryStore.metrics?.snapshot.usbDevices ?? []
+        let maxVisible = settingsStore.isExpert ? 4 : 2
+
+        return BentoGlassCard(minHeight: 96) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text("Dispositivi connessi")
+                    .font(.subheadline)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+
+                if bluetooth.isEmpty && volumes.isEmpty && usb.isEmpty {
+                    Text("Nessun dispositivo")
+                        .font(.caption)
+                        .foregroundStyle(.white.opacity(0.60))
+                } else {
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(Array(bluetooth.prefix(maxVisible))) { device in
+                            HStack(spacing: 6) {
+                                Image(systemName: "dot.radiowaves.left.and.right")
+                                    .font(.caption2)
+                                    .foregroundStyle(.white.opacity(0.72))
+                                Text(device.name)
+                                    .font(.caption)
+                                    .foregroundStyle(.white.opacity(0.92))
+                                    .lineLimit(1)
+                                Spacer()
+                                if let pct = device.batteryPercent {
+                                    Text("\(pct)%")
+                                        .font(.caption)
+                                        .foregroundStyle(.white.opacity(0.85))
+                                        .monospacedDigit()
+                                }
+                            }
+                        }
+
+                        ForEach(Array(volumes.prefix(maxVisible))) { vol in
+                            HStack(spacing: 6) {
+                                Image(systemName: "externaldrive.fill")
+                                    .font(.caption2)
+                                    .foregroundStyle(.white.opacity(0.72))
+                                Text(vol.name)
+                                    .font(.caption)
+                                    .foregroundStyle(.white.opacity(0.92))
+                                    .lineLimit(1)
+                                Spacer()
+                                Button {
+                                    telemetryStore.ejectVolume(mountPath: vol.mountPath)
+                                } label: {
+                                    Image(systemName: "eject.fill")
+                                        .font(.caption2)
+                                        .foregroundStyle(MacSweepPalette.actionCyan)
+                                }
+                                .buttonStyle(.plain)
+                                .help("Espelli \(vol.name)")
+                            }
+                        }
+
+                        if bluetooth.isEmpty && volumes.isEmpty {
+                            ForEach(Array(usb.prefix(maxVisible).enumerated()), id: \.offset) { _, dev in
+                                HStack(spacing: 6) {
+                                    Image(systemName: "cable.connector")
+                                        .font(.caption2)
+                                        .foregroundStyle(.white.opacity(0.72))
+                                    Text(dev.name)
+                                        .font(.caption)
+                                        .foregroundStyle(.white.opacity(0.92))
+                                        .lineLimit(1)
+                                    Spacer()
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+        }
+    }
+
+    // MARK: - Il consiglio di oggi
+
+    private var tipOfTodaySection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Il consiglio di oggi")
+                .font(.subheadline)
+                .fontWeight(.semibold)
+                .foregroundStyle(.white.opacity(0.92))
+
+            if !smartScanStore.fdaGranted {
+                tipCard(
+                    badgeColor: MacSweepPalette.magentaAccent,
+                    badgeSymbol: "lock.fill",
+                    title: "Consenti l'accesso completo al disco",
+                    body: "Lascia che MacSweep trovi molta più spazzatura sul tuo Mac consentendo l'Accesso completo al disco tramite le Impostazioni di Sistema.",
+                    buttonTitle: "Consenti l'accesso..."
+                ) {
+                    workspaceActions.openFullDiskAccessSettings()
+                }
+            } else if highSecurityCount > 0 {
+                tipCard(
+                    badgeColor: MacSweepPalette.amberWarning,
+                    badgeSymbol: "exclamationmark.triangle.fill",
+                    title: "Controlla \(highSecurityCount) avvisi di sicurezza",
+                    body: "MacSweep ha rilevato elementi di avvio o file sospetti che meritano una verifica.",
+                    buttonTitle: "Controlla ora..."
+                ) {
+                    openMainWindow()
+                }
+            } else {
+                tipCard(
+                    badgeColor: MacSweepPalette.mintGood,
+                    badgeSymbol: "sparkles",
+                    title: "Mantieni il tuo Mac veloce",
+                    body: "Avvia una scansione rapida senza password per liberare spazio in sicurezza nel Cestino.",
+                    buttonTitle: "Scansione Rapida"
+                ) {
+                    openMainWindowAndStartScan()
+                }
+            }
+        }
+    }
+
+    private func tipCard(
+        badgeColor: Color,
+        badgeSymbol: String,
+        title: String,
+        body: String,
+        buttonTitle: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        BentoGlassCard(minHeight: 88) {
+            HStack(alignment: .top, spacing: 12) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(badgeColor)
+                        .frame(width: 28, height: 28)
+                    Image(systemName: badgeSymbol)
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(.white)
+                }
+                .padding(.top, 2)
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(title)
+                        .font(.subheadline)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(.white)
+
+                    Text(body)
+                        .font(.caption)
+                        .foregroundStyle(.white.opacity(0.75))
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    HStack {
+                        Spacer()
+                        Button(buttonTitle, action: action)
+                            .buttonStyle(.plain)
+                            .font(.caption)
+                            .fontWeight(.semibold)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 5)
+                            .background(
+                                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                    .fill(MacSweepPalette.pillFill)
+                            )
+                            .foregroundStyle(.white)
+                    }
+                    .padding(.top, 2)
+                }
+            }
+        }
+    }
+
+    // MARK: - Footer Bar
+
+    private var footerBar: some View {
+        HStack {
+            Button {
+                openMainWindowAndStartScan()
+            } label: {
+                Image(systemName: "sparkles")
+                    .font(.system(size: 13, weight: .medium))
+                    .frame(width: 28, height: 26)
+                    .background(
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .fill(MacSweepPalette.pillFill)
+                    )
+                    .foregroundStyle(.white.opacity(0.9))
+            }
+            .buttonStyle(.plain)
+            .help("Scansione Rapida")
+
+            Spacer()
+
+            Button("Apri MacSweep") {
+                openMainWindow()
+            }
+            .buttonStyle(.plain)
+            .font(.subheadline)
+            .fontWeight(.medium)
+            .foregroundStyle(.white)
+
+            Spacer()
+
+            Button {
+                showInlineSettings = true
+            } label: {
+                Image(systemName: "gearshape.fill")
+                    .font(.system(size: 13, weight: .medium))
+                    .frame(width: 28, height: 26)
+                    .background(
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .fill(MacSweepPalette.pillFill)
+                    )
+                    .foregroundStyle(.white.opacity(0.9))
+            }
+            .buttonStyle(.plain)
+            .help("Impostazioni e modalità")
+        }
     }
 
     private func errorBanner(_ message: String) -> some View {
         HStack(spacing: 8) {
             Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundStyle(.orange)
+                .foregroundStyle(MacSweepPalette.amberWarning)
                 .font(.caption)
             Text(message)
                 .font(.caption)
+                .foregroundStyle(.white)
                 .lineLimit(2)
             Spacer()
             Button {
                 telemetryStore.clearError()
             } label: {
                 Image(systemName: "xmark.circle.fill")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.white.opacity(0.65))
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(.plain)
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, 10)
         .padding(.vertical, 7)
-        .background(Color.orange.opacity(0.12))
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(MacSweepPalette.amberWarning.opacity(0.18))
+        )
     }
 
-    // MARK: - 6 Telemetry Cards
+    // MARK: - Helpers
 
-    private func storageCard(_ metrics: SystemMetrics) -> some View {
-        let storage = metrics.snapshot.storage
-        let purgeable = metrics.storagePurgeable
-        let available = max(storage.availableBytes, purgeable.importantAvailableBytes)
-        let used = storage.totalBytes >= storage.freeBytes ? storage.totalBytes - storage.freeBytes : 0
-        let fraction = MacSweepFormatters.usedFraction(used: used, total: storage.totalBytes)
+    private func openMainWindow() {
+        openWindow(id: "main")
+        onActivateMainWindow()
+        dismiss()
+    }
 
-        return TelemetryCard(
-            title: "Archiviazione",
-            systemImage: "internaldrive",
-            trailingText: "\(MacSweepFormatters.fileBytes(used)) / \(MacSweepFormatters.fileBytes(storage.totalBytes))"
-        ) {
-            ProgressView(value: fraction)
-                .tint(fraction > 0.9 ? .red : .accentColor)
-
-            HStack(spacing: 12) {
-                MetricValueColumn(
-                    label: "Libero",
-                    value: MacSweepFormatters.fileBytes(storage.freeBytes)
-                )
-                MetricValueColumn(
-                    label: "Disponibile",
-                    value: MacSweepFormatters.fileBytes(available)
-                )
-                MetricValueColumn(
-                    label: "Purgabile",
-                    value: MacSweepFormatters.fileBytes(purgeable.purgeableBytes)
-                )
-            }
+    private func openMainWindowAndStartScan() {
+        openWindow(id: "main")
+        onActivateMainWindow()
+        dismiss()
+        Task { @MainActor in
+            await smartScanStore.startSmartScan()
         }
     }
-
-    private func memoryCard(_ memory: MemoryMetrics) -> some View {
-        let used = MacSweepFormatters.usedMemoryBytes(memory)
-        let fraction = MacSweepFormatters.usedFraction(used: used, total: memory.totalBytes)
-        let pressureColor = MacSweepFormatters.memoryPressureColor(memory.pressure)
-        let pressureLabel = MacSweepFormatters.memoryPressureLabel(memory.pressure)
-
-        return TelemetryCard(title: "Memoria", systemImage: "memorychip") {
-            HStack {
-                HStack(spacing: 6) {
-                    Circle()
-                        .fill(pressureColor)
-                        .frame(width: 8, height: 8)
-                    Text("Pressione RAM: \(pressureLabel)")
-                        .font(.caption)
-                        .fontWeight(.medium)
-                }
-                Spacer()
-                Text("\(MacSweepFormatters.memoryBytes(used)) / \(MacSweepFormatters.memoryBytes(memory.totalBytes))")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-            }
-
-            ProgressView(value: fraction)
-                .tint(pressureColor)
-
-            HStack(spacing: 12) {
-                MetricValueColumn(
-                    label: "Usata",
-                    value: MacSweepFormatters.memoryBytes(used)
-                )
-                MetricValueColumn(
-                    label: "Compressa",
-                    value: MacSweepFormatters.memoryBytes(memory.compressedBytes)
-                )
-                MetricValueColumn(
-                    label: "Swap",
-                    value: MacSweepFormatters.memoryBytes(memory.swapUsedBytes)
-                )
-            }
-        }
-    }
-
-    private func batteryCard(_ battery: BatteryMetrics?) -> some View {
-        let isPresent = battery?.present == true
-        let trailing = isPresent ? battery.map { MacSweepFormatters.percent($0.chargePct) } : nil
-
-        return TelemetryCard(
-            title: "Batteria",
-            systemImage: batterySymbol(battery),
-            trailingText: trailing
-        ) {
-            if let battery, battery.present {
-                HStack(spacing: 12) {
-                    MetricValueColumn(
-                        label: "Stato",
-                        value: batteryStateWithEta(battery)
-                    )
-                    MetricValueColumn(
-                        label: "Salute",
-                        value: battery.healthPct.map { MacSweepFormatters.percent($0) } ?? "N/D"
-                    )
-                    MetricValueColumn(
-                        label: "Cicli",
-                        value: battery.cycleCount.map { "\($0)" } ?? "N/D"
-                    )
-                    MetricValueColumn(
-                        label: "Potenza",
-                        value: MacSweepFormatters.watts(battery.powerWatts)
-                    )
-                }
-            } else {
-                HStack(spacing: 6) {
-                    Image(systemName: "powerplug.fill")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Text("Alimentazione AC (Desktop)")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-        }
-    }
-
-    private func cpuCard(_ cpu: CpuMetrics) -> some View {
-        let fraction = min(1.0, max(0.0, cpu.totalPct / 100.0))
-
-        return TelemetryCard(
-            title: "CPU & Temperatura",
-            systemImage: "cpu",
-            trailingText: MacSweepFormatters.percent(cpu.totalPct, decimals: 1)
-        ) {
-            ProgressView(value: fraction)
-                .tint(fraction > 0.85 ? .orange : .accentColor)
-
-            HStack(spacing: 12) {
-                MetricValueColumn(
-                    label: "Utente",
-                    value: MacSweepFormatters.percent(cpu.userPct, decimals: 1)
-                )
-                MetricValueColumn(
-                    label: "Sistema",
-                    value: MacSweepFormatters.percent(cpu.systemPct, decimals: 1)
-                )
-                MetricValueColumn(
-                    label: "Temperatura",
-                    value: MacSweepFormatters.temperature(cpu.temperatureC)
-                )
-            }
-        }
-    }
-
-    private func wifiAndNetworkCard(_ metrics: SystemMetrics) -> some View {
-        let net = metrics.snapshot.network
-        let wifi = metrics.wifi
-        let interfaceLabel = net.primaryInterface ?? wifi.interfaceName
-
-        return TelemetryCard(
-            title: "Wi-Fi & Rete",
-            systemImage: wifi.isConnected ? "wifi" : "network",
-            trailingText: interfaceLabel
-        ) {
-            HStack(spacing: 12) {
-                MetricValueColumn(
-                    label: "Download ↓",
-                    value: MacSweepFormatters.throughput(net.rxBytesPerSec)
-                )
-                MetricValueColumn(
-                    label: "Upload ↑",
-                    value: MacSweepFormatters.throughput(net.txBytesPerSec)
-                )
-                MetricValueColumn(
-                    label: "RSSI",
-                    value: wifi.rssiDbm.map { "\($0) dBm" } ?? "N/D"
-                )
-                MetricValueColumn(
-                    label: "Tx Rate",
-                    value: wifi.txRateMbps.map { "\(Int($0.rounded())) Mbps" } ?? "N/D"
-                )
-            }
-
-            Divider()
-                .padding(.vertical, 2)
-
-            if metrics.locationPermission.isAuthorized {
-                HStack(spacing: 6) {
-                    Text("SSID:")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Text(wifi.ssid ?? (wifi.isConnected ? "Rete sconosciuta" : "Wi-Fi non connesso"))
-                        .font(.caption)
-                        .fontWeight(.medium)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                    Spacer()
-                }
-            } else {
-                HStack(spacing: 8) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("SSID nascosto")
-                            .font(.caption)
-                            .fontWeight(.medium)
-                        if metrics.locationPermission == .denied || metrics.locationPermission == .restricted {
-                            Text("Permesso Posizione disattivato in Impostazioni")
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    Spacer()
-                    Button("Mostra nome Wi-Fi") {
-                        telemetryStore.requestWiFiSSIDPermission()
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.mini)
-                }
-            }
-        }
-    }
-
-    private func connectedDevicesCard(_ metrics: SystemMetrics) -> some View {
-        let volumes = metrics.snapshot.externalVolumes
-        let bluetooth = metrics.bluetoothDevices
-        let usb = metrics.snapshot.usbDevices
-        let hasAny = !volumes.isEmpty || !bluetooth.isEmpty || !usb.isEmpty
-
-        return TelemetryCard(title: "Dispositivi Connessi", systemImage: "cable.connector") {
-            if !hasAny {
-                Text("Nessun dispositivo esterno connesso")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            } else {
-                VStack(alignment: .leading, spacing: 8) {
-                    if !volumes.isEmpty {
-                        deviceGroupSection(title: "Volumi esterni") {
-                            ForEach(volumes) { volume in
-                                HStack(spacing: 8) {
-                                    Image(systemName: "externaldrive")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                    VStack(alignment: .leading, spacing: 1) {
-                                        Text(volume.name)
-                                            .font(.caption)
-                                            .fontWeight(.medium)
-                                            .lineLimit(1)
-                                        Text("\(MacSweepFormatters.fileBytes(volume.freeBytes)) liberi su \(MacSweepFormatters.fileBytes(volume.totalBytes))")
-                                            .font(.caption2)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                    Spacer()
-                                    Button("Espelli") {
-                                        telemetryStore.ejectVolume(mountPath: volume.mountPath)
-                                    }
-                                    .buttonStyle(.bordered)
-                                    .controlSize(.mini)
-                                }
-                            }
-                        }
-                    }
-
-                    if !bluetooth.isEmpty {
-                        deviceGroupSection(title: "Bluetooth") {
-                            ForEach(bluetooth) { device in
-                                HStack(spacing: 8) {
-                                    Image(systemName: "dot.radiowaves.left.and.right")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                    Text(device.name)
-                                        .font(.caption)
-                                        .lineLimit(1)
-                                    Spacer()
-                                    if let battery = device.batteryPercent {
-                                        Text("\(battery)%")
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
-                                            .monospacedDigit()
-                                    } else {
-                                        Text("Connesso")
-                                            .font(.caption2)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    if !usb.isEmpty {
-                        deviceGroupSection(title: "USB") {
-                            ForEach(Array(usb.enumerated()), id: \.offset) { _, device in
-                                HStack(spacing: 8) {
-                                    Image(systemName: "cable.connector")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                    VStack(alignment: .leading, spacing: 1) {
-                                        Text(device.name)
-                                            .font(.caption)
-                                            .lineLimit(1)
-                                        if let subtitle = usbSubtitle(device) {
-                                            Text(subtitle)
-                                                .font(.caption2)
-                                                .foregroundStyle(.secondary)
-                                                .lineLimit(1)
-                                        }
-                                    }
-                                    Spacer()
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private func deviceGroupSection<Content: View>(
-        title: String,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(title)
-                .font(.caption2)
-                .fontWeight(.semibold)
-                .foregroundStyle(.secondary)
-            content()
-        }
-    }
-
-    // MARK: - Footer
-
-    private var footerActions: some View {
-        HStack(spacing: 8) {
-            Button {
-                openWindow(id: "main")
-                onActivateMainWindow()
-                dismiss()
-                Task { @MainActor in
-                    await smartScanStore.startSmartScan()
-                }
-            } label: {
-                Label("Scansione Rapida", systemImage: "bolt.shield")
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.small)
-
-            Button("Apri MacSweep") {
-                openWindow(id: "main")
-                onActivateMainWindow()
-                dismiss()
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
-
-            Button("Esci") {
-                onQuit()
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-    }
-
-    // MARK: - Small View Helpers
 
     private func batterySymbol(_ battery: BatteryMetrics?) -> String {
         guard let battery, battery.present else {
-            return "powerplug"
+            return "powerplug.fill"
         }
         if battery.state == .charging {
             return "battery.100.bolt"
         }
         switch battery.chargePct {
-        case 75...:
-            return "battery.100"
-        case 50..<75:
-            return "battery.75"
-        case 25..<50:
-            return "battery.50"
-        default:
-            return "battery.25"
+        case 75...: return "battery.100"
+        case 50..<75: return "battery.75"
+        case 25..<50: return "battery.50"
+        default: return "battery.25"
         }
     }
 
-    private func batteryStateWithEta(_ battery: BatteryMetrics) -> String {
+    private func batteryHeadline(_ battery: BatteryMetrics?) -> String {
+        guard let battery else { return "Stato batteria: —" }
+        guard battery.present else { return "Alimentazione AC" }
+        if battery.state == .charged {
+            return "Completamente carica"
+        }
         let base = MacSweepFormatters.batteryStateLabel(battery.state)
         if let eta = MacSweepFormatters.durationMinutes(battery.timeRemainingMins) {
             return "\(base) (\(eta))"
@@ -508,74 +717,27 @@ public struct MenuBarPopoverView: View {
         return base
     }
 
-    private func usbSubtitle(_ device: UsbDevice) -> String? {
-        var parts: [String] = []
-        if let vendor = device.vendor?.trimmingCharacters(in: .whitespacesAndNewlines), !vendor.isEmpty {
-            parts.append(vendor)
-        }
-        if let speed = device.speedMbps {
-            if speed >= 1000 && speed % 1000 == 0 {
-                parts.append("\(speed / 1000) Gbps")
-            } else {
-                parts.append("\(speed) Mbps")
-            }
-        }
-        if device.isInternal {
-            parts.append("Interno")
-        }
-        return parts.isEmpty ? nil : parts.joined(separator: " • ")
+    private func formatRate(_ bytesPerSec: UInt64) -> String {
+        let formatted = MacSweepFormatters.fileBytes(bytesPerSec)
+        return "\(formatted)/sec"
     }
 }
 
-private struct TelemetryCard<Content: View>: View {
-    let title: String
-    let systemImage: String
-    var trailingText: String? = nil
+private struct BentoGlassCard<Content: View>: View {
+    let minHeight: CGFloat
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                Image(systemName: systemImage)
-                    .font(.subheadline)
-                    .foregroundStyle(.tint)
-                Text(title)
-                    .font(.subheadline)
-                    .fontWeight(.semibold)
-                Spacer()
-                if let trailingText {
-                    Text(trailingText)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .monospacedDigit()
-                }
-            }
-            content()
-        }
-        .padding(10)
-        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
-        )
-    }
-}
-
-private struct MetricValueColumn: View {
-    let label: String
-    let value: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-            Text(value)
-                .font(.caption)
-                .fontWeight(.medium)
-                .monospacedDigit()
-                .lineLimit(1)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        content()
+            .padding(11)
+            .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .topLeading)
+            .background(
+                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                    .fill(MacSweepPalette.cardFill)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                    .strokeBorder(MacSweepPalette.cardStroke, lineWidth: 1)
+            )
     }
 }

@@ -14,15 +14,21 @@ MacSweep combines a real-time hardware & network system monitor overlay with a p
 
 ## Screenshots
 
-| Menu Bar Overlay | Smart Scan & Cleanup | Security Audit |
-| :---: | :---: | :---: |
-| ![Menu Bar Overlay](docs/assets/menubar-overlay.png) | ![Smart Scan & Cleanup](docs/assets/smart-scan-junk.png) | ![Security Audit](docs/assets/security-audit.png) |
+| Menu Bar Overlay | Simple Mode |
+| :---: | :---: |
+| ![Menu Bar Overlay](docs/assets/menubar-overlay.png) | ![Simple Mode](docs/assets/main-simple.png) |
+
+| Smart Scan (Expert Mode) | Security Audit (Expert Mode) |
+| :---: | :---: |
+| ![Smart Scan (Expert Mode)](docs/assets/smart-scan-junk.png) | ![Security Audit (Expert Mode)](docs/assets/security-audit.png) |
 
 ---
 
 ## Features
 
 ### Menu Bar System Monitor Overlay (`MenuBarExtra`)
+- **CleanMyMac-inspired 2-column Bento dashboard:** `Stato del Mac` health header, `Macintosh HD`, `Memoria`, `Batteria`, `CPU & °C`, `Wi-Fi`, `Dispositivi connessi`, `Il consiglio di oggi`, and inline Settings gear.
+- **Simple Mode & Expert Mode:** persistent graphical toggle in Settings — **Modalità Semplice** (default) keeps daily cleanup clean and beginner-friendly; **Modalità Esperto** unlocks full per-item paths, dry-run preview, code signatures, SHA-256 hashes, and BTM Login Items.
 - **Adaptive polling:** lightweight telemetry when closed; full device + volume polling every 2s when the popover is open.
 - **CPU & Apple Silicon thermals:** aggregate CPU usage (`user` / `system`) and averaged die sensor temperature via `IOHIDEventSystemClient`.
 - **Memory & APFS storage:** physical RAM breakdown, memory pressure (`Normale` / `Attenzione` / `Critica`), internal disk capacity, and APFS purgeable space.

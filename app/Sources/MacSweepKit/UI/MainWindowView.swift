@@ -28,6 +28,8 @@ public enum MainWindowTab: String, CaseIterable, Identifiable, Sendable {
 public struct MainWindowView: View {
     private let smartScanStore: SmartScanStore
     private let workspaceActions: any WorkspaceActionsProvider
+    private let settingsStore: AppSettingsStore
+    private let telemetryStore: TelemetryStore?
     private let onWindowAppear: @MainActor @Sendable () -> Void
     private let onWindowDisappear: @MainActor @Sendable () -> Void
     private let onOpenLog: (@MainActor @Sendable (String) -> Void)?
@@ -37,12 +39,15 @@ public struct MainWindowView: View {
     @ViewState private var selectedSeverityFilter: Severity?
     @ViewState private var expandedCategories: Set<JunkCategory> = Set(JunkCategory.allCases)
     @ViewState private var showPermanentTrashSheet = false
+    @ViewState private var showSettingsSheet = false
     @ViewState private var pendingDisableFinding: SecurityFinding?
     @ViewState private var copiedFeedbackID: String?
 
     public init(
         smartScanStore: SmartScanStore,
         workspaceActions: any WorkspaceActionsProvider,
+        settingsStore: AppSettingsStore = AppSettingsStore(),
+        telemetryStore: TelemetryStore? = nil,
         initialTab: MainWindowTab = .junk,
         onWindowAppear: @escaping @MainActor @Sendable () -> Void = {
             NSApp.setActivationPolicy(.regular)
@@ -57,6 +62,8 @@ public struct MainWindowView: View {
     ) {
         self.smartScanStore = smartScanStore
         self.workspaceActions = workspaceActions
+        self.settingsStore = settingsStore
+        self.telemetryStore = telemetryStore
         self._selectedTab = ViewState(initialValue: initialTab)
         self.onWindowAppear = onWindowAppear
         self.onWindowDisappear = onWindowDisappear
@@ -88,32 +95,37 @@ public struct MainWindowView: View {
                 liveProgressBanner
             }
 
-            if let cleanReport = smartScanStore.cleanReport {
-                summaryBanner(cleanReport)
-            } else if let disableReport = smartScanStore.lastDisableReport {
-                disableSummaryBanner(disableReport)
-            }
-
-            let highCount = smartScanStore.securityFindings.filter { $0.severity == .high }.count
-            if highCount > 0 && selectedTab == .junk {
-                highSecurityAlertStrip(count: highCount)
-            }
-
-            Divider()
-
-            tabSelectorBar
-
-            Divider()
-
-            Group {
-                switch selectedTab {
-                case .junk:
-                    junkTabContent
-                case .security:
-                    securityTabContent
+            if settingsStore.isExpert {
+                if let cleanReport = smartScanStore.cleanReport {
+                    summaryBanner(cleanReport)
+                } else if let disableReport = smartScanStore.lastDisableReport {
+                    disableSummaryBanner(disableReport)
                 }
+
+                let highCount = smartScanStore.securityFindings.filter { $0.severity == .high }.count
+                if highCount > 0 && selectedTab == .junk {
+                    highSecurityAlertStrip(count: highCount)
+                }
+
+                Divider()
+
+                tabSelectorBar
+
+                Divider()
+
+                Group {
+                    switch selectedTab {
+                    case .junk:
+                        junkTabContent
+                    case .security:
+                        securityTabContent
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                simpleModeContent
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(minWidth: 780, minHeight: 560)
         .onAppear {
@@ -133,6 +145,17 @@ public struct MainWindowView: View {
         .sheet(isPresented: $showPermanentTrashSheet) {
             permanentTrashConfirmationSheet
         }
+        .sheet(isPresented: $showSettingsSheet) {
+            SettingsSheetView(
+                settingsStore: settingsStore,
+                smartScanStore: smartScanStore,
+                telemetryStore: telemetryStore,
+                workspaceActions: workspaceActions,
+                onClose: {
+                    showSettingsSheet = false
+                }
+            )
+        }
         .sheet(item: $pendingDisableFinding) { finding in
             disableAgentConfirmationSheet(for: finding)
         }
@@ -142,22 +165,24 @@ public struct MainWindowView: View {
 
     private var topHeaderBar: some View {
         HStack(spacing: 14) {
-            Image(systemName: "shield.lefthalf.filled")
-                .font(.title2)
-                .foregroundStyle(.tint)
+            MacSweepBrandIcon(size: 34)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text("MacSweep")
                     .font(.title3)
                     .fontWeight(.semibold)
-                Text("Scansione file superflui e controllo sicurezza locale")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Text(
+                    settingsStore.isExpert
+                        ? "Scansione file superflui e controllo sicurezza locale"
+                        : "Pulizia guidata e protezione per il tuo Mac"
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
 
             Spacer()
 
-            if smartScanStore.permissionDeniedCount > 0 {
+            if settingsStore.isExpert && smartScanStore.permissionDeniedCount > 0 {
                 Label(
                     "\(smartScanStore.permissionDeniedCount) percorsi protetti ignorati",
                     systemImage: "lock.shield"
@@ -165,6 +190,23 @@ public struct MainWindowView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
             }
+
+            Button {
+                settingsStore.mode = settingsStore.isExpert ? .simple : .expert
+            } label: {
+                Label(settingsStore.mode.title, systemImage: settingsStore.mode.systemImage)
+                    .font(.caption)
+            }
+            .buttonStyle(.bordered)
+            .help("Cambia tra Modalità Semplice e Modalità Esperto")
+
+            Button {
+                showSettingsSheet = true
+            } label: {
+                Image(systemName: "gearshape.fill")
+            }
+            .buttonStyle(.bordered)
+            .help("Impostazioni")
 
             Button {
                 Task { @MainActor in
@@ -178,6 +220,289 @@ public struct MainWindowView: View {
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 14)
+    }
+
+    // MARK: - Modalità Semplice
+
+    private var simpleModeContent: some View {
+        ZStack {
+            MacSweepPalette.backdropGradient
+                .opacity(0.42)
+                .ignoresSafeArea()
+
+            VStack(spacing: 24) {
+                Spacer(minLength: 10)
+
+                switch smartScanStore.phase {
+                case .idle:
+                    simpleIdleCard
+                case .scanning, .cleaning:
+                    simpleProgressCard
+                case .review:
+                    simpleReviewCard
+                case .summary:
+                    simpleSummaryCard
+                case .error:
+                    simpleErrorCard
+                }
+
+                Spacer(minLength: 10)
+            }
+            .padding(28)
+        }
+    }
+
+    private var simpleIdleCard: some View {
+        VStack(spacing: 18) {
+            MacSweepBrandIcon(size: 84)
+
+            VStack(spacing: 8) {
+                Text("Mantieni il tuo Mac pulito e veloce")
+                    .font(.title2)
+                    .fontWeight(.bold)
+
+                Text("MacSweep trova file temporanei superflui e controlla la sicurezza senza chiedere password. Ogni pulizia sposta i file nel Cestino ed è protetta da Touch ID.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: 520)
+            }
+
+            Button {
+                Task { @MainActor in
+                    await smartScanStore.startSmartScan()
+                }
+            } label: {
+                Label("Scansiona il Mac", systemImage: "sparkles")
+                    .font(.headline)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 8)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+        }
+    }
+
+    private var simpleProgressCard: some View {
+        VStack(spacing: 16) {
+            ProgressView()
+                .controlSize(.large)
+
+            Text(
+                smartScanStore.phase == .cleaning
+                    ? "Pulizia sicura in corso..."
+                    : "Scansione del Mac in corso..."
+            )
+            .font(.title3)
+            .fontWeight(.semibold)
+
+            if smartScanStore.phase == .scanning {
+                Text(
+                    "\(smartScanStore.itemsScanned) elementi controllati · \(MacSweepFormatters.fileBytes(smartScanStore.bytesFound)) trovati"
+                )
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+
+                Button("Annulla") {
+                    Task { @MainActor in
+                        await smartScanStore.cancelSmartScan()
+                    }
+                }
+                .buttonStyle(.bordered)
+            }
+        }
+        .padding(28)
+        .frame(maxWidth: 460)
+        .background(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(MacSweepPalette.cardFill)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(MacSweepPalette.cardStroke, lineWidth: 1)
+        )
+    }
+
+    private var simpleReviewCard: some View {
+        let selectedBytes = smartScanStore.selectedBytes
+        let selectedCount = smartScanStore.selectedTargets.count
+        let highCount = smartScanStore.securityFindings.filter { $0.severity == .high }.count
+
+        return VStack(spacing: 20) {
+            VStack(spacing: 6) {
+                Text("Scansione completata")
+                    .font(.title2)
+                    .fontWeight(.bold)
+                Text("Ecco il riepilogo pronto per il tuo Mac")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+
+            HStack(spacing: 14) {
+                simpleSummaryStatCard(
+                    title: "Spazio da liberare",
+                    value: MacSweepFormatters.fileBytes(selectedBytes),
+                    subtitle: "\(selectedCount) elementi sicuri selezionati",
+                    symbol: "trash.slash.fill",
+                    accent: MacSweepPalette.actionCyan
+                )
+
+                simpleSummaryStatCard(
+                    title: "Sicurezza del Mac",
+                    value: highCount > 0 ? "\(highCount) avvisi" : "Tutto sicuro",
+                    subtitle: highCount > 0
+                        ? "Elementi sospetti da verificare"
+                        : "\(smartScanStore.securityFindings.count) controlli eseguiti",
+                    symbol: highCount > 0 ? "exclamationmark.triangle.fill" : "checkmark.shield.fill",
+                    accent: highCount > 0 ? MacSweepPalette.amberWarning : MacSweepPalette.mintGood
+                )
+
+                simpleSummaryStatCard(
+                    title: "Protezione file",
+                    value: smartScanStore.hasSelectedUserTrash ? "Cestino + Conferma" : "Nel Cestino",
+                    subtitle: "Richiede Touch ID o password",
+                    symbol: "lock.fill",
+                    accent: MacSweepPalette.magentaAccent
+                )
+            }
+            .frame(maxWidth: 740)
+
+            HStack(spacing: 14) {
+                Button {
+                    if smartScanStore.hasSelectedUserTrash {
+                        showPermanentTrashSheet = true
+                    } else {
+                        Task { @MainActor in
+                            await smartScanStore.executeClean(confirmPermanentTrash: false)
+                        }
+                    }
+                } label: {
+                    Label(
+                        "Pulisci in sicurezza (\(MacSweepFormatters.fileBytes(selectedBytes)))",
+                        systemImage: "sparkles"
+                    )
+                    .font(.headline)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 6)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .disabled(selectedCount == 0 || isBusy)
+
+                Button("Passa a Modalità Esperto per i dettagli") {
+                    settingsStore.mode = .expert
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+            }
+        }
+    }
+
+    private var simpleSummaryCard: some View {
+        let freed = smartScanStore.cleanReport?.bytesFreed ?? 0
+        let count = smartScanStore.cleanReport?.succeededCount ?? 0
+
+        return VStack(spacing: 16) {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.system(size: 52))
+                .foregroundStyle(MacSweepPalette.mintGood)
+
+            Text("Pulizia completata: \(MacSweepFormatters.fileBytes(freed)) liberati")
+                .font(.title2)
+                .fontWeight(.bold)
+
+            Text("\(count) elementi spostati in sicurezza.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+
+            HStack(spacing: 12) {
+                Button("Nuova scansione") {
+                    Task { @MainActor in
+                        await smartScanStore.startSmartScan()
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+
+                Button("Passa a Modalità Esperto") {
+                    settingsStore.mode = .expert
+                }
+                .buttonStyle(.bordered)
+            }
+        }
+        .padding(28)
+        .frame(maxWidth: 500)
+        .background(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(MacSweepPalette.cardFill)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(MacSweepPalette.cardStroke, lineWidth: 1)
+        )
+    }
+
+    private var simpleErrorCard: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 42))
+                .foregroundStyle(MacSweepPalette.amberWarning)
+            Text("Operazione non completata")
+                .font(.title3)
+                .fontWeight(.semibold)
+            if let message = smartScanStore.errorMessage {
+                Text(message)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: 440)
+            }
+            Button("Riprova scansione") {
+                Task { @MainActor in
+                    await smartScanStore.startSmartScan()
+                }
+            }
+            .buttonStyle(.borderedProminent)
+        }
+    }
+
+    private func simpleSummaryStatCard(
+        title: String,
+        value: String,
+        subtitle: String,
+        symbol: String,
+        accent: Color
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Image(systemName: symbol)
+                    .font(.title3)
+                    .foregroundStyle(accent)
+                Text(title)
+                    .font(.subheadline)
+                    .fontWeight(.semibold)
+            }
+
+            Text(value)
+                .font(.title2)
+                .fontWeight(.bold)
+                .monospacedDigit()
+
+            Text(subtitle)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, minHeight: 120, alignment: .topLeading)
+        .background(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(MacSweepPalette.cardFill)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(MacSweepPalette.cardStroke, lineWidth: 1)
+        )
     }
 
     private var fdaBanner: some View {

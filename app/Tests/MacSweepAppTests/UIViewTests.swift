@@ -88,16 +88,24 @@ struct UIViewTests {
             startImmediately: false
         )
         let smartScanStore = SmartScanStore(engine: engine, authenticator: auth)
+        let suiteName = "local.macsweep.tests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let settingsStore = AppSettingsStore(userDefaults: defaults)
 
         let popover = MenuBarPopoverView(
             telemetryStore: telemetryStore,
             smartScanStore: smartScanStore,
+            settingsStore: settingsStore,
+            workspaceActions: workspace,
             onActivateMainWindow: {},
             onQuit: {}
         )
         let mainWindow = MainWindowView(
             smartScanStore: smartScanStore,
             workspaceActions: workspace,
+            settingsStore: settingsStore,
+            telemetryStore: telemetryStore,
             onWindowAppear: {},
             onWindowDisappear: {},
             onOpenLog: { _ in },
@@ -108,6 +116,73 @@ struct UIViewTests {
         _ = mainWindow
         #expect(MainWindowTab.junk.title == "Pulizia File")
         #expect(MainWindowTab.security.title == "Controllo Sicurezza")
+    }
+
+    @Test("AppSettingsStore defaults to simple mode and persists expert selection")
+    func testAppSettingsStorePersistence() {
+        let suiteName = "local.macsweep.settings.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let first = AppSettingsStore(userDefaults: defaults)
+        #expect(first.mode == .simple)
+        #expect(!first.isExpert)
+
+        first.mode = .expert
+        let reloaded = AppSettingsStore(userDefaults: defaults)
+        #expect(reloaded.mode == .expert)
+        #expect(reloaded.isExpert)
+    }
+
+    @Test("MacHealthStatus evaluates good, fair, and attention states accurately")
+    func testMacHealthStatusEvaluation() {
+        let normalSnap = TelemetrySnapshot(
+            timestampMs: 0,
+            cpu: CpuMetrics(totalPct: 18, userPct: 12, systemPct: 6, temperatureC: 48, tempSensorCount: 16),
+            memory: MemoryMetrics(
+                totalBytes: 16_000_000_000,
+                availableBytes: 8_000_000_000,
+                activeBytes: 4_000_000_000,
+                wiredBytes: 2_000_000_000,
+                compressedBytes: 1_000_000_000,
+                swapUsedBytes: 0,
+                swapTotalBytes: 0,
+                pressure: .normal
+            ),
+            storage: StorageMetrics(totalBytes: 500_000_000_000, freeBytes: 250_000_000_000, availableBytes: 250_000_000_000),
+            battery: nil,
+            network: NetworkMetrics(primaryInterface: "en0", rxBytesPerSec: 0, txBytesPerSec: 0),
+            usbDevices: [],
+            externalVolumes: []
+        )
+        let normalMetrics = SystemMetrics(
+            snapshot: normalSnap,
+            storagePurgeable: StoragePurgeableInfo(),
+            wifi: WiFiInfo(),
+            bluetoothDevices: [],
+            locationPermission: .notDetermined
+        )
+        #expect(MacHealthStatus.evaluate(metrics: normalMetrics, highSecurityCount: 0) == .good)
+        #expect(MacHealthStatus.evaluate(metrics: normalMetrics, highSecurityCount: 1) == .attention)
+
+        let warmSnap = TelemetrySnapshot(
+            timestampMs: 0,
+            cpu: CpuMetrics(totalPct: 80, userPct: 60, systemPct: 20, temperatureC: 60, tempSensorCount: 16),
+            memory: normalSnap.memory,
+            storage: normalSnap.storage,
+            battery: nil,
+            network: normalSnap.network,
+            usbDevices: [],
+            externalVolumes: []
+        )
+        let warmMetrics = SystemMetrics(
+            snapshot: warmSnap,
+            storagePurgeable: StoragePurgeableInfo(),
+            wifi: WiFiInfo(),
+            bluetoothDevices: [],
+            locationPermission: .notDetermined
+        )
+        #expect(MacHealthStatus.evaluate(metrics: warmMetrics, highSecurityCount: 0) == .fair)
     }
 
     @Test("Export README screenshots when MACSWEEP_SCREENSHOT_DIR is set")
@@ -137,26 +212,59 @@ struct UIViewTests {
         )
         let smartScanStore = SmartScanStore(engine: demoEngine, authenticator: StubLocalAuthenticator())
 
+        let suiteName = "local.macsweep.screenshots.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let settingsStore = AppSettingsStore(userDefaults: defaults)
+
+        await demoEngine.setFDAGranted(false)
+        await smartScanStore.refreshFDAStatus()
         telemetryStore.setPopoverOpen(true)
         await telemetryStore.refreshNow()
-        await smartScanStore.startSmartScan()
 
         let popover = MenuBarPopoverView(
             telemetryStore: telemetryStore,
             smartScanStore: smartScanStore,
+            settingsStore: settingsStore,
+            workspaceActions: workspace,
             onActivateMainWindow: {},
             onQuit: {}
         )
         try renderViewPNG(
             popover,
-            size: CGSize(width: 360, height: 650),
+            size: CGSize(width: 396, height: 610),
             outputURL: dirURL.appendingPathComponent("menubar-overlay.png")
         )
         telemetryStore.stopPolling()
 
+        await demoEngine.setFDAGranted(true)
+        await smartScanStore.refreshFDAStatus()
+        await smartScanStore.startSmartScan()
+
+        settingsStore.mode = .simple
+        let simpleWindow = MainWindowView(
+            smartScanStore: smartScanStore,
+            workspaceActions: workspace,
+            settingsStore: settingsStore,
+            telemetryStore: telemetryStore,
+            initialTab: .junk,
+            onWindowAppear: {},
+            onWindowDisappear: {},
+            onOpenLog: { _ in },
+            onCopyText: { _ in }
+        )
+        try renderViewPNG(
+            simpleWindow,
+            size: CGSize(width: 920, height: 660),
+            outputURL: dirURL.appendingPathComponent("main-simple.png")
+        )
+
+        settingsStore.mode = .expert
         let junkWindow = MainWindowView(
             smartScanStore: smartScanStore,
             workspaceActions: workspace,
+            settingsStore: settingsStore,
+            telemetryStore: telemetryStore,
             initialTab: .junk,
             onWindowAppear: {},
             onWindowDisappear: {},
@@ -172,6 +280,8 @@ struct UIViewTests {
         let securityWindow = MainWindowView(
             smartScanStore: smartScanStore,
             workspaceActions: workspace,
+            settingsStore: settingsStore,
+            telemetryStore: telemetryStore,
             initialTab: .security,
             onWindowAppear: {},
             onWindowDisappear: {},
@@ -186,7 +296,7 @@ struct UIViewTests {
         telemetryStore.stopPolling()
     }
 
-    @Test("build-app.sh embeds mandatory macOS TCC privacy keys in Info.plist")
+    @Test("build-app.sh embeds mandatory macOS TCC privacy keys and app icon in Info.plist")
     func testBuildAppScriptEmbedsRequiredPrivacyKeys() throws {
         let repoRoot = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
@@ -198,6 +308,8 @@ struct UIViewTests {
 
         #expect(scriptText.contains("<key>NSBluetoothAlwaysUsageDescription</key>"))
         #expect(scriptText.contains("<key>NSLocationWhenInUseUsageDescription</key>"))
+        #expect(scriptText.contains("<key>CFBundleIconFile</key>"))
+        #expect(scriptText.contains("AppIcon.icns"))
         #expect(scriptText.contains("<key>LSUIElement</key>"))
     }
 }
@@ -453,8 +565,14 @@ private actor DemoScreenshotEngineClient: CoreEngineClient {
         DisableAgentReport(plistPath: plistPath, bootedOut: true, movedToTrash: true, logPath: "")
     }
 
+    private var fdaGranted = false
+
+    func setFDAGranted(_ granted: Bool) {
+        fdaGranted = granted
+    }
+
     func scanLoginItems() async throws -> [SecurityFinding] { [] }
-    func checkFDA() async -> Bool { true }
+    func checkFDA() async -> Bool { fdaGranted }
 }
 
 private struct DemoWiFiProvider: WiFiInfoProvider {
@@ -539,8 +657,14 @@ private actor StubCoreEngineClient: CoreEngineClient {
         DisableAgentReport(plistPath: plistPath, bootedOut: true, movedToTrash: true, logPath: "")
     }
 
+    private var fdaGranted = false
+
+    func setFDAGranted(_ granted: Bool) {
+        fdaGranted = granted
+    }
+
     func scanLoginItems() async throws -> [SecurityFinding] { [] }
-    func checkFDA() async -> Bool { true }
+    func checkFDA() async -> Bool { fdaGranted }
 }
 
 private struct StubLocalAuthenticator: LocalAuthenticator {

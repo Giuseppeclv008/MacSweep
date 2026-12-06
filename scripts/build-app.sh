@@ -9,6 +9,7 @@ APP_BUNDLE="$DIST_DIR/MacSweep.app"
 MACOS_DIR="$APP_BUNDLE/Contents/MacOS"
 RESOURCES_DIR="$APP_BUNDLE/Contents/Resources"
 IOC_HASHES_SRC="$REPO_ROOT/resources/ioc-hashes.json"
+APP_ICON_SRC="$REPO_ROOT/resources/AppIcon.icns"
 APP_VERSION="${MACSWEEP_VERSION:-0.1.0}"
 APP_BUILD_NUMBER="${MACSWEEP_BUILD_NUMBER:-1}"
 
@@ -58,6 +59,11 @@ if [[ ! -f "$IOC_HASHES_SRC" ]]; then
     exit 1
 fi
 
+if [[ ! -f "$APP_ICON_SRC" ]]; then
+    echo "error: expected app icon not found at $APP_ICON_SRC" >&2
+    exit 1
+fi
+
 echo "==> Assembling $APP_BUNDLE..."
 rm -rf "$APP_BUNDLE"
 mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
@@ -65,6 +71,7 @@ mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
 cp "$BIN_PATH" "$MACOS_DIR/MacSweep"
 chmod 755 "$MACOS_DIR/MacSweep"
 cp "$IOC_HASHES_SRC" "$RESOURCES_DIR/ioc-hashes.json"
+cp "$APP_ICON_SRC" "$RESOURCES_DIR/AppIcon.icns"
 
 cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -75,6 +82,8 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
     <string>en</string>
     <key>CFBundleExecutable</key>
     <string>MacSweep</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
     <string>local.macsweep.app</string>
     <key>CFBundleInfoDictionaryVersion</key>
