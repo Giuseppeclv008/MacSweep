@@ -77,6 +77,7 @@ pub fn build_smart_scan(
     build_smart_scan_with_config(app_config(), options, cancel, permission_denied_count)
 }
 
+/// Builds a [`BuiltSmartScan`] using an explicit [`AppConfig`] override (used by unit tests).
 pub(crate) fn build_smart_scan_with_config(
     config: &AppConfig,
     options: &ScanOptions,
@@ -145,6 +146,7 @@ pub fn build_login_items_audit() -> BuiltLoginItemsAudit {
     build_login_items_audit_with_config(app_config())
 }
 
+/// Builds a [`BuiltLoginItemsAudit`] using an explicit [`AppConfig`] override.
 pub(crate) fn build_login_items_audit_with_config(config: &AppConfig) -> BuiltLoginItemsAudit {
     let home_dir = resolve_home_dir(None, config);
     let application_dirs = resolve_application_dirs(None, config, &home_dir);
@@ -195,6 +197,7 @@ pub fn build_clean_adapters() -> CleanAdapters {
     build_clean_adapters_with_config(app_config())
 }
 
+/// Builds [`CleanAdapters`] from an explicit [`AppConfig`], scoping SafetyGuard and audit log paths.
 pub(crate) fn build_clean_adapters_with_config(config: &AppConfig) -> CleanAdapters {
     let home_dir = resolve_home_dir(None, config);
     let log_dir = resolve_log_dir(config, &home_dir);
@@ -208,6 +211,7 @@ pub(crate) fn build_clean_adapters_with_config(config: &AppConfig) -> CleanAdapt
     }
 }
 
+/// Resolves the active home directory from per-scan override, global config, or `$HOME`.
 fn resolve_home_dir(override_opt: Option<&str>, config: &AppConfig) -> PathBuf {
     if let Some(raw) = override_opt.map(str::trim).filter(|s| !s.is_empty()) {
         return PathBuf::from(raw);
@@ -226,6 +230,7 @@ fn resolve_home_dir(override_opt: Option<&str>, config: &AppConfig) -> PathBuf {
         .unwrap_or_default()
 }
 
+/// Resolves application scan directories from overrides or default macOS app locations.
 fn resolve_application_dirs(
     override_opt: Option<&[String]>,
     config: &AppConfig,
@@ -260,6 +265,7 @@ fn resolve_application_dirs(
     dirs
 }
 
+/// Resolves an optional user IOC denylist JSON file override path.
 fn resolve_ioc_path_override(override_opt: Option<&str>, config: &AppConfig) -> Option<PathBuf> {
     override_opt
         .map(str::trim)
@@ -274,6 +280,7 @@ fn resolve_ioc_path_override(override_opt: Option<&str>, config: &AppConfig) -> 
         .map(PathBuf::from)
 }
 
+/// Resolves the cleanup audit log directory from config override or `~/Library/Logs/MacSweep`.
 fn resolve_log_dir(config: &AppConfig, home_dir: &Path) -> PathBuf {
     if let Some(raw) = config
         .log_dir_override
@@ -286,6 +293,7 @@ fn resolve_log_dir(config: &AppConfig, home_dir: &Path) -> PathBuf {
     home_dir.join("Library/Logs/MacSweep")
 }
 
+/// Collects protected self-preservation paths from config plus the currently executing bundle/binary.
 fn resolve_protected_app_paths(config: &AppConfig) -> Vec<PathBuf> {
     let mut protected = Vec::new();
     for raw in &config.protected_app_paths {

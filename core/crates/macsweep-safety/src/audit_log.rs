@@ -30,6 +30,7 @@ impl JsonlAuditLogSink {
         }
     }
 
+    /// Builds the daily audit log file path (`cleanup-YYYY-MM-DD.log`) for `now`.
     fn daily_log_path(&self, now: OffsetDateTime) -> Result<PathBuf, String> {
         let date_str = now
             .format(DATE_FORMAT)
@@ -39,6 +40,7 @@ impl JsonlAuditLogSink {
 }
 
 impl AuditLogSink for JsonlAuditLogSink {
+    /// Serializes `entry` as JSONL and appends it atomically to today's audit log file.
     fn record(&self, entry: &AuditLogEntry) -> Result<(), String> {
         let now = OffsetDateTime::now_utc();
         let enriched;
@@ -86,6 +88,7 @@ impl AuditLogSink for JsonlAuditLogSink {
         Ok(())
     }
 
+    /// Returns the most recently written log file path or computes today's expected log path.
     fn current_log_path(&self) -> Option<String> {
         if let Ok(guard) = self.last_log_path.lock() {
             if let Some(path) = guard.as_ref() {

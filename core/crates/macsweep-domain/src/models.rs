@@ -187,6 +187,7 @@ pub struct ScanOptions {
 }
 
 impl Default for ScanOptions {
+    /// Returns default Smart Scan configuration enabling junk and security checks.
     fn default() -> Self {
         Self {
             enable_junk: true,
@@ -460,6 +461,7 @@ pub struct ScanContext {
 }
 
 impl Default for ScanContext {
+    /// Returns an empty `ScanContext` with junk discovery enabled and default thresholds.
     fn default() -> Self {
         Self {
             home_dir: PathBuf::new(),
@@ -502,6 +504,7 @@ pub struct SecurityContext {
 }
 
 impl Default for SecurityContext {
+    /// Returns a `SecurityContext` pointing at standard `/Library` persistence directories.
     fn default() -> Self {
         Self {
             home_dir: PathBuf::new(),
@@ -541,6 +544,7 @@ pub enum ScanError {
 }
 
 impl fmt::Display for ScanError {
+    /// Formats a human-readable scan error message.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Cancelled => write!(f, "scan cancelled"),
@@ -564,6 +568,7 @@ pub enum SecurityError {
 }
 
 impl fmt::Display for SecurityError {
+    /// Formats a human-readable security audit error message.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Cancelled => write!(f, "security audit cancelled"),
@@ -590,6 +595,7 @@ pub enum SafetyError {
 }
 
 impl fmt::Display for SafetyError {
+    /// Formats a human-readable safety validation error message.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::DeniedPath(p) => write!(f, "path is on the hard deny-list: {p}"),
@@ -619,6 +625,7 @@ pub enum CleanError {
 }
 
 impl fmt::Display for CleanError {
+    /// Formats a human-readable cleanup execution error message.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Safety(err) => write!(f, "safety rejected target: {err}"),
@@ -634,6 +641,7 @@ impl fmt::Display for CleanError {
 impl std::error::Error for CleanError {}
 
 impl From<SafetyError> for CleanError {
+    /// Converts a [`SafetyError`] into [`CleanError::Safety`].
     fn from(value: SafetyError) -> Self {
         Self::Safety(value)
     }

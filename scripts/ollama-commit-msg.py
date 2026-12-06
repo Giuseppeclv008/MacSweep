@@ -120,6 +120,7 @@ def generate_commit_message(diff: str, base_url: str, preferred_model: str, time
 
 
 def main() -> int:
+    """Entry point reading staged git diff and writing an Ollama commit message when allowed."""
     skip_val = os.environ.get("OLLAMA_SKIP_HOOK", "").strip().lower()
     if skip_val in {"1", "true", "yes"}:
         return 0

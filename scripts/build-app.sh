@@ -14,6 +14,7 @@ APP_VERSION="${MACSWEEP_VERSION:-0.1.0}"
 APP_BUILD_NUMBER="${MACSWEEP_BUILD_NUMBER:-1}"
 
 TMP_SWIFTPM_LIBS=""
+# Removes the temporary SwiftPM compatibility libs directory on script exit.
 cleanup() {
     if [[ -n "$TMP_SWIFTPM_LIBS" && -d "$TMP_SWIFTPM_LIBS" ]]; then
         rm -rf "$TMP_SWIFTPM_LIBS"

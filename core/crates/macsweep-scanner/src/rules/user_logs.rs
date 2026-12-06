@@ -13,18 +13,22 @@ use crate::walker::{
 pub struct UserLogsRule;
 
 impl JunkRule for UserLogsRule {
+    /// Returns the rule identifier (`"user_logs"`).
     fn id(&self) -> &'static str {
         "user_logs"
     }
 
+    /// Returns [`JunkCategory::UserLogs`].
     fn category(&self) -> JunkCategory {
         JunkCategory::UserLogs
     }
 
+    /// Returns priority `30`.
     fn priority(&self) -> u8 {
         30
     }
 
+    /// Scans `~/Library/Logs` and individual files inside `DiagnosticReports`.
     fn scan(&self, ctx: &ScanContext) -> Result<Vec<JunkItem>, ScanError> {
         check_cancelled(ctx)?;
 

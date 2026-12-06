@@ -27,18 +27,22 @@ const TOP_MATCH_CAP: usize = 500;
 pub struct LargeAndOldFilesRule;
 
 impl JunkRule for LargeAndOldFilesRule {
+    /// Returns the rule identifier (`"large_and_old_files"`).
     fn id(&self) -> &'static str {
         "large_and_old_files"
     }
 
+    /// Returns [`JunkCategory::LargeAndOldFiles`].
     fn category(&self) -> JunkCategory {
         JunkCategory::LargeAndOldFiles
     }
 
+    /// Returns priority `50`.
     fn priority(&self) -> u8 {
         50
     }
 
+    /// Collects the top 500 user files exceeding configured size and age thresholds.
     fn scan(&self, ctx: &ScanContext) -> Result<Vec<JunkItem>, ScanError> {
         check_cancelled(ctx)?;
 
@@ -175,6 +179,7 @@ impl JunkRule for LargeAndOldFilesRule {
     }
 }
 
+/// Returns `true` for app and media library bundle extensions skipped during flat file traversal.
 fn is_protected_bundle(name: &str) -> bool {
     name.ends_with(".app") || name.ends_with(".photoslibrary") || name.ends_with(".musiclibrary")
 }
@@ -185,6 +190,7 @@ fn is_protected_bundle(name: &str) -> bool {
 struct HeapItem(JunkItem);
 
 impl Ord for HeapItem {
+    /// Orders smaller byte sizes first to turn `BinaryHeap` into a size-bounded min-heap.
     fn cmp(&self, other: &Self) -> CmpOrdering {
         other
             .0
@@ -195,6 +201,7 @@ impl Ord for HeapItem {
 }
 
 impl PartialOrd for HeapItem {
+    /// Delegates partial comparison to [`Ord::cmp`].
     fn partial_cmp(&self, other: &Self) -> Option<CmpOrdering> {
         Some(self.cmp(other))
     }
