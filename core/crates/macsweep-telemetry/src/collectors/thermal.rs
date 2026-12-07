@@ -532,14 +532,19 @@ pub(crate) fn process_smc_readings(
     raw_readings: &[(String, f32)],
     chip: ChipFamily,
 ) -> (Option<f32>, u32, Vec<ThermalSensorReading>) {
-    let has_known_primary = raw_readings
-        .iter()
-        .any(|(key, _)| is_primary_cpu_smc_key(key, chip));
+    let has_known_primary = raw_readings.iter().any(|(key, temp_c)| {
+        let temp = f64::from(*temp_c);
+        temp.is_finite() && VALID_TEMP_RANGE_C.contains(&temp) && is_primary_cpu_smc_key(key, chip)
+    });
 
     let mut cpu_temps = Vec::new();
     let mut sensors = Vec::with_capacity(raw_readings.len());
 
     for (key, temp_c) in raw_readings {
+        let temp = f64::from(*temp_c);
+        if !(temp.is_finite() && VALID_TEMP_RANGE_C.contains(&temp)) {
+            continue;
+        }
         let is_core_key = key.starts_with("Te") || key.starts_with("Tp") || key.starts_with("Tf");
         let is_primary = if has_known_primary {
             is_primary_cpu_smc_key(key, chip)
@@ -784,6 +789,7 @@ pub(crate) fn process_hid_readings(
     }
 
     let mut seen_counts: HashMap<String, usize> = HashMap::new();
+    let mut seen_slugs: HashMap<String, usize> = HashMap::new();
     let mut cpu_temps = Vec::new();
     let mut sensors = Vec::with_capacity(raw_readings.len());
 
@@ -825,7 +831,12 @@ pub(crate) fn process_hid_readings(
                 }
             })
             .collect();
-        let id = format!("hid:{slug}:{ordinal}");
+        let slug_ordinal = {
+            let entry = seen_slugs.entry(slug.clone()).or_insert(0);
+            *entry += 1;
+            *entry
+        };
+        let id = format!("hid:{slug}:{slug_ordinal}");
 
         sensors.push(ThermalSensorReading {
             id,
@@ -1044,5 +1055,208 @@ mod tests {
         assert_eq!(no_cpu_avg, None);
         assert_eq!(no_cpu_count, 0);
         assert_eq!(non_cpu_sensors.len(), 2);
+    }
+
+    /// Resolves deterministic or random fuzz seed and iteration count from environment variables.
+    fn thermal_fuzz_config() -> (u64, usize) {
+        let seed = match std::env::var("MACSWEEP_FUZZ_SEED") {
+            Ok(raw) if raw.eq_ignore_ascii_case("random") => {
+                let nanos = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_nanos() as u64)
+                    .unwrap_or(0x4D41_4353_5745_4550);
+                nanos ^ u64::from(std::process::id()) ^ 0xA076_1D64_78BD_642F
+            }
+            Ok(raw) => raw.trim().parse::<u64>().unwrap_or(0x4D41_4353_5745_4550),
+            Err(_) => 0x4D41_4353_5745_4550,
+        };
+        let iters = std::env::var("MACSWEEP_FUZZ_ITERS")
+            .ok()
+            .and_then(|s| s.trim().parse::<usize>().ok())
+            .filter(|&n| n > 0)
+            .unwrap_or(500);
+        (seed, iters)
+    }
+
+    /// Advances a SplitMix64 state and returns the next pseudo-random `u64`.
+    fn next_splitmix64(state: &mut u64) -> u64 {
+        *state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut z = *state;
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        z ^ (z >> 31)
+    }
+
+    #[test]
+    fn fuzz_decode_smc_temperature() {
+        let (seed, iters) = thermal_fuzz_config();
+        let mut state = seed;
+        let data_types = [
+            TYPE_FLT,
+            TYPE_SP78,
+            0,
+            u32::MAX,
+            u32::from_be_bytes(*b"ui32"),
+        ];
+        let edge_floats = [
+            f32::NAN,
+            f32::INFINITY,
+            f32::NEG_INFINITY,
+            0.0_f32,
+            -10.0_f32,
+            9.99_f32,
+            10.0_f32,
+            65.25_f32,
+            120.0_f32,
+            120.01_f32,
+            f32::MIN_POSITIVE,
+        ];
+
+        for iter in 0..iters {
+            let dt = data_types[(next_splitmix64(&mut state) as usize) % data_types.len()];
+            let data_size = (next_splitmix64(&mut state) % 65) as u32;
+            let len = (next_splitmix64(&mut state) % 33) as usize;
+            let mut buf = Vec::with_capacity(len);
+            if iter % 3 == 0 {
+                let val = edge_floats[(next_splitmix64(&mut state) as usize) % edge_floats.len()];
+                buf.extend_from_slice(&val.to_le_bytes());
+                buf.truncate(len);
+            } else if iter % 3 == 1 {
+                let raw_sp78 = (next_splitmix64(&mut state) & 0xFFFF) as u16;
+                buf.extend_from_slice(&raw_sp78.to_be_bytes());
+                buf.truncate(len);
+            } else {
+                for _ in 0..len {
+                    buf.push((next_splitmix64(&mut state) & 0xFF) as u8);
+                }
+            }
+
+            if let Some(temp) = decode_smc_temperature(dt, data_size, &buf) {
+                assert!(
+                    temp.is_finite() && (10.0..=120.0).contains(&temp),
+                    "seed={seed} iter={iter} invalid decoded temp={temp} dt={dt} size={data_size} buf={buf:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn fuzz_thermal_classification_and_aggregation() {
+        let (seed, iters) = thermal_fuzz_config();
+        let mut state = seed ^ 0xDEAD_BEEF_CAFE_BABE;
+        let chips = [
+            ChipFamily::AppleM1,
+            ChipFamily::AppleM2,
+            ChipFamily::AppleM3,
+            ChipFamily::AppleM4,
+            ChipFamily::AppleOther,
+            ChipFamily::Intel,
+        ];
+        let key_tokens = [
+            "Tp",
+            "Te",
+            "Tf",
+            "TC",
+            "Tg",
+            "TB",
+            "TH",
+            "Tm",
+            "TW",
+            "Ts",
+            "TCHP",
+            "TCMz",
+            "TCMb",
+            "00",
+            "05",
+            "gpu",
+            "CPU",
+            "tdie",
+            "tdev",
+            "tcal",
+            "NAND",
+            "gas gauge",
+            "memory",
+            "wifi",
+            "M1",
+            "M2",
+            "M3",
+            "M4",
+            "Intel",
+            " ",
+            "_",
+            "🦀",
+        ];
+        let temp_edges = [
+            -273.15_f32,
+            0.0,
+            9.9,
+            10.0,
+            45.5,
+            120.0,
+            120.1,
+            f32::NAN,
+            f32::INFINITY,
+            f32::NEG_INFINITY,
+        ];
+
+        for iter in 0..iters {
+            let count = 1 + ((next_splitmix64(&mut state) as usize) % 16);
+            let mut readings = Vec::with_capacity(count);
+            for _ in 0..count {
+                let token_count = 1 + ((next_splitmix64(&mut state) as usize) % 4);
+                let mut name = String::new();
+                for _ in 0..token_count {
+                    let tok = key_tokens[(next_splitmix64(&mut state) as usize) % key_tokens.len()];
+                    name.push_str(tok);
+                }
+                let _ = parse_chip_family(&name);
+                let _ = classify_smc_key(&name);
+                let _ = classify_hid_sensor_name(&name);
+
+                let temp = if next_splitmix64(&mut state).is_multiple_of(2) {
+                    temp_edges[(next_splitmix64(&mut state) as usize) % temp_edges.len()]
+                } else {
+                    f32::from_bits(next_splitmix64(&mut state) as u32)
+                };
+                readings.push((name, temp));
+            }
+
+            let chip = chips[(next_splitmix64(&mut state) as usize) % chips.len()];
+            let (smc_avg, _, smc_sensors) = process_smc_readings(&readings, chip);
+            if let Some(avg) = smc_avg {
+                assert!(
+                    avg.is_finite() && (10.0..=120.0).contains(&avg),
+                    "seed={seed} iter={iter} invalid smc_avg={avg}"
+                );
+            }
+            for s in &smc_sensors {
+                assert!(
+                    s.temperature_c.is_finite() && (10.0..=120.0).contains(&s.temperature_c),
+                    "seed={seed} iter={iter} invalid smc sensor temp={:?}",
+                    s
+                );
+            }
+
+            let (hid_avg, _, hid_sensors) = process_hid_readings(&readings);
+            if let Some(avg) = hid_avg {
+                assert!(
+                    avg.is_finite() && (10.0..=120.0).contains(&avg),
+                    "seed={seed} iter={iter} invalid hid_avg={avg}"
+                );
+            }
+            let mut seen_ids = HashSet::with_capacity(hid_sensors.len());
+            for s in &hid_sensors {
+                assert!(
+                    s.temperature_c.is_finite() && (10.0..=120.0).contains(&s.temperature_c),
+                    "seed={seed} iter={iter} invalid hid sensor temp={:?}",
+                    s
+                );
+                assert!(
+                    seen_ids.insert(s.id.as_str()),
+                    "seed={seed} iter={iter} duplicate hid sensor id={}",
+                    s.id
+                );
+            }
+        }
     }
 }
