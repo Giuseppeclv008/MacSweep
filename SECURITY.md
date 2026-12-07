@@ -4,16 +4,25 @@
 
 | Version | Supported |
 | ------- | --------- |
-| `0.1.x` | Yes       |
+| `0.2.x` | Yes |
+| `0.1.x` | Security fixes via upgrade to `0.2.x` |
 
 ## Reporting a Vulnerability
 
 Please **do not** open a public GitHub issue for security vulnerabilities.
 
-Instead, report vulnerabilities privately through **GitHub Security Advisories** (`Security` -> `Advisories` -> `Report a vulnerability` in this repository). Include:
+Instead, submit vulnerability reports privately through [GitHub Security Advisories](https://github.com/Giuseppeclv008/MacSweep/security/advisories/new). Published advisories are listed at [MacSweep Security Advisories](https://github.com/Giuseppeclv008/MacSweep/security/advisories).
+
+Please include:
 - Affected component or crate (`macsweep-safety`, `macsweep-cleaner`, `macsweep-ffi`, `MacSweepKit`, etc.)
 - Reproduction steps or proof-of-concept
 - Potential impact on path containment, privilege boundaries, or user data
+
+## Response & Coordinated Disclosure Policy
+
+- **Acknowledgement SLA:** Reports submitted through private [GitHub Security Advisories](https://github.com/Giuseppeclv008/MacSweep/security/advisories/new) are acknowledged within **72 hours**.
+- **Triage & Remediation:** Confirmed vulnerabilities are triaged promptly, patched on a private advisory fork, and released with updated build artifacts and release checksums.
+- **Coordinated Public Disclosure:** Advisory details are published at [MacSweep Security Advisories](https://github.com/Giuseppeclv008/MacSweep/security/advisories) only after a fixed version is released so users have time to update safely.
 
 ## Security & Safety Design Summary
 
