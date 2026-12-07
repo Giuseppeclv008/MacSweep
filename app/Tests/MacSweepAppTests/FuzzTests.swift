@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import MacSweepKit
 
 private let defaultFuzzSeed: UInt64 = 0x4D41_4353_5745_4550
@@ -35,8 +36,8 @@ private struct FuzzRng {
 
         let iters: Int
         if let rawIters = env["MACSWEEP_FUZZ_ITERS"]?.trimmingCharacters(in: .whitespacesAndNewlines),
-           let parsed = Int(rawIters),
-           parsed > 0
+            let parsed = Int(rawIters),
+            parsed > 0
         {
             iters = parsed
         } else {
@@ -165,14 +166,16 @@ struct FuzzTests {
         ]
 
         for iter in 0..<iters {
-            let byteInput: String = switch iter % 3 {
-            case 0: rng.pick(byteCorpus)
-            case 1: rng.mutateString(rng.pick(byteCorpus), maxLen: 128)
-            default: String(decoding: rng.randomBytes(count: rng.nextInt(upper: 64)), as: UTF8.self)
-            }
+            let byteInput: String =
+                switch iter % 3 {
+                case 0: rng.pick(byteCorpus)
+                case 1: rng.mutateString(rng.pick(byteCorpus), maxLen: 128)
+                default: String(decoding: rng.randomBytes(count: rng.nextInt(upper: 64)), as: UTF8.self)
+                }
             _ = DockerOutputParser.parseByteSize(byteInput)
 
-            let dfInput = iter % 2 == 0
+            let dfInput =
+                iter % 2 == 0
                 ? rng.mutateString(rng.pick(dfCorpus), maxLen: 1024)
                 : String(decoding: rng.randomBytes(count: rng.nextInt(upper: 256)), as: UTF8.self)
             let customNetCount = rng.nextInt(upper: 3) == 0 ? -42 : rng.nextInt(upper: 1000)
@@ -210,11 +213,12 @@ struct FuzzTests {
         ]
 
         for iter in 0..<iters {
-            let payload: Data = switch iter % 3 {
-            case 0: Data(rng.pick(corpus).utf8)
-            case 1: rng.mutateData(Data(rng.pick(corpus).utf8), maxLen: 512)
-            default: rng.randomBytes(count: rng.nextInt(upper: 256))
-            }
+            let payload: Data =
+                switch iter % 3 {
+                case 0: Data(rng.pick(corpus).utf8)
+                case 1: rng.mutateData(Data(rng.pick(corpus).utf8), maxLen: 512)
+                default: rng.randomBytes(count: rng.nextInt(upper: 256))
+                }
 
             if let parsed = try? MacOSNetworkQualitySpeedTestProvider.parseNetworkQualityJSON(payload) {
                 #expect(
@@ -247,17 +251,22 @@ struct FuzzTests {
         var rng = FuzzRng(seed: seed ^ 0x3333_4444_5555_6666)
         let decoder = JSONDecoder()
 
-        let telemetrySeed = #"{"ok":true,"data":{"timestamp_ms":1,"cpu":{"total_pct":1.0,"user_pct":0.5,"system_pct":0.5,"temperature_c":42.0,"temp_sensor_count":2},"memory":{"total_bytes":100,"available_bytes":50,"active_bytes":20,"wired_bytes":10,"compressed_bytes":5,"swap_used_bytes":0,"swap_total_bytes":0,"pressure":"Normal"},"storage":{"total_bytes":1000,"free_bytes":500,"available_bytes":500},"battery":null,"network":{"primary_interface":"en0","rx_bytes_per_sec":0,"tx_bytes_per_sec":0},"usb_devices":[],"external_volumes":[]}}"#
-        let pollSeed = #"{"ok":true,"data":{"scan_id":1,"status":"Completed","phase":"Completed","items_scanned":0,"bytes_found":0,"permission_denied_count":0,"junk_groups":[],"security_findings":[],"warnings":[]}}"#
-        let cleanSeed = #"{"ok":true,"data":{"dry_run":true,"succeeded_count":0,"failed_count":0,"bytes_freed":0,"log_path":"","results":[]}}"#
+        let telemetrySeed =
+            #"{"ok":true,"data":{"timestamp_ms":1,"cpu":{"total_pct":1.0,"user_pct":0.5,"system_pct":0.5,"temperature_c":42.0,"temp_sensor_count":2},"memory":{"total_bytes":100,"available_bytes":50,"active_bytes":20,"wired_bytes":10,"compressed_bytes":5,"swap_used_bytes":0,"swap_total_bytes":0,"pressure":"Normal"},"storage":{"total_bytes":1000,"free_bytes":500,"available_bytes":500},"battery":null,"network":{"primary_interface":"en0","rx_bytes_per_sec":0,"tx_bytes_per_sec":0},"usb_devices":[],"external_volumes":[]}}"#
+        let pollSeed =
+            #"{"ok":true,"data":{"scan_id":1,"status":"Completed","phase":"Completed","items_scanned":0,"bytes_found":0,"permission_denied_count":0,"junk_groups":[],"security_findings":[],"warnings":[]}}"#
+        let cleanSeed =
+            #"{"ok":true,"data":{"dry_run":true,"succeeded_count":0,"failed_count":0,"bytes_freed":0,"log_path":"","results":[]}}"#
         let agentSeed = #"{"ok":false,"error":{"code":"SafetyRejected","message":"denied"}}"#
-        let findingsSeed = #"{"ok":true,"data":[{"id":"x","kind":"LaunchAgent","severity":"Info","title":"t","reason":"r","item_path":"/tmp/a.plist","executable_path":null,"sha256":null,"ioc_match":null,"signature_status":null,"signing_authority":null,"team_id":null,"can_disable_user_agent":false}]}"#
+        let findingsSeed =
+            #"{"ok":true,"data":[{"id":"x","kind":"LaunchAgent","severity":"Info","title":"t","reason":"r","item_path":"/tmp/a.plist","executable_path":null,"sha256":null,"ioc_match":null,"signature_status":null,"signing_authority":null,"team_id":null,"can_disable_user_agent":false}]}"#
 
         let seeds = [telemetrySeed, pollSeed, cleanSeed, agentSeed, findingsSeed]
 
         for iter in 0..<iters {
             let base = Data(rng.pick(seeds).utf8)
-            let data = iter % 2 == 0
+            let data =
+                iter % 2 == 0
                 ? rng.mutateData(base, maxLen: 2048)
                 : rng.randomBytes(count: rng.nextInt(upper: 512))
 
@@ -282,7 +291,9 @@ struct FuzzTests {
         var rng = FuzzRng(seed: seed ^ 0x7777_8888_9999_AAAA)
 
         let uintEdges: [UInt64] = [0, 1, 1024, 1_048_576, 1_000_000_000, UInt64.max / 2, UInt64.max]
-        let phaseSeeds = ["", "   ", "Starting", "Completed", "Cancelled", "Failed", "Scanning DevJunk", "Auditing launch_plists"]
+        let phaseSeeds = [
+            "", "   ", "Starting", "Completed", "Cancelled", "Failed", "Scanning DevJunk", "Auditing launch_plists",
+        ]
 
         for iter in 0..<iters {
             let bytes = iter % 3 == 0 ? rng.pick(uintEdges) : rng.nextUInt64()
@@ -303,16 +314,21 @@ struct FuzzTests {
                 }
             }
 
-            let mins: UInt32? = switch iter % 4 {
-            case 0: nil
-            case 1: 0
-            case 2: UInt32.max
-            default: UInt32(truncatingIfNeeded: rng.nextUInt64())
-            }
+            let mins: UInt32? =
+                switch iter % 4 {
+                case 0: nil
+                case 1: 0
+                case 2: UInt32.max
+                default: UInt32(truncatingIfNeeded: rng.nextUInt64())
+                }
             if let mins, mins > 0 {
-                #expect(MacSweepFormatters.durationMinutes(mins) != nil, "seed=\(seed) iter=\(iter) nil duration for \(mins)")
+                #expect(
+                    MacSweepFormatters.durationMinutes(mins) != nil,
+                    "seed=\(seed) iter=\(iter) nil duration for \(mins)")
             } else {
-                #expect(MacSweepFormatters.durationMinutes(mins) == nil, "seed=\(seed) iter=\(iter) non-nil duration for \(String(describing: mins))")
+                #expect(
+                    MacSweepFormatters.durationMinutes(mins) == nil,
+                    "seed=\(seed) iter=\(iter) non-nil duration for \(String(describing: mins))")
             }
 
             let epoch = iter % 3 == 0 ? rng.pick(uintEdges) : rng.nextUInt64()
@@ -388,7 +404,8 @@ struct FuzzTests {
                 Issue.record("seed=\(seed) iter=\(iter) cleanExecute(dryRun: true) threw: \(error)")
             }
 
-            let rejectedAgentPath = path.hasPrefix("/System") || path.hasPrefix("/Library/LaunchDaemons")
+            let rejectedAgentPath =
+                path.hasPrefix("/System") || path.hasPrefix("/Library/LaunchDaemons")
                 ? path
                 : "/System/NonExistent/\(iter).plist"
             do {
