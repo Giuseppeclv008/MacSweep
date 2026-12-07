@@ -21,11 +21,34 @@ extern "C" {
     pub(crate) fn IOIteratorNext(iterator: IoObject) -> IoObject;
     /// Builds an `IOKit` matching dictionary for a named driver or service class.
     pub(crate) fn IOServiceMatching(name: *const c_char) -> CFMutableDictionaryRef;
+    /// Returns the first `IOKit` service matching `matching`, consuming one reference to it.
+    pub(crate) fn IOServiceGetMatchingService(
+        main_port: libc::mach_port_t,
+        matching: CFDictionaryRef,
+    ) -> IoObject;
     /// Populates an iterator over `IOKit` registry services matching the given dictionary.
     pub(crate) fn IOServiceGetMatchingServices(
         main_port: libc::mach_port_t,
         matching: CFDictionaryRef,
         existing: *mut IoObject,
+    ) -> libc::kern_return_t;
+    /// Opens a user-client connection to an `IOKit` service handle.
+    pub(crate) fn IOServiceOpen(
+        service: IoObject,
+        owning_task: libc::mach_port_t,
+        connect_type: u32,
+        connect: *mut IoObject,
+    ) -> libc::kern_return_t;
+    /// Closes an `IOKit` user-client connection opened via `IOServiceOpen`.
+    pub(crate) fn IOServiceClose(connect: IoObject) -> libc::kern_return_t;
+    /// Invokes a structure-based selector method on an open `IOKit` user-client connection.
+    pub(crate) fn IOConnectCallStructMethod(
+        connection: IoObject,
+        selector: u32,
+        input_struct: *const c_void,
+        input_struct_cnt: usize,
+        output_struct: *mut c_void,
+        output_struct_cnt: *mut usize,
     ) -> libc::kern_return_t;
     /// Allocates a `CoreFoundation` dictionary containing all properties of an `IOKit` entry.
     pub(crate) fn IORegistryEntryCreateCFProperties(
@@ -49,6 +72,21 @@ impl Drop for OwnedIoObject {
             // SAFETY: `self.0` is an owned non-zero IOKit object handle.
             unsafe {
                 IOObjectRelease(self.0);
+            }
+        }
+    }
+}
+
+/// RAII wrapper for an IOKit `io_connect_t` handle closed via `IOServiceClose`.
+pub(crate) struct OwnedIoConnect(pub(crate) IoObject);
+
+impl Drop for OwnedIoConnect {
+    /// Closes the underlying IOKit connection handle via `IOServiceClose`.
+    fn drop(&mut self) {
+        if self.0 != 0 {
+            // SAFETY: `self.0` is an owned non-zero IOKit user-client connection.
+            unsafe {
+                IOServiceClose(self.0);
             }
         }
     }

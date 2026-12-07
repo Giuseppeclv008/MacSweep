@@ -37,6 +37,89 @@ public struct FfiResponse<T: Decodable & Sendable>: Decodable, Sendable {
 extension FfiResponse: Encodable where T: Encodable {}
 extension FfiResponse: Equatable where T: Equatable {}
 
+/// Hardware component category associated with a thermal sensor.
+public enum ThermalComponentCategory: String, Codable, Sendable, Equatable, Hashable, CaseIterable {
+    case cpu = "Cpu"
+    case gpu = "Gpu"
+    case battery = "Battery"
+    case storage = "Storage"
+    case memory = "Memory"
+    case network = "Network"
+    case chassis = "Chassis"
+
+    /// Human-readable Italian group title displayed in Expert Mode.
+    public var title: String {
+        switch self {
+        case .cpu:
+            return "CPU"
+        case .gpu:
+            return "GPU"
+        case .battery:
+            return "Batteria"
+        case .storage:
+            return "Archivio / SSD"
+        case .memory:
+            return "Memoria"
+        case .network:
+            return "Wi-Fi / Rete"
+        case .chassis:
+            return "Scheda Madre e Chassis"
+        }
+    }
+
+    /// SF Symbol name representing the hardware component category.
+    public var symbol: String {
+        switch self {
+        case .cpu:
+            return "cpu"
+        case .gpu:
+            return "display"
+        case .battery:
+            return "battery.100"
+        case .storage:
+            return "internaldrive"
+        case .memory:
+            return "memorychip"
+        case .network:
+            return "wifi"
+        case .chassis:
+            return "desktopcomputer"
+        }
+    }
+}
+
+/// Single hardware thermal sensor reading decoded from the Rust telemetry snapshot.
+public struct ThermalSensorReading: Codable, Sendable, Equatable, Hashable, Identifiable {
+    public let id: String
+    public let label: String
+    public let key: String
+    public let category: ThermalComponentCategory
+    public let temperatureC: Double
+
+    /// Creates a thermal sensor reading model.
+    public init(
+        id: String,
+        label: String,
+        key: String,
+        category: ThermalComponentCategory,
+        temperatureC: Double
+    ) {
+        self.id = id
+        self.label = label
+        self.key = key
+        self.category = category
+        self.temperatureC = temperatureC
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case label
+        case key
+        case category
+        case temperatureC = "temperature_c"
+    }
+}
+
 /// Combined hardware and system telemetry snapshot produced by Rust.
 public struct TelemetrySnapshot: Codable, Sendable, Equatable {
     public let timestampMs: UInt64
@@ -47,7 +130,9 @@ public struct TelemetrySnapshot: Codable, Sendable, Equatable {
     public let network: NetworkMetrics
     public let usbDevices: [UsbDevice]
     public let externalVolumes: [ExternalVolume]
+    public let thermalSensors: [ThermalSensorReading]
 
+    /// Creates a telemetry snapshot value with optional hardware thermal sensor breakdown.
     public init(
         timestampMs: UInt64,
         cpu: CpuMetrics,
@@ -56,7 +141,8 @@ public struct TelemetrySnapshot: Codable, Sendable, Equatable {
         battery: BatteryMetrics?,
         network: NetworkMetrics,
         usbDevices: [UsbDevice],
-        externalVolumes: [ExternalVolume]
+        externalVolumes: [ExternalVolume],
+        thermalSensors: [ThermalSensorReading] = []
     ) {
         self.timestampMs = timestampMs
         self.cpu = cpu
@@ -66,6 +152,7 @@ public struct TelemetrySnapshot: Codable, Sendable, Equatable {
         self.network = network
         self.usbDevices = usbDevices
         self.externalVolumes = externalVolumes
+        self.thermalSensors = thermalSensors
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -77,6 +164,21 @@ public struct TelemetrySnapshot: Codable, Sendable, Equatable {
         case network
         case usbDevices = "usb_devices"
         case externalVolumes = "external_volumes"
+        case thermalSensors = "thermal_sensors"
+    }
+
+    /// Decodes a telemetry snapshot while defaulting `thermalSensors` when omitted by older payloads.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.timestampMs = try container.decode(UInt64.self, forKey: .timestampMs)
+        self.cpu = try container.decode(CpuMetrics.self, forKey: .cpu)
+        self.memory = try container.decode(MemoryMetrics.self, forKey: .memory)
+        self.storage = try container.decode(StorageMetrics.self, forKey: .storage)
+        self.battery = try container.decodeIfPresent(BatteryMetrics.self, forKey: .battery)
+        self.network = try container.decode(NetworkMetrics.self, forKey: .network)
+        self.usbDevices = try container.decode([UsbDevice].self, forKey: .usbDevices)
+        self.externalVolumes = try container.decode([ExternalVolume].self, forKey: .externalVolumes)
+        self.thermalSensors = try container.decodeIfPresent([ThermalSensorReading].self, forKey: .thermalSensors) ?? []
     }
 }
 
