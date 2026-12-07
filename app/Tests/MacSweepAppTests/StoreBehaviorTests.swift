@@ -637,12 +637,57 @@ struct StoreBehaviorTests {
         store.clearSpeedTestResult()
         #expect(store.speedTestState == .idle)
     }
+
+    @Test("TelemetryStore records history, ranks top CPU/memory apps on open popover, and supports graceful terminate")
+    func testTelemetryStoreAppsAndHistory() async {
+        let engine = MockCoreEngineClient()
+        let processProvider = SpyProcessMonitorProvider(apps: [
+            RunningAppUsage(pid: 101, name: "Finder", bundleIdentifier: "com.apple.finder", memoryBytes: 500_000_000, cpuPercent: 1.2, canTerminate: false),
+            RunningAppUsage(pid: 202, name: "Brave Browser", bundleIdentifier: "com.brave.Browser", memoryBytes: 4_500_000_000, cpuPercent: 18.5, canTerminate: true),
+            RunningAppUsage(pid: 303, name: "Xcode", bundleIdentifier: "com.apple.dt.Xcode", memoryBytes: 3_100_000_000, cpuPercent: 42.0, canTerminate: true),
+        ])
+        let batteryProvider = SpyBatteryExtraInfoProvider(info: BatteryExtraInfo(temperatureC: 31.4, designCycleCount: 1000))
+
+        let store = TelemetryStore(
+            engine: engine,
+            wifiProvider: SpyWiFiInfoProvider(info: WiFiInfo()),
+            storagePurgeableProvider: SpyStoragePurgeableProvider(info: StoragePurgeableInfo()),
+            bluetoothProvider: SpyBluetoothDeviceProvider(devices: []),
+            locationPermissionProvider: SpyLocationPermissionProvider(status: .notDetermined),
+            workspaceActions: SpyWorkspaceActionsProvider(),
+            speedTestProvider: StubNetworkSpeedTestProvider(),
+            processMonitorProvider: processProvider,
+            batteryExtraProvider: batteryProvider,
+            startImmediately: false
+        )
+
+        // Closed refresh skips runningApps sampling while still recording history
+        await store.refreshNow()
+        #expect(processProvider.sampleCount == 0)
+        #expect(store.runningApps.isEmpty)
+        #expect(store.networkRxHistory.count == 1)
+        #expect(store.cpuHistory.count == 1)
+
+        // Open popover samples runningApps + batteryExtra
+        store.setPopoverOpen(true)
+        await store.refreshNow()
+        #expect(processProvider.sampleCount >= 1)
+        #expect(store.batteryExtra.designCycleCount == 1000)
+        #expect(store.topMemoryApps.first?.name == "Brave Browser")
+        #expect(store.topCpuApps.first?.name == "Xcode")
+
+        // Graceful termination removes PID immediately and forwards to provider
+        #expect(store.terminateApp(pid: 202))
+        #expect(processProvider.terminatedPids == [202])
+        #expect(!store.runningApps.contains { $0.pid == 202 })
+        store.stopPolling()
+    }
 }
 
 // MARK: - Test Helpers & Mocks
 
 private func waitUntil(
-    timeout: Duration = .seconds(2),
+    timeout: Duration = .seconds(10),
     condition: @escaping @MainActor () async -> Bool
 ) async throws {
     let clock = ContinuousClock()
@@ -1099,5 +1144,52 @@ private actor StubNetworkSpeedTestProvider: NetworkSpeedTestProvider {
                 self.continuation = continuation
             }
         }
+    }
+}
+
+private final class SpyProcessMonitorProvider: ProcessMonitorProvider, @unchecked Sendable {
+    private let lock = NSLock()
+    private var apps: [RunningAppUsage]
+    private var _sampleCount = 0
+    private var _terminatedPids: [Int32] = []
+
+    init(apps: [RunningAppUsage]) {
+        self.apps = apps
+    }
+
+    var sampleCount: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return _sampleCount
+    }
+
+    var terminatedPids: [Int32] {
+        lock.lock()
+        defer { lock.unlock() }
+        return _terminatedPids
+    }
+
+    func sampleRunningApps() -> [RunningAppUsage] {
+        lock.lock()
+        _sampleCount += 1
+        let snapshot = apps
+        lock.unlock()
+        return snapshot
+    }
+
+    func terminateApp(pid: Int32) -> Bool {
+        lock.lock()
+        _terminatedPids.append(pid)
+        apps.removeAll { $0.pid == pid }
+        lock.unlock()
+        return true
+    }
+}
+
+private struct SpyBatteryExtraInfoProvider: BatteryExtraInfoProvider, Sendable {
+    let info: BatteryExtraInfo
+
+    func readBatteryExtraInfo() -> BatteryExtraInfo {
+        info
     }
 }

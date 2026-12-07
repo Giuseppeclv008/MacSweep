@@ -17,12 +17,16 @@ public struct MenuBarPopoverView: View {
     @Environment(\.dismiss) private var dismiss
 
     @PopoverState private var showInlineSettings: Bool = false
+    @PopoverState private var selectedSection: OverlayDetailSection?
+    @PopoverState private var hostWindow: NSWindow?
+    @PopoverState private var panelController = OverlayDetailPanelController()
 
     public init(
         telemetryStore: TelemetryStore,
         smartScanStore: SmartScanStore,
         settingsStore: AppSettingsStore = AppSettingsStore(),
         workspaceActions: any WorkspaceActionsProvider,
+        initialSelectedSection: OverlayDetailSection? = nil,
         onActivateMainWindow: @escaping @MainActor @Sendable () -> Void = {
             NSApp.setActivationPolicy(.regular)
             NSApp.activate()
@@ -35,6 +39,7 @@ public struct MenuBarPopoverView: View {
         self.smartScanStore = smartScanStore
         self.settingsStore = settingsStore
         self.workspaceActions = workspaceActions
+        self._selectedSection = PopoverState(initialValue: initialSelectedSection)
         self.onActivateMainWindow = onActivateMainWindow
         self.onQuit = onQuit
     }
@@ -63,24 +68,71 @@ public struct MenuBarPopoverView: View {
                     },
                     onQuit: onQuit
                 )
-                .frame(width: 396)
-                .preferredColorScheme(.dark)
             } else {
                 dashboardBody
             }
         }
         .frame(width: 396)
+        .background(
+            PopoverWindowHostBridge { window in
+                if hostWindow !== window {
+                    hostWindow = window
+                }
+            }
+        )
         .preferredColorScheme(.dark)
         .onAppear {
             telemetryStore.setPopoverOpen(true)
             Task { @MainActor in
                 await smartScanStore.refreshFDAStatus()
             }
+            syncDetailPanel()
+        }
+        .onChange(of: selectedSection) { _, _ in
+            syncDetailPanel()
+        }
+        .onChange(of: showInlineSettings) { _, _ in
+            syncDetailPanel()
+        }
+        .onChange(of: hostWindow) { _, _ in
+            syncDetailPanel()
         }
         .onDisappear {
             telemetryStore.setPopoverOpen(false)
+            panelController.dismiss()
             showInlineSettings = false
+            selectedSection = nil
         }
+    }
+
+    /// Synchronizes the detached side-by-side detail panel with the active section and host window.
+    private func syncDetailPanel() {
+        let activeSection = showInlineSettings ? nil : selectedSection
+        panelController.sync(
+            section: activeSection,
+            hostWindow: hostWindow,
+            onHostDismissed: {
+                selectedSection = nil
+            },
+            makeContent: { section in
+                AnyView(
+                    OverlaySectionDetailView(
+                        section: section,
+                        telemetryStore: telemetryStore,
+                        smartScanStore: smartScanStore,
+                        settingsStore: settingsStore,
+                        workspaceActions: workspaceActions,
+                        onOpenMainWindowAndScan: openMainWindowAndStartScan,
+                        onOpenMainWindow: openMainWindow,
+                        onClose: {
+                            withAnimation(.easeInOut(duration: 0.15)) {
+                                selectedSection = nil
+                            }
+                        }
+                    )
+                )
+            }
+        )
     }
 
     // MARK: - Dashboard
@@ -169,7 +221,7 @@ public struct MenuBarPopoverView: View {
             return Double(storage.freeBytes) / Double(storage.totalBytes) < 0.20
         }()
 
-        return BentoGlassCard(minHeight: 84) {
+        return BentoGlassCard(minHeight: 84, isSelected: selectedSection == .storage) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
                     Image(systemName: "internaldrive.fill")
@@ -212,6 +264,9 @@ public struct MenuBarPopoverView: View {
                 }
             }
         }
+        .onTapGesture {
+            toggleSection(.storage)
+        }
     }
 
     private var memoryCard: some View {
@@ -231,7 +286,7 @@ public struct MenuBarPopoverView: View {
             }
         }()
 
-        return BentoGlassCard(minHeight: 84) {
+        return BentoGlassCard(minHeight: 84, isSelected: selectedSection == .memory) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
                     Image(systemName: "memorychip.fill")
@@ -273,12 +328,15 @@ public struct MenuBarPopoverView: View {
                 }
             }
         }
+        .onTapGesture {
+            toggleSection(.memory)
+        }
     }
 
     private var batteryCard: some View {
         let battery = telemetryStore.metrics?.snapshot.battery
 
-        return BentoGlassCard(minHeight: 62) {
+        return BentoGlassCard(minHeight: 62, isSelected: selectedSection == .battery) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
                     Image(systemName: batterySymbol(battery))
@@ -314,12 +372,15 @@ public struct MenuBarPopoverView: View {
                 }
             }
         }
+        .onTapGesture {
+            toggleSection(.battery)
+        }
     }
 
     private var cpuCard: some View {
         let cpu = telemetryStore.metrics?.snapshot.cpu
 
-        return BentoGlassCard(minHeight: 62) {
+        return BentoGlassCard(minHeight: 62, isSelected: selectedSection == .cpu) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
                     Image(systemName: "cpu")
@@ -355,6 +416,9 @@ public struct MenuBarPopoverView: View {
                 }
             }
         }
+        .onTapGesture {
+            toggleSection(.cpu)
+        }
     }
 
     private var wifiCard: some View {
@@ -364,7 +428,7 @@ public struct MenuBarPopoverView: View {
         let isAuthorized = metrics?.locationPermission.isAuthorized == true
         let speedState = telemetryStore.speedTestState
 
-        return BentoGlassCard(minHeight: 96) {
+        return BentoGlassCard(minHeight: 96, isSelected: selectedSection == .network) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
                     Image(systemName: (wifi?.isConnected ?? true) ? "wifi" : "network")
@@ -423,6 +487,7 @@ public struct MenuBarPopoverView: View {
                     HStack {
                         Spacer()
                         Button("Test di velocità") {
+                            selectedSection = .network
                             telemetryStore.startSpeedTest()
                         }
                         .buttonStyle(.plain)
@@ -498,6 +563,7 @@ public struct MenuBarPopoverView: View {
                         HStack {
                             Spacer()
                             Button("Riprova") {
+                                selectedSection = .network
                                 telemetryStore.startSpeedTest()
                             }
                             .buttonStyle(.plain)
@@ -510,6 +576,9 @@ public struct MenuBarPopoverView: View {
                 }
             }
         }
+        .onTapGesture {
+            toggleSection(.network)
+        }
     }
 
     private var connectedDevicesCard: some View {
@@ -518,7 +587,7 @@ public struct MenuBarPopoverView: View {
         let usb = telemetryStore.metrics?.snapshot.usbDevices ?? []
         let maxVisible = settingsStore.isExpert ? 4 : 2
 
-        return BentoGlassCard(minHeight: 96) {
+        return BentoGlassCard(minHeight: 96, isSelected: selectedSection == .devices) {
             VStack(alignment: .leading, spacing: 5) {
                 Text("Dispositivi connessi")
                     .font(.subheadline)
@@ -592,6 +661,9 @@ public struct MenuBarPopoverView: View {
                 Spacer(minLength: 0)
             }
         }
+        .onTapGesture {
+            toggleSection(.devices)
+        }
     }
 
     // MARK: - Il consiglio di oggi
@@ -637,6 +709,7 @@ public struct MenuBarPopoverView: View {
         }
     }
 
+    /// Renders a recommendation banner card in the overlay footer with a quick action button.
     private func tipCard(
         badgeColor: Color,
         badgeSymbol: String,
@@ -720,6 +793,7 @@ public struct MenuBarPopoverView: View {
             Spacer()
 
             Button {
+                selectedSection = nil
                 showInlineSettings = true
             } label: {
                 Image(systemName: "gearshape.fill")
@@ -736,6 +810,7 @@ public struct MenuBarPopoverView: View {
         }
     }
 
+    /// Displays a dismissible inline error banner for telemetry or action failures.
     private func errorBanner(_ message: String) -> some View {
         HStack(spacing: 8) {
             Image(systemName: "exclamationmark.triangle.fill")
@@ -764,12 +839,25 @@ public struct MenuBarPopoverView: View {
 
     // MARK: - Helpers
 
+    /// Toggles the expanded detail panel next to the overlay for the chosen dashboard tile.
+    private func toggleSection(_ section: OverlayDetailSection) {
+        withAnimation(.easeInOut(duration: 0.15)) {
+            if selectedSection == section {
+                selectedSection = nil
+            } else {
+                selectedSection = section
+            }
+        }
+    }
+
+    /// Opens the main MacSweep window, brings it forward, and dismisses the popover.
     private func openMainWindow() {
         openWindow(id: "main")
         onActivateMainWindow()
         dismiss()
     }
 
+    /// Opens the main window and kicks off an immediate Smart Scan.
     private func openMainWindowAndStartScan() {
         openWindow(id: "main")
         onActivateMainWindow()
@@ -779,6 +867,7 @@ public struct MenuBarPopoverView: View {
         }
     }
 
+    /// Selects the SF Symbol representing current battery charge and AC/charging state.
     private func batterySymbol(_ battery: BatteryMetrics?) -> String {
         guard let battery, battery.present else {
             return "powerplug.fill"
@@ -794,6 +883,7 @@ public struct MenuBarPopoverView: View {
         }
     }
 
+    /// Builds a short Italian status headline describing battery charge state and ETA.
     private func batteryHeadline(_ battery: BatteryMetrics?) -> String {
         guard let battery else { return "Stato batteria: —" }
         guard battery.present else { return "Alimentazione AC" }
@@ -807,11 +897,13 @@ public struct MenuBarPopoverView: View {
         return base
     }
 
+    /// Formats a byte-per-second rate string for overlay Wi-Fi tile readouts.
     private func formatRate(_ bytesPerSec: UInt64) -> String {
         let formatted = MacSweepFormatters.fileBytes(bytesPerSec)
         return "\(formatted)/sec"
     }
 
+    /// Formats Mbps throughput values cleanly for compact overlay pills.
     private func formatMbps(_ mbps: Double) -> String {
         guard mbps.isFinite, mbps >= 0 else { return "0 Mbps" }
         if mbps >= 100 {
@@ -823,6 +915,7 @@ public struct MenuBarPopoverView: View {
 
 private struct BentoGlassCard<Content: View>: View {
     let minHeight: CGFloat
+    var isSelected: Bool = false
     @ViewBuilder let content: () -> Content
 
     var body: some View {
@@ -831,11 +924,15 @@ private struct BentoGlassCard<Content: View>: View {
             .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .topLeading)
             .background(
                 RoundedRectangle(cornerRadius: 13, style: .continuous)
-                    .fill(MacSweepPalette.cardFill)
+                    .fill(isSelected ? MacSweepPalette.cardSelectedFill : MacSweepPalette.cardFill)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 13, style: .continuous)
-                    .strokeBorder(MacSweepPalette.cardStroke, lineWidth: 1)
+                    .strokeBorder(
+                        isSelected ? MacSweepPalette.selectionStroke : MacSweepPalette.cardStroke,
+                        lineWidth: isSelected ? 2 : 1
+                    )
             )
+            .contentShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
     }
 }

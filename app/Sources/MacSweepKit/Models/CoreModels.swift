@@ -945,3 +945,81 @@ public enum NetworkSpeedTestState: Sendable, Equatable {
     case completed(NetworkSpeedTestResult)
     case failed(String)
 }
+
+/// Interactive detail panel section selectable from the menu bar overlay grid.
+public enum OverlayDetailSection: String, CaseIterable, Identifiable, Sendable {
+    case storage
+    case memory
+    case battery
+    case cpu
+    case network
+    case devices
+
+    public var id: String { rawValue }
+}
+
+/// Live RAM and CPU consumption snapshot for a regular macOS GUI application.
+public struct RunningAppUsage: Sendable, Equatable, Hashable, Identifiable {
+    public let pid: Int32
+    public let name: String
+    public let bundleIdentifier: String?
+    public let memoryBytes: UInt64
+    public let cpuPercent: Double
+    public let canTerminate: Bool
+
+    public var id: Int32 { pid }
+
+    public init(
+        pid: Int32,
+        name: String,
+        bundleIdentifier: String? = nil,
+        memoryBytes: UInt64,
+        cpuPercent: Double,
+        canTerminate: Bool = true
+    ) {
+        self.pid = pid
+        self.name = name
+        self.bundleIdentifier = bundleIdentifier
+        self.memoryBytes = memoryBytes
+        self.cpuPercent = cpuPercent
+        self.canTerminate = canTerminate
+    }
+}
+
+/// Supplementary non-privileged battery metadata read from IOKit `AppleSmartBattery`.
+public struct BatteryExtraInfo: Sendable, Equatable {
+    public let temperatureC: Double?
+    public let designCycleCount: UInt32?
+
+    public init(temperatureC: Double? = nil, designCycleCount: UInt32? = nil) {
+        self.temperatureC = temperatureC
+        self.designCycleCount = designCycleCount
+    }
+}
+
+/// Suitability verdict for a common network workload derived from speed test throughput and latency.
+public struct NetworkSuitabilityItem: Sendable, Equatable, Identifiable {
+    public let id: String
+    public let label: String
+    public let isSuitable: Bool
+
+    public init(id: String, label: String, isSuitable: Bool) {
+        self.id = id
+        self.label = label
+        self.isSuitable = isSuitable
+    }
+
+    /// Evaluates connection suitability across common workloads from measured download throughput and base RTT.
+    public static func evaluate(result: NetworkSpeedTestResult) -> [NetworkSuitabilityItem] {
+        let dl = result.downloadMbps.isFinite ? max(0, result.downloadMbps) : 0
+        let rtt = result.baseRttMs.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil } ?? 0
+        return [
+            NetworkSuitabilityItem(id: "gaming", label: "Gaming online", isSuitable: dl >= 25 && rtt <= 60),
+            NetworkSuitabilityItem(id: "video-stream", label: "Streaming video", isSuitable: dl >= 25),
+            NetworkSuitabilityItem(id: "video-calls", label: "Chiamate video", isSuitable: dl >= 10),
+            NetworkSuitabilityItem(id: "music-stream", label: "Streaming di musica", isSuitable: dl >= 2),
+            NetworkSuitabilityItem(id: "audio-calls", label: "Chiamate audio", isSuitable: dl >= 1),
+            NetworkSuitabilityItem(id: "messaging", label: "Messaggistica", isSuitable: dl >= 0.5),
+        ]
+    }
+}

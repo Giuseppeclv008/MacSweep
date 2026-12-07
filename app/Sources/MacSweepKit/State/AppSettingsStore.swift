@@ -31,7 +31,7 @@ public enum UIMode: String, CaseIterable, Identifiable, Sendable {
         case .simple:
             return "Interfaccia chiara e guidata per uso quotidiano, senza termini tecnici."
         case .expert:
-            return "Metriche dettagliate, percorsi file, dry-run, firme digitali, SHA-256 e Login Items."
+            return "Metriche dettagliate, percorsi file, dry-run, pulizia Docker, firme digitali, SHA-256 e Login Items."
         }
     }
 
