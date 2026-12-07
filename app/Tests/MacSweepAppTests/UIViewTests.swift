@@ -474,12 +474,18 @@ struct UIViewTests {
         try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: tmpDir) }
 
-        try renderViewPNG(thermalViewEmpty, size: CGSize(width: 780, height: 520), outputURL: tmpDir.appendingPathComponent("thermal-empty.png"))
+        try renderViewPNG(
+            thermalViewEmpty, size: CGSize(width: 780, height: 520),
+            outputURL: tmpDir.appendingPathComponent("thermal-empty.png"))
         await engine.setThermalSensors(sensors)
         await telemetryStore.refreshNow()
         let thermalViewPopulated = ThermalSensorsView(telemetryStore: telemetryStore)
-        try renderViewPNG(thermalViewPopulated, size: CGSize(width: 780, height: 520), outputURL: tmpDir.appendingPathComponent("thermal-populated.png"))
-        try renderViewPNG(mainWindow, size: CGSize(width: 920, height: 660), outputURL: tmpDir.appendingPathComponent("main-temperatures.png"))
+        try renderViewPNG(
+            thermalViewPopulated, size: CGSize(width: 780, height: 520),
+            outputURL: tmpDir.appendingPathComponent("thermal-populated.png"))
+        try renderViewPNG(
+            mainWindow, size: CGSize(width: 920, height: 660),
+            outputURL: tmpDir.appendingPathComponent("main-temperatures.png"))
         telemetryStore.stopPolling()
     }
     @Test("All six OverlayDetailSection side-by-side detail panels render cleanly without layout failures")

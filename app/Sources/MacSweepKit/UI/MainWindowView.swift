@@ -135,7 +135,8 @@ public struct MainWindowView: View {
                             ContentUnavailableView(
                                 "Telemetria termica non configurata",
                                 systemImage: "thermometer.slash",
-                                description: Text("Collega TelemetryStore per visualizzare le temperature dei componenti.")
+                                description: Text(
+                                    "Collega TelemetryStore per visualizzare le temperature dei componenti.")
                             )
                         }
                     case .docker:
@@ -757,7 +758,7 @@ public struct MainWindowView: View {
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
             } else if selectedTab == .temperatures,
-                      let snapshot = telemetryStore?.metrics?.snapshot
+                let snapshot = telemetryStore?.metrics?.snapshot
             {
                 let cpuPart = snapshot.cpu.temperatureC.map { "CPU \(MacSweepFormatters.temperature($0))" } ?? "CPU N/D"
                 Text("\(cpuPart) • \(snapshot.thermalSensors.count) sensori")
