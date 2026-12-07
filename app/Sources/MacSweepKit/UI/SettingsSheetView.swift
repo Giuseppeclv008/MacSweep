@@ -296,6 +296,9 @@ public struct SettingsSheetView: View {
         case .available(let release):
             return ("Disponibile \(release.version.tagString) su GitHub", MacSweepPalette.actionCyan)
         case .downloading(let release, _):
+            if release.signatureAsset != nil {
+                return ("Download \(release.version.tagString) e verifica PQC + SHA-256...", MacSweepPalette.actionCyan)
+            }
             return ("Download \(release.version.tagString) e verifica SHA-256...", MacSweepPalette.actionCyan)
         case .installing(let release):
             return ("Installazione \(release.version.tagString) e riavvio...", MacSweepPalette.actionCyan)

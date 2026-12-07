@@ -58,6 +58,7 @@ public enum GitHubReleaseParser {
 
         let archiveAsset = selectBestArm64Archive(from: assets)
         let checksumsAsset = assets.first { $0.name == "SHA256SUMS.txt" }
+        let signatureAsset = assets.first { $0.name == "SHA256SUMS.txt.pqc.sig.json" }
 
         let trimmedTitle = dto.name?.trimmingCharacters(in: .whitespacesAndNewlines)
         let title = (trimmedTitle?.isEmpty == false) ? trimmedTitle! : "MacSweep \(version.tagString)"
@@ -71,7 +72,8 @@ public enum GitHubReleaseParser {
             htmlURL: htmlURL,
             publishedAt: publishedAt,
             archiveAsset: archiveAsset,
-            checksumsAsset: checksumsAsset
+            checksumsAsset: checksumsAsset,
+            signatureAsset: signatureAsset
         )
     }
 
@@ -205,15 +207,19 @@ public struct GitHubAppUpdateProvider: AppUpdateProvider, Sendable {
 
     private let latestReleaseURL: URL
     private let httpClient: any HTTPDataFetching
+    private let signatureVerifier: any ReleaseSignatureVerifying
+    private let publicKeyOverrideJSON: String?
     private let targetBundleURL: URL
     private let expectedBundleIdentifier: String?
     private let currentPID: Int32
     private let helperLauncher: UpdateHelperLauncher
 
-    /// Creates a `GitHubAppUpdateProvider` with injectable transport, target bundle path, and helper launcher.
+    /// Creates a `GitHubAppUpdateProvider` with injectable transport, signature verifier, bundle path, and helper launcher.
     public init(
         latestReleaseURL: URL = GitHubAppUpdateProvider.defaultLatestReleaseURL,
         httpClient: any HTTPDataFetching = URLSessionHTTPDataFetcher(),
+        signatureVerifier: any ReleaseSignatureVerifying = RustReleaseSignatureVerifier(),
+        publicKeyOverrideJSON: String? = nil,
         targetBundleURL: URL = Bundle.main.bundleURL,
         expectedBundleIdentifier: String? = Bundle.main.bundleIdentifier,
         currentPID: Int32 = ProcessInfo.processInfo.processIdentifier,
@@ -221,6 +227,8 @@ public struct GitHubAppUpdateProvider: AppUpdateProvider, Sendable {
     ) {
         self.latestReleaseURL = latestReleaseURL
         self.httpClient = httpClient
+        self.signatureVerifier = signatureVerifier
+        self.publicKeyOverrideJSON = publicKeyOverrideJSON
         self.targetBundleURL = targetBundleURL
         self.expectedBundleIdentifier = expectedBundleIdentifier
         self.currentPID = currentPID
@@ -245,13 +253,19 @@ public struct GitHubAppUpdateProvider: AppUpdateProvider, Sendable {
         return try GitHubReleaseParser.parseLatestRelease(from: data)
     }
 
-    /// Downloads the release archive and verifies its SHA-256 digest before returning its local path.
+    /// Downloads the release archive and verifies hybrid PQC signature (when active) plus SHA-256 digest before returning its local path.
     public func downloadAndVerifyArchive(for release: AppReleaseInfo) async throws -> URL {
         guard let archiveAsset = release.archiveAsset else {
             throw AppUpdateError.missingAsset
         }
 
-        let expectedHash = try await resolveExpectedSHA256(for: archiveAsset, checksumsAsset: release.checksumsAsset)
+        let enforcePQC = (publicKeyOverrideJSON != nil) || signatureVerifier.isBundledPublicKeyConfigured
+        let expectedHash: String
+        if enforcePQC {
+            expectedHash = try await resolveVerifiedPQCSHA256(for: archiveAsset, release: release)
+        } else {
+            expectedHash = try await resolveExpectedSHA256(for: archiveAsset, checksumsAsset: release.checksumsAsset)
+        }
 
         var archiveRequest = URLRequest(url: archiveAsset.downloadURL)
         archiveRequest.timeoutInterval = 120
@@ -409,6 +423,68 @@ public struct GitHubAppUpdateProvider: AppUpdateProvider, Sendable {
         } catch {
             throw AppUpdateError.networkUnavailable(error.localizedDescription)
         }
+    }
+
+    /// Fetches `SHA256SUMS.txt` and `SHA256SUMS.txt.pqc.sig.json`, verifies `Ed25519 + ML-DSA-65`, and extracts the asset digest.
+    private func resolveVerifiedPQCSHA256(
+        for archiveAsset: ReleaseAssetInfo,
+        release: AppReleaseInfo
+    ) async throws -> String {
+        guard let checksumsAsset = release.checksumsAsset else {
+            throw AppUpdateError.missingChecksum
+        }
+        guard let signatureAsset = release.signatureAsset else {
+            throw AppUpdateError.missingSignature
+        }
+
+        let checksumsText = try await downloadUTF8Text(from: checksumsAsset.downloadURL) {
+            AppUpdateError.missingChecksum
+        }
+        let signatureJSON = try await downloadUTF8Text(from: signatureAsset.downloadURL) {
+            AppUpdateError.missingSignature
+        }
+
+        let verification: ReleaseSignatureVerificationResult
+        do {
+            verification = try signatureVerifier.verifyReleaseSignature(
+                payload: checksumsText,
+                signatureJSON: signatureJSON,
+                publicKeyJSON: publicKeyOverrideJSON
+            )
+        } catch let error as AppUpdateError {
+            throw error
+        } catch {
+            throw AppUpdateError.signatureVerificationFailed(error.localizedDescription)
+        }
+
+        guard verification.valid else {
+            let reason = verification.reason ?? "firma ibrida Ed25519 + ML-DSA-65 non valida"
+            throw AppUpdateError.signatureVerificationFailed(reason)
+        }
+
+        let map = GitHubReleaseParser.parseSHA256Checksums(checksumsText)
+        let assetFileName = URL(fileURLWithPath: archiveAsset.name).lastPathComponent
+        guard let matched = map[assetFileName] else {
+            throw AppUpdateError.missingChecksum
+        }
+        return matched
+    }
+
+    /// Downloads a small release metadata file (`SHA256SUMS.txt` or `.pqc.sig.json`) and decodes UTF-8 text.
+    private func downloadUTF8Text(
+        from url: URL,
+        missingError: () -> AppUpdateError
+    ) async throws -> String {
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 15
+        request.setValue("MacSweep-Updater", forHTTPHeaderField: "User-Agent")
+        let (data, response) = try await performHTTPRequest(request)
+        guard (200...299).contains(response.statusCode),
+            let text = String(data: data, encoding: .utf8)
+        else {
+            throw missingError()
+        }
+        return text
     }
 
     /// Resolves the expected lowercase SHA-256 digest from `SHA256SUMS.txt` or `archiveAsset.digestSHA256`.

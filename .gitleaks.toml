@@ -8,3 +8,13 @@ description = "Public SonarCloud project key (not a secret)"
 regexes = [
     '''Giuseppeclv008_MacSweep''',
 ]
+
+[[allowlists]]
+description = "Public Ed25519 + ML-DSA-65 test-only fixture lines in AppUpdateTests (contains no private keys)"
+paths = [
+    '''app/Tests/MacSweepAppTests/AppUpdateTests\.swift''',
+]
+regexes = [
+    '''swift-test-3cfe6da4ff84''',
+]
+regexTarget = "line"

@@ -4,4 +4,6 @@ core/target/
 app/.build/
 dist/
 .DS_Store
+release-signing-secret*.json
+*.secret.json
 

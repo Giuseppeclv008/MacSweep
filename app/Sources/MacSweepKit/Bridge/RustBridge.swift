@@ -131,7 +131,7 @@ public struct RustBridge: CoreEngineClient, Sendable {
     }
 
     /// Decodes a Rust-allocated JSON `FfiResponse<T>` C string and always frees the native pointer.
-    private static func decodeAndFree<T: Decodable & Sendable>(
+    internal static func decodeAndFree<T: Decodable & Sendable>(
         _ ptr: UnsafeMutablePointer<CChar>?,
         function: String
     ) throws -> T {
@@ -152,5 +152,46 @@ public struct RustBridge: CoreEngineClient, Sendable {
             throw RustBridgeError.ffi(err)
         }
         throw RustBridgeError.missingData(function: function)
+    }
+}
+
+/// FFI verifier validating hybrid `Ed25519 + ML-DSA-65` release signatures via `macsweep_core`.
+public struct RustReleaseSignatureVerifier: ReleaseSignatureVerifying, Sendable {
+    private struct VerifyRequest: Encodable {
+        let payload: String
+        let signature_json: String
+        let public_key_json: String?
+    }
+
+    /// Creates a Rust-backed hybrid release signature verifier.
+    public init() {}
+
+    /// Returns `true` when `resources/release-signing-pub.json` embeds an active public key.
+    public var isBundledPublicKeyConfigured: Bool {
+        macsweep_release_pqc_key_configured() == 1
+    }
+
+    /// Verifies `payload` against `signatureJSON` via the Rust `Ed25519 + ML-DSA-65` FFI verifier.
+    public func verifyReleaseSignature(
+        payload: String,
+        signatureJSON: String,
+        publicKeyJSON: String? = nil
+    ) throws -> ReleaseSignatureVerificationResult {
+        let request = VerifyRequest(
+            payload: payload,
+            signature_json: signatureJSON,
+            public_key_json: publicKeyJSON
+        )
+        let requestData = try JSONEncoder().encode(request)
+        guard let requestString = String(data: requestData, encoding: .utf8) else {
+            throw RustBridgeError.invalidInput(
+                message: "Failed to encode verify_release_signature request as UTF-8."
+            )
+        }
+
+        let ptr = requestString.withCString { cStr in
+            macsweep_verify_release_signature(cStr)
+        }
+        return try RustBridge.decodeAndFree(ptr, function: "macsweep_verify_release_signature")
     }
 }

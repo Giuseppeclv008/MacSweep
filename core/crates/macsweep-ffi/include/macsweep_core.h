@@ -49,6 +49,15 @@ char *macsweep_scan_login_items(void);
 // Returns 1 = granted, 0 = not granted, -1 = error.
 int32_t macsweep_check_fda(void);
 
+// Verifies a hybrid Ed25519 + ML-DSA-65 release signature JSON payload against
+// pinned or override public key JSON.
+// Caller must free the returned non-NULL string with macsweep_free_string().
+char *macsweep_verify_release_signature(const char *request_json);
+
+// Checks whether a bundled post-quantum hybrid release public key is configured.
+// Returns 1 = configured, 0 = unconfigured, -1 = error.
+int32_t macsweep_release_pqc_key_configured(void);
+
 // Frees any non-NULL char* returned by macsweep_* functions. Safe no-op on NULL.
 void macsweep_free_string(char *ptr);
 
