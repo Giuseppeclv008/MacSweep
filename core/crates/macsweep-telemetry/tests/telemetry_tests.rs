@@ -44,6 +44,20 @@ fn test_thermal_and_battery_graceful_fallback_never_panics() {
         assert_eq!(snap.cpu.temp_sensor_count, 0);
     }
 
+    let mut seen_sensor_ids = HashSet::new();
+    for sensor in &snap.thermal_sensors {
+        assert!(!sensor.id.is_empty());
+        assert!(
+            seen_sensor_ids.insert(sensor.id.clone()),
+            "duplicate thermal sensor id: {}",
+            sensor.id
+        );
+        assert!(!sensor.label.is_empty());
+        assert!(!sensor.key.is_empty());
+        assert!(sensor.temperature_c.is_finite());
+        assert!((10.0..=120.0).contains(&sensor.temperature_c));
+    }
+
     if let Some(b) = snap.battery {
         assert!(b.present);
         assert!((0.0..=100.0).contains(&b.charge_pct));

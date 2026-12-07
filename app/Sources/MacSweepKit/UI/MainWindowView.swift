@@ -10,6 +10,7 @@ private typealias ViewState = SwiftUI.State
 public enum MainWindowTab: String, CaseIterable, Identifiable, Sendable {
     case junk
     case security
+    case temperatures
     case docker
 
     public var id: Self { self }
@@ -20,6 +21,8 @@ public enum MainWindowTab: String, CaseIterable, Identifiable, Sendable {
             return "Pulizia File"
         case .security:
             return "Controllo Sicurezza"
+        case .temperatures:
+            return "Temperature"
         case .docker:
             return "Docker"
         }
@@ -125,6 +128,16 @@ public struct MainWindowView: View {
                         junkTabContent
                     case .security:
                         securityTabContent
+                    case .temperatures:
+                        if let telemetryStore {
+                            ThermalSensorsView(telemetryStore: telemetryStore)
+                        } else {
+                            ContentUnavailableView(
+                                "Telemetria termica non configurata",
+                                systemImage: "thermometer.slash",
+                                description: Text("Collega TelemetryStore per visualizzare le temperature dei componenti.")
+                            )
+                        }
                     case .docker:
                         if let dockerStore {
                             DockerCleanupView(dockerStore: dockerStore)
@@ -722,7 +735,7 @@ public struct MainWindowView: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .frame(maxWidth: 480)
+            .frame(maxWidth: 580)
 
             Spacer()
 
@@ -735,6 +748,14 @@ public struct MainWindowView: View {
                 .monospacedDigit()
             } else if selectedTab == .security && !smartScanStore.securityFindings.isEmpty {
                 Text("\(smartScanStore.securityFindings.count) elementi rilevati")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+            } else if selectedTab == .temperatures,
+                      let snapshot = telemetryStore?.metrics?.snapshot
+            {
+                let cpuPart = snapshot.cpu.temperatureC.map { "CPU \(MacSweepFormatters.temperature($0))" } ?? "CPU N/D"
+                Text("\(cpuPart) • \(snapshot.thermalSensors.count) sensori")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
@@ -761,6 +782,8 @@ public struct MainWindowView: View {
         case .security:
             let count = smartScanStore.securityFindings.count
             return count > 0 ? "\(tab.title) (\(count))" : tab.title
+        case .temperatures:
+            return tab.title
         case .docker:
             guard let dockerSnapshot = dockerStore?.snapshot,
                   case .available = dockerSnapshot.availability,
