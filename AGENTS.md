@@ -25,7 +25,9 @@ This file provides complete repository context, architectural invariants, safety
 - [`.gitleaks.toml`](.gitleaks.toml) — Secret-scanning rules and allowlists.
 - [`.githooks/prepare-commit-msg`](.githooks/prepare-commit-msg) — Optional local Ollama commit message hook (`OLLAMA_SKIP_HOOK=1` bypasses it).
 - [`resources/AppIcon.icns`](resources/AppIcon.icns) & [`resources/ioc-hashes.json`](resources/ioc-hashes.json) — App icon and bundled SHA-256 IOC dataset.
+- [`resources/release-signing-pub.json`](resources/release-signing-pub.json) — Pinned hybrid `Ed25519 + ML-DSA-65` release public key bundle (`configured: false` until a real key is generated and committed).
 - [`SECURITY.md`](SECURITY.md), [`README.md`](README.md), [`docs/`](docs/) — Security policy, project documentation, and screenshots/plans.
+- [`HANDOFF.md`](HANDOFF.md) — In-flight branch state, verified checks, owner-only follow-ups, and local environment gotchas. Update it whenever the working state changes.
 
 ### Rust Workspace (`core/crates/`)
 | Crate | Responsibility |
@@ -34,7 +36,7 @@ This file provides complete repository context, architectural invariants, safety
 | `macsweep-safety` | `PathSafetyGuard` (`guard.rs`: path canonicalization, allowed-root enforcement, TOCTOU symlink-flip checks) and `JsonlAuditLog` (`audit_log.rs`). |
 | `macsweep-cleaner` | Deletion & cleanup backends: `trash_backend.rs` (default move-to-Trash + gated `UserTrash` permanent delete) and `agent_control.rs` (`launchctl bootout` + plist trashing for user LaunchAgents). |
 | `macsweep-scanner` | Bounded parallel filesystem walker (`walker.rs`) and 6 junk rules under `rules/`: `dev_junk.rs`, `user_caches.rs`, `user_logs.rs`, `user_trash.rs`, `app_leftovers.rs`, `large_old.rs`. |
-| `macsweep-security` | Persistence & binary checks under `checks/`: `launch_plists.rs`, `quarantine.rs`, `btm_login_items.rs`, plus `codesign.rs` (Security.framework verification) and `ioc.rs` (hash matching). |
+| `macsweep-security` | Persistence & binary checks under `checks/`: `launch_plists.rs`, `quarantine.rs`, `btm_login_items.rs`, plus `codesign.rs` (Security.framework verification), `ioc.rs` (hash matching), and `release_signing.rs` (hybrid `Ed25519 + ML-DSA-65` sign/verify) exposed by the `bin/macsweep-release-sign.rs` CLI (`keygen`/`sign`/`verify`). |
 | `macsweep-telemetry` | Native macOS collectors under `collectors/`: `cpu.rs`, `memory.rs`, `storage.rs`, `battery.rs`, `network.rs`, `thermal.rs`, `usb.rs`, `volumes.rs`, `cf.rs` (lightweight vs heavy device collectors). |
 | `macsweep-ffi` | Composition root (`composition.rs`), async scan job registry (`scan_registry.rs`), non-prompting Full Disk Access probe (`fda.rs`), and C ABI exports (`lib.rs`). |
 
@@ -43,18 +45,27 @@ This file provides complete repository context, architectural invariants, safety
 - **`MacSweepApp`** (`app/Sources/MacSweepApp/MacSweepApp.swift`): `@main` entry point, `AppContainer` composition root, `MenuBarExtra(.window)` + main `Window("MacSweep", id: "main")`, `AppDelegate`, and `WindowPolicyCoordinator` (`.accessory` Dock hiding when no normal window is open).
 - **`MacSweepKit`** (`app/Sources/MacSweepKit/`):
   - `Bridge/RustBridge.swift`: Async Swift actor/client wrapping C FFI JSON calls (`decodeAndFree` always frees Rust pointers).
+  - `Models/UpdateModels.swift`: Update-check DTOs (`UpdateCheckOutcome`, release asset/manifest models, hybrid signature verification results).
   - `Models/CoreModels.swift`: `Sendable`, `Codable` (`snake_case` Rust DTOs + UI domain models such as `NetworkSuitabilityItem`, `RunningAppUsage`, `OverlayDetailSection`).
+  - `Protocols/UpdateProtocols.swift`: Update abstractions (`AppUpdateProvider`, `ReleaseSignatureVerifier`, installer/relaunch ports).
   - `Protocols/AppProtocols.swift`: Abstractions (`CoreEngineClient`, `LocalAuthenticator`, `LocationPermissionProvider`, `WiFiInfoProvider`, `StoragePurgeableProvider`, `BluetoothDeviceProvider`, `WorkspaceActionsProvider`, `NetworkSpeedTestProvider`, `ProcessMonitorProvider`, `BatteryExtraInfoProvider`).
+  - `Native/GitHubAppUpdateProvider.swift`: GitHub Releases update provider — fetches `releases/latest`, downloads `SHA256SUMS.txt` + `SHA256SUMS.txt.pqc.sig.json`, verifies hybrid signature and archive digest, then atomically swaps and relaunches the `.app`.
+  - `Native/MacOSDockerProvider.swift`: Docker/OrbStack/Rancher Desktop reclaimable-space inspection and guarded pruning (no shell invocation).
   - `Native/MacOSNativeProviders.swift`: Production CoreWLAN, CoreLocation, APFS purgeable space, IOBluetooth/IORegistry battery, `NSWorkspace`, `/usr/bin/networkQuality`, and `proc_pid_rusage` providers.
   - `Security/LAContextAuthenticator.swift`: Touch ID / macOS account password gating (`LocalAuthentication`).
-  - `State/`: `AppSettingsStore.swift` (Simple vs Expert mode), `SmartScanStore.swift` (scan/clean state machine), `TelemetryStore.swift` (adaptive polling, ring-buffer histories, speed test lifecycle, app termination).
-  - `UI/`: `MacSweepDesignSystem.swift`, `MacSweepFormatters.swift`, `MenuBarPopoverView.swift`, `OverlaySectionDetailView.swift`, `OverlayDetailPanelController.swift` (stacked on `feat/overlay-section-details` / PR #9), `SettingsSheetView.swift`, `MainWindowView.swift`.
-- **`MacSweepAppTests`** (`app/Tests/MacSweepAppTests/`): Swift Testing suites `BridgeAndNativeTests.swift`, `StoreBehaviorTests.swift`, `UIViewTests.swift`.
+  - `State/`: `AppSettingsStore.swift` (Simple vs Expert mode), `SmartScanStore.swift` (scan/clean state machine), `TelemetryStore.swift` (adaptive polling, ring-buffer histories, speed test lifecycle, app termination), `AppUpdateStore.swift` (6-hour periodic + manual update checks, download/install lifecycle, GitHub fallback).
+  - `UI/`: `MacSweepDesignSystem.swift`, `MacSweepFormatters.swift`, `MenuBarPopoverView.swift`, `OverlaySectionDetailView.swift`, `OverlayDetailPanelController.swift` (detached borderless `NSPanel`; see §3.5), `SettingsSheetView.swift`, `MainWindowView.swift`, `UpdateBannerView.swift` (update notification banner + one-click install), `DockerCleanupView.swift`.
+- **`MacSweepAppTests`** (`app/Tests/MacSweepAppTests/`): Swift Testing suites `BridgeAndNativeTests.swift`, `StoreBehaviorTests.swift`, `UIViewTests.swift`, `AppUpdateTests.swift`, `DockerCleanupTests.swift`, `FuzzTests.swift`.
 
 ### Scripts (`scripts/`)
 - [`scripts/format.sh`](scripts/format.sh): Formats all Rust (`cargo fmt`) and Swift (`swift format`) code in place, or verifies formatting + script syntax with `--check`.
 - [`scripts/build-app.sh`](scripts/build-app.sh): Compiles release `macsweep-ffi` + `MacSweepApp`, writes `Info.plist` with mandatory TCC usage keys and `AppIcon.icns`, and ad-hoc codesigns `dist/MacSweep.app`.
 - [`scripts/package-release.sh`](scripts/package-release.sh): Packages `dist/MacSweep.app` into a versioned macOS `.dmg` and checksum.
+- [`scripts/verify-release.sh`](scripts/verify-release.sh): Verifies a downloaded release manifest against the pinned hybrid `Ed25519 + ML-DSA-65` public key, then checks each artifact's SHA-256 digest.
+- [`scripts/coverage.sh`](scripts/coverage.sh): Generates Rust LCOV (`cargo llvm-cov`) and Swift coverage reports under `coverage/` for SonarQube Cloud import (`--rust-only` / `--swift-only`).
+- [`scripts/lcov-to-sonar-generic.py`](scripts/lcov-to-sonar-generic.py): Converts an LCOV tracefile into SonarQube's generic coverage XML (used for Swift, which has no native SwiftPM LCOV importer).
+- [`scripts/fuzz.sh`](scripts/fuzz.sh): Runs seedable Rust + Swift fuzz campaigns (`--iters`, `--seed`, `--rust-only`, `--swift-only`).
+- [`scripts/next-version.py`](scripts/next-version.py): Resolves the next `vMAJOR.MINOR.PATCH` release tag from Conventional Commits (`--self-test` runs its unit checks).
 - [`scripts/generate-app-icon.swift`](scripts/generate-app-icon.swift): Generates the vector squircle iconset compiled into `resources/AppIcon.icns`.
 - [`scripts/ollama-commit-msg.py`](scripts/ollama-commit-msg.py): Generates Conventional Commit suggestions via local Ollama if running.
 
@@ -102,6 +113,8 @@ This file provides complete repository context, architectural invariants, safety
    - Always pass `--locked` to Cargo commands and `--disable-automatic-resolution` to SwiftPM commands in workflows and build scripts (SonarCloud rules `githubactions:S7637`, `S8549`, `S7694`).
    - Do not add external SwiftPM dependencies to `app/Package.swift` without updating lock/security verification; keep `core/Cargo.lock` synced and clean under `cargo-audit` + `cargo-deny` (`core/deny.toml`).
    - Workflows enforce `ShellCheck` on shell scripts, `Gitleaks` for secrets, `Snyk Code`, `CodeQL` (`actions`, `rust`, `swift`), `Dependency Review`, and `SonarQube Cloud`.
+   - **Coverage import requires CI-based Sonar analysis.** SonarCloud Automatic Analysis cannot ingest coverage, so the `Sonar Coverage (macOS arm64)` and `SonarQube Cloud` jobs self-skip unless `SONAR_TOKEN` is set **and** the `SONAR_ANALYSIS_METHOD` repository variable is `ci` (set it only after disabling Automatic Analysis in SonarCloud).
+   - Coverage reports are generated on macOS and imported by the Linux scanner job, so `scripts/coverage.sh` MUST keep rewriting absolute `SF:` LCOV paths to repository-relative paths; absolute paths make Sonar silently report 0%.
 
 3. **Swift Concurrency & Test Hygiene**:
    - Project uses Swift 6 strict concurrency. Never access `@MainActor`-isolated properties directly in `deinit` or pass non-`Sendable` captures across isolation boundaries.
@@ -115,7 +128,7 @@ This file provides complete repository context, architectural invariants, safety
      3. `cargo clippy --locked --workspace --all-targets --manifest-path core/Cargo.toml -- -D warnings`;
      4. `RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --no-deps --manifest-path core/Cargo.toml`.
    - Never push unformatted Rust or Swift code; CI enforces `./scripts/format.sh --check` on every push and Pull Request.
-4. **Always Update `README.md` & Feature Documentation**:
+5. **Always Update `README.md` & Feature Documentation**:
    - Whenever adding a new feature or changing user-visible behavior, ALWAYS update [`README.md`](README.md) (and any relevant docs) in the same PR.
    - Explicitly indicate **where** each feature is located both in the app UI (e.g. `Menu Bar Overlay`, `Main Window -> Modalità Semplice`, `Main Window -> Modalità Esperto -> <Tab>`) and in the codebase (key Swift/Rust file paths).
 
@@ -163,6 +176,30 @@ swift test --package-path app --arch arm64 --disable-automatic-resolution
 - If running `swift test` with Xcode Command Line Tools where Swift Testing macro plugin resolution needs explicit flags, pass:
   `-Xswiftc -plugin-path -Xswiftc /Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing`
 - When caches in `~` are read-only or sandboxed, isolate caches via `CARGO_HOME=/tmp/macsweep-cargo-home HOME=/tmp/swift-home TMPDIR=/tmp CLANG_MODULE_CACHE_PATH=/tmp/clang-module-cache SWIFTPM_CUSTOM_LIBS_DIR=/tmp/swiftpm-libs` and `--disable-sandbox` for `swift build` / `swift test`.
+
+### Test Coverage (SonarQube Cloud Import)
+```bash
+# Generate coverage/rust-lcov.info (LCOV) and coverage/swift-coverage.xml (generic XML)
+./scripts/coverage.sh
+
+# Single-language runs
+./scripts/coverage.sh --rust-only
+./scripts/coverage.sh --swift-only
+```
+*Requires `cargo install cargo-llvm-cov --locked` plus the `llvm-tools-preview` component (or a
+Homebrew LLVM whose major version matches `rustc`; the script falls back automatically).*
+
+### Fuzzing & Release Verification
+```bash
+# Seedable Rust + Swift fuzz campaigns (replay a failure with the printed seed)
+./scripts/fuzz.sh --iters 5000 --seed 12345
+
+# Verify a downloaded release against the pinned hybrid public key
+./scripts/verify-release.sh \
+  --checksums ~/Downloads/SHA256SUMS.txt \
+  --signature ~/Downloads/SHA256SUMS.txt.pqc.sig.json \
+  --artifact ~/Downloads/MacSweep-vX.Y.Z-arm64.dmg
+```
 
 ### Bundle, Packaging & Script Checks (`scripts/`)
 ```bash

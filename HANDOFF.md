@@ -1,0 +1,179 @@
+# HANDOFF.md — Agent Handoff State
+
+Working state for whoever (human or AI agent) picks this repository up next.
+Read [`AGENTS.md`](AGENTS.md) first for architecture, safety invariants and repository rules — this
+file only covers **what is currently in flight, what is verified, and what is still owed**.
+
+- **Last updated:** 2026-12-08
+- **Branch:** `feat/pqc-hybrid-release-signing`
+- **Open Pull Request:** [#33](https://github.com/Giuseppeclv008/MacSweep/pull/33) → `main`
+
+---
+
+## 1. What This Branch Delivers
+
+Hybrid post-quantum release signing, plus the Sonar coverage pipeline added on top of it.
+
+| Area | Files |
+| --- | --- |
+| Hybrid signing core | `core/crates/macsweep-security/src/release_signing.rs` |
+| Signing CLI (`keygen`/`sign`/`verify`) | `core/crates/macsweep-security/src/bin/macsweep-release-sign.rs` |
+| FFI verification export | `core/crates/macsweep-ffi/src/lib.rs`, `core/crates/macsweep-ffi/include/macsweep_core.h` |
+| Pinned public key bundle | `resources/release-signing-pub.json` |
+| Local artifact verification | `scripts/verify-release.sh` |
+| Release signing + attestations | `.github/workflows/release.yml` |
+| Coverage generation | `scripts/coverage.sh`, `scripts/lcov-to-sonar-generic.py` |
+| Coverage import config | `sonar-project.properties`, `.github/workflows/security.yml` |
+
+The scheme is `ed25519+ml-dsa-65`: `SHA256SUMS.txt` is signed with **both** Ed25519 and NIST FIPS 204
+ML-DSA-65, and a verifier must accept **both** signatures. The in-app updater refuses to install an
+archive whose manifest signature does not verify (see `GitHubAppUpdateProvider.swift`).
+
+---
+
+## 2. Verified State (run locally on 2026-12-08)
+
+| Check | Result |
+| --- | --- |
+| `cargo clippy --locked --workspace --all-targets -- -D warnings` | clean |
+| `RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --no-deps` | clean |
+| `cargo test --locked --workspace` | **107 passed, 0 failed** |
+| `shellcheck scripts/*.sh` | clean |
+| `gitleaks git --config .gitleaks.toml` | no leaks (71 commits) |
+| `actionlint .github/workflows/*.yml` | clean |
+| `./scripts/coverage.sh --rust-only` | works — 41 files, **83.5%** Rust line coverage |
+| End-to-end `keygen` → `sign` → `verify-release.sh` | works, including tamper rejection |
+| `swift test --package-path app` | **NOT RUN LOCALLY** — see §4 |
+
+Swift coverage generation (`./scripts/coverage.sh` without `--rust-only`) is therefore
+**unverified locally**; it is exercised for the first time by the `Sonar Coverage (macOS arm64)` CI job.
+
+---
+
+## 3. Outstanding Work (owner action required)
+
+These cannot be completed by an agent — they need repository/account access.
+
+### 3.1 Release signing is inert until a real key exists
+`resources/release-signing-pub.json` is committed as a placeholder:
+```json
+{ "version": 1, "scheme": "ed25519+ml-dsa-65", "configured": false, "key_id": "unconfigured", ... }
+```
+While `configured` is `false`, the release workflow skips signing and the in-app updater falls back to
+the "Scarica da GitHub" path. To activate:
+
+1. Generate a keypair **offline**:
+   ```bash
+   cargo run --locked --release --bin macsweep-release-sign -p macsweep-security \
+     --manifest-path core/Cargo.toml -- \
+     keygen --public-out resources/release-signing-pub.json --secret-out /tmp/release-signing-secret.json
+   ```
+2. Commit the **public** bundle only. `.gitignore` already blocks `release-signing-secret*.json`
+   and `*.secret.json` — never commit the secret bundle.
+3. Store the secret bundle's JSON as the repository secret `RELEASE_PQC_SIGNING_KEY_JSON`.
+4. Keep an offline backup of the secret key. Losing it means existing installs cannot verify new
+   releases and users must reinstall manually.
+
+### 3.2 SonarQube coverage needs CI-based analysis switched on
+Coverage import **cannot work with SonarCloud Automatic Analysis** — this is a Sonar platform
+limitation, not a config bug. The `SonarQube Cloud` job currently self-skips (it completed in ~9s on
+the last run) because `vars.SONAR_ANALYSIS_METHOD` is not `ci`.
+
+Do these **in this order**, or the required check will go red:
+1. In SonarCloud → project → *Administration → Analysis Method*, **disable Automatic Analysis**.
+2. Only then set the repository variable `SONAR_ANALYSIS_METHOD=ci`
+   (`gh variable set SONAR_ANALYSIS_METHOD --body ci`).
+3. Confirm `SONAR_TOKEN` is set as a repository secret.
+
+Until step 2, both `Sonar Coverage (macOS arm64)` and `SonarQube Cloud` skip their real work by
+design, so no macOS runner minutes are spent.
+
+---
+
+## 4. Local Environment Gotchas
+
+### 4.1 `swift build` / `swift test` is broken on this machine
+Command Line Tools 6.4.2 has a half-updated SwiftPM manifest API
+(`libPackageDescription.dylib` dated Oct 21, `PackageDescription.swiftmodule` dated Nov 12), so every
+SwiftPM invocation fails while *compiling `Package.swift` itself*:
+
+```
+error: 'app': Invalid manifest
+Undefined symbols for architecture arm64:
+  "PackageDescription.Package.__allocating_init(name: ...)"
+```
+
+This is **not** caused by this branch (last successful local Swift build: 2026-12-06) and does not
+affect CI, which uses full Xcode on `macos-15`. Fix locally by installing/selecting full Xcode
+(`sudo xcode-select -s /Applications/Xcode.app`) or reinstalling CLT. `swift format` still works, so
+`./scripts/format.sh` passes.
+
+### 4.2 No `rustup` on this machine
+Rust is Homebrew-installed (`rustc 1.100.1`, LLVM 23.1.7), so `rustup component add
+llvm-tools-preview` is unavailable. `scripts/coverage.sh` detects this and falls back to Homebrew LLVM
+when its major version matches rustc's, exporting `LLVM_COV`/`LLVM_PROFDATA`. CI uses
+`dtolnay/rust-toolchain` with `components: llvm-tools-preview`, so the fallback is a no-op there.
+
+### 4.3 LCOV paths must stay relative
+`cargo llvm-cov` and `llvm-cov export` emit **absolute** `SF:` paths. Coverage is produced on a macOS
+runner but imported by the Sonar scanner on a **Linux** runner, where those paths do not exist — Sonar
+would silently report 0%. `scripts/coverage.sh` rewrites them to repository-relative paths; do not
+remove that step.
+
+---
+
+## 5. Mandatory Pre-Push / Pre-PR Gate
+
+Run and pass all of these before any `git push` (see `AGENTS.md` §4.4):
+
+```bash
+./scripts/format.sh
+./scripts/format.sh --check
+cargo clippy --locked --workspace --all-targets --manifest-path core/Cargo.toml -- -D warnings
+RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --no-deps --manifest-path core/Cargo.toml
+cargo test --locked --workspace --manifest-path core/Cargo.toml
+```
+
+Useful extras (install via `brew install shellcheck gitleaks actionlint`):
+
+```bash
+shellcheck scripts/*.sh
+gitleaks git --config .gitleaks.toml --redact --no-banner
+actionlint .github/workflows/*.yml
+```
+
+---
+
+## 6. CI Checks
+
+`main` is protected (`enforce_admins: true`); all merges go through a PR. Required checks:
+
+1. `Build and Test (macOS arm64)`
+2. `Rust Advisories & Licenses`
+3. `Gitleaks Secret Scan`
+4. `ShellCheck`
+5. `Dependency Review`
+6. `SonarQube Cloud`
+
+`Sonar Coverage (macOS arm64)` is a **new, non-required** job added by this branch. `SonarQube Cloud`
+declares `needs: sonar-coverage` with `if: always()`, and its artifact download is
+`continue-on-error`, so a coverage failure degrades to an analysis without coverage instead of
+blocking the PR.
+
+The Security workflow (and therefore the Sonar scan) runs on `push` to `main`, on PRs targeting
+`main`, weekly on cron, and via `workflow_dispatch` — so **merging a PR into `main` re-runs the scan
+and refreshes coverage** once §3.2 is done.
+
+---
+
+## 7. Known Non-Blocking Observations
+
+- Two Gitleaks allowlist entries exist in `.gitleaks.toml`. Both are **single-criterion regex**
+  allowlists on purpose: gitleaks ANDs/ORs multiple criteria depending on version, and a
+  `paths`-based entry would have allowlisted whole files. The Rust entry matches exactly two code
+  lines repo-wide (`decode_hex(&secret_key.…_hex)` call sites) and cannot mask key material.
+- `cargo llvm-cov` prints `warning: 5 functions have mismatched data`. This is benign stale-profile
+  noise from mixed debug/coverage builds and does not affect the emitted LCOV.
+- `scripts/verify-release.sh` targets `#!/usr/bin/env bash` but must stay **bash 3.2 compatible**
+  (macOS system bash): guard every array expansion with a `${#arr[@]}` check, since `set -u` treats
+  an empty array expansion as unbound in 3.2.
