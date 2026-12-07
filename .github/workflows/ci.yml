@@ -42,6 +42,9 @@ jobs:
         with:
           workspaces: core -> target
 
+      - name: Run release version resolver self-tests
+        run: python3 scripts/next-version.py --self-test
+
       - name: Check Rust formatting
         run: cargo fmt --all --manifest-path core/Cargo.toml -- --check
 
