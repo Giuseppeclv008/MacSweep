@@ -1006,6 +1006,7 @@ private struct StubWorkspaceActionsProvider: WorkspaceActionsProvider {
     func revealInFinder(path: String) {}
     func ejectVolume(mountPath: String) throws {}
     func openFullDiskAccessSettings() {}
+    func openURL(_ url: URL) {}
 }
 
 private actor ControlledSpeedTestProvider: NetworkSpeedTestProvider {

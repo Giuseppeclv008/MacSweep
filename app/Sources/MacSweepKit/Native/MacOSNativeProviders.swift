@@ -574,6 +574,18 @@ public struct MacOSWorkspaceActionsProvider: WorkspaceActionsProvider, Sendable 
             }
         }
     }
+
+    /// Opens an external `https://` URL in the user's default browser.
+    public func openURL(_ url: URL) {
+        guard url.scheme?.lowercased() == "https" else { return }
+        if Thread.isMainThread {
+            NSWorkspace.shared.open(url)
+        } else {
+            DispatchQueue.main.async {
+                NSWorkspace.shared.open(url)
+            }
+        }
+    }
 }
 
 // MARK: - macOS networkQuality Speed Test

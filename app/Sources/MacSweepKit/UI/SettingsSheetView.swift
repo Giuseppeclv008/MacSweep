@@ -7,6 +7,7 @@ public struct SettingsSheetView: View {
     @Bindable private var settingsStore: AppSettingsStore
     private let smartScanStore: SmartScanStore
     private let telemetryStore: TelemetryStore?
+    private let updateStore: AppUpdateStore?
     private let workspaceActions: any WorkspaceActionsProvider
     private let onClose: () -> Void
     private let onQuit: (() -> Void)?
@@ -15,6 +16,7 @@ public struct SettingsSheetView: View {
         settingsStore: AppSettingsStore,
         smartScanStore: SmartScanStore,
         telemetryStore: TelemetryStore? = nil,
+        updateStore: AppUpdateStore? = nil,
         workspaceActions: any WorkspaceActionsProvider,
         onClose: @escaping () -> Void,
         onQuit: (() -> Void)? = nil
@@ -22,6 +24,7 @@ public struct SettingsSheetView: View {
         self.settingsStore = settingsStore
         self.smartScanStore = smartScanStore
         self.telemetryStore = telemetryStore
+        self.updateStore = updateStore
         self.workspaceActions = workspaceActions
         self.onClose = onClose
         self.onQuit = onQuit
@@ -95,6 +98,10 @@ public struct SettingsSheetView: View {
                         }
                     }
                 }
+            }
+
+            if let updateStore {
+                updatesSection(updateStore)
             }
 
             Divider()
@@ -201,5 +208,99 @@ public struct SettingsSheetView: View {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .fill(Color.secondary.opacity(0.08))
         )
+    }
+
+    /// Renders version metadata, manual update check trigger, and one-click/fallback update actions.
+    private func updatesSection(_ updateStore: AppUpdateStore) -> some View {
+        let statusInfo = updateStatusSummary(for: updateStore)
+
+        return VStack(alignment: .leading, spacing: 10) {
+            Text("Aggiornamenti")
+                .font(.subheadline)
+                .fontWeight(.semibold)
+
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 10) {
+                    Circle()
+                        .fill(statusInfo.color)
+                        .frame(width: 8, height: 8)
+
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("MacSweep \(updateStore.currentVersion.tagString)")
+                            .font(.caption)
+                            .fontWeight(.medium)
+                        Text(statusInfo.text)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    Spacer()
+
+                    if updateStore.isBusy {
+                        ProgressView()
+                            .controlSize(.small)
+                    } else {
+                        Button("Verifica aggiornamenti") {
+                            Task { @MainActor in
+                                await updateStore.checkForUpdates(userInitiated: true)
+                            }
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    }
+                }
+
+                if !updateStore.isBusy, let release = updateStore.availableRelease {
+                    HStack(spacing: 8) {
+                        if case .available = updateStore.status, release.supportsAutomaticInstall {
+                            Button {
+                                Task { @MainActor in
+                                    await updateStore.installAvailableUpdate()
+                                }
+                            } label: {
+                                Label("Aggiorna e riavvia", systemImage: "arrow.down.circle.fill")
+                                    .font(.caption)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.small)
+                        }
+
+                        Button("Scarica da GitHub") {
+                            updateStore.openReleasePage()
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    }
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(Color.secondary.opacity(0.08))
+            )
+        }
+    }
+
+    /// Formats a localized status message and accent color for `updateStore.status`.
+    private func updateStatusSummary(for updateStore: AppUpdateStore) -> (text: String, color: Color) {
+        switch updateStore.status {
+        case .idle:
+            return ("Controllo periodico attivo tramite GitHub Releases", .secondary)
+        case .checking:
+            return ("Verifica aggiornamenti su GitHub in corso...", MacSweepPalette.actionCyan)
+        case .upToDate(let checkedAt):
+            let timeText = checkedAt.formatted(date: .omitted, time: .shortened)
+            return ("MacSweep è aggiornato (controllato alle \(timeText))", MacSweepPalette.mintGood)
+        case .available(let release):
+            return ("Disponibile \(release.version.tagString) su GitHub", MacSweepPalette.actionCyan)
+        case .downloading(let release, _):
+            return ("Download \(release.version.tagString) e verifica SHA-256...", MacSweepPalette.actionCyan)
+        case .installing(let release):
+            return ("Installazione \(release.version.tagString) e riavvio...", MacSweepPalette.actionCyan)
+        case .failed(let message, _):
+            return (message, MacSweepPalette.amberWarning)
+        }
     }
 }

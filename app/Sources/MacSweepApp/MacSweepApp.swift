@@ -19,6 +19,7 @@ struct MacSweepApp: App {
                 telemetryStore: currentContainer.telemetryStore,
                 smartScanStore: currentContainer.smartScanStore,
                 settingsStore: currentContainer.settingsStore,
+                updateStore: currentContainer.updateStore,
                 workspaceActions: currentContainer.workspaceActions,
                 onActivateMainWindow: {
                     WindowPolicyCoordinator.activateMainWindow()
@@ -37,6 +38,7 @@ struct MacSweepApp: App {
                 settingsStore: currentContainer.settingsStore,
                 telemetryStore: currentContainer.telemetryStore,
                 dockerStore: currentContainer.dockerStore,
+                updateStore: currentContainer.updateStore,
                 onWindowAppear: {
                     WindowPolicyCoordinator.activateMainWindow()
                 },
@@ -59,6 +61,7 @@ private final class AppContainer {
     let telemetryStore: TelemetryStore
     let smartScanStore: SmartScanStore
     let dockerStore: DockerCleanupStore
+    let updateStore: AppUpdateStore
     let settingsStore: AppSettingsStore
 
     init() {
@@ -98,6 +101,10 @@ private final class AppContainer {
             provider: MacOSDockerProvider(),
             authenticator: authenticator
         )
+        let updateStore = AppUpdateStore(
+            provider: GitHubAppUpdateProvider(),
+            workspaceActions: workspaceActions
+        )
         let settingsStore = AppSettingsStore()
 
         storeRef.store = telemetryStore
@@ -105,7 +112,10 @@ private final class AppContainer {
         self.telemetryStore = telemetryStore
         self.smartScanStore = smartScanStore
         self.dockerStore = dockerStore
+        self.updateStore = updateStore
         self.settingsStore = settingsStore
+
+        updateStore.startPeriodicChecks()
 
         Task {
             try? await bridge.initialize()
@@ -116,9 +126,10 @@ private final class AppContainer {
             forName: NSApplication.willTerminateNotification,
             object: nil,
             queue: .main
-        ) { [weak telemetryStore] _ in
+        ) { [weak telemetryStore, weak updateStore] _ in
             MainActor.assumeIsolated {
                 telemetryStore?.stopPolling()
+                updateStore?.stopPeriodicChecks()
             }
         }
     }

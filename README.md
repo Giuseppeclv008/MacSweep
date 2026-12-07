@@ -78,6 +78,12 @@ MacSweep combines a real-time hardware & network system monitor overlay with a p
 - **Inspect & Prune Local Docker Usage:** summarizes reclaimable space across unused containers, dangling/unused images, build cache, custom networks, and opt-in volumes (Docker Desktop, OrbStack, or Rancher Desktop) without shell invocation.
 - **Protected Mutations:** requires explicit confirmation plus Touch ID / macOS password (`LAContext`) before pruning selected resources.
 
+### In-App Update Check & One-Click Update (`Menu Bar Overlay`, `Main Window`, `Settings -> Aggiornamenti`)
+- **Location:** `app/Sources/MacSweepKit/Models/UpdateModels.swift`, `app/Sources/MacSweepKit/Protocols/UpdateProtocols.swift`, `app/Sources/MacSweepKit/Native/GitHubAppUpdateProvider.swift`, `app/Sources/MacSweepKit/State/AppUpdateStore.swift`, `app/Sources/MacSweepKit/UI/UpdateBannerView.swift`, `app/Sources/MacSweepKit/UI/SettingsSheetView.swift`.
+- **Periodic & Manual Detection:** compares the running `CFBundleShortVersionString` against GitHub Releases (`releases/latest`) every 6 hours and on demand via **Verifica aggiornamenti** in Settings.
+- **SHA-256 Verified One-Click Update:** downloads the `arm64` `.zip`/`.dmg` release asset, verifies its SHA-256 checksum against `SHA256SUMS.txt` (or asset digest) and `codesign`, atomically replaces the writable `.app` bundle via a detached helper, and relaunches the app.
+- **Safe Fallback:** if the install path is read-only, translocated, or offline, preserves the notification banner and opens the GitHub Release page via **Scarica da GitHub**.
+
 ---
 
 ## Architecture
