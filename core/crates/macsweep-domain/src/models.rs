@@ -87,7 +87,9 @@ pub struct TelemetrySnapshot {
 }
 
 /// Hardware component category associated with a thermal sensor.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize,
+)]
 pub enum ThermalComponentCategory {
     Cpu,
     Gpu,

@@ -14,8 +14,9 @@ use macsweep_domain::models::{TelemetrySnapshot, ThermalComponentCategory, Therm
 use macsweep_domain::ports::TelemetryCollector;
 
 use super::cf::{
-    kIOMainPortDefault, mach_task_self_port, IOConnectCallStructMethod, IOServiceGetMatchingService,
-    IOServiceMatching, IOServiceOpen, OwnedCfRef, OwnedIoConnect, OwnedIoObject,
+    kIOMainPortDefault, mach_task_self_port, IOConnectCallStructMethod,
+    IOServiceGetMatchingService, IOServiceMatching, IOServiceOpen, OwnedCfRef, OwnedIoConnect,
+    OwnedIoObject,
 };
 
 const HID_PAGE_APPLE_VENDOR: i32 = 0xff00;
@@ -208,7 +209,10 @@ fn read_sysctl_string(name: &CStr) -> Option<String> {
         return None;
     }
 
-    let nul_pos = buf.iter().position(|&b| b == 0).unwrap_or(size.min(buf.len()));
+    let nul_pos = buf
+        .iter()
+        .position(|&b| b == 0)
+        .unwrap_or(size.min(buf.len()));
     Some(String::from_utf8_lossy(&buf[..nul_pos]).trim().to_string())
 }
 
@@ -321,7 +325,8 @@ fn discover_smc_temp_keys(conn: &OwnedIoConnect) -> Vec<SmcTempKeyMeta> {
     if count_info.data_type != TYPE_UI32 || count_info.data_size < 4 {
         return Vec::new();
     }
-    let Some(count_bytes) = read_smc_key_bytes(conn, SMC_KEY_COUNT_CODE, count_info.data_size) else {
+    let Some(count_bytes) = read_smc_key_bytes(conn, SMC_KEY_COUNT_CODE, count_info.data_size)
+    else {
         return Vec::new();
     };
     let total_keys = u32::from_be_bytes([
@@ -439,10 +444,16 @@ pub(crate) fn is_primary_cpu_smc_key(key: &str, chip: ChipFamily) -> bool {
 /// Maps an SMC key name to its hardware component category and human-readable Italian label.
 pub(crate) fn classify_smc_key(key: &str) -> (ThermalComponentCategory, String) {
     if key == "TCMz" {
-        return (ThermalComponentCategory::Cpu, "CPU Die Picco (TCMz)".to_string());
+        return (
+            ThermalComponentCategory::Cpu,
+            "CPU Die Picco (TCMz)".to_string(),
+        );
     }
     if key == "TCMb" {
-        return (ThermalComponentCategory::Cpu, "CPU Die Base (TCMb)".to_string());
+        return (
+            ThermalComponentCategory::Cpu,
+            "CPU Die Base (TCMb)".to_string(),
+        );
     }
     if key == "TCHP" {
         return (
@@ -469,7 +480,10 @@ pub(crate) fn classify_smc_key(key: &str) -> (ThermalComponentCategory, String) 
         return (ThermalComponentCategory::Gpu, format!("GPU Core ({key})"));
     }
     if key.starts_with("TB") {
-        return (ThermalComponentCategory::Battery, format!("Batteria ({key})"));
+        return (
+            ThermalComponentCategory::Battery,
+            format!("Batteria ({key})"),
+        );
     }
     if key.starts_with("TH") || key.starts_with("TN") {
         return (
@@ -866,16 +880,8 @@ mod tests {
 
     #[test]
     fn computes_cpu_only_average_and_rejects_invalid_samples() {
-        let (avg, count) = compute_cpu_temperature([
-            9.9,
-            10.0,
-            50.0,
-            120.0,
-            120.1,
-            f64::NAN,
-            f64::INFINITY,
-            -5.0,
-        ]);
+        let (avg, count) =
+            compute_cpu_temperature([9.9, 10.0, 50.0, 120.0, 120.1, f64::NAN, f64::INFINITY, -5.0]);
         assert_eq!(count, 3);
         let avg = avg.expect("expected valid mean temperature");
         assert!((avg - 60.0).abs() < 0.01);
@@ -964,8 +970,14 @@ mod tests {
     #[test]
     fn classifies_intel_and_apple_smc_keys_consistently() {
         assert_eq!(classify_smc_key("TC0D").0, ThermalComponentCategory::Cpu);
-        assert_eq!(classify_smc_key("TCHP").0, ThermalComponentCategory::Chassis);
-        assert_eq!(classify_smc_key("Ts0P").0, ThermalComponentCategory::Chassis);
+        assert_eq!(
+            classify_smc_key("TCHP").0,
+            ThermalComponentCategory::Chassis
+        );
+        assert_eq!(
+            classify_smc_key("Ts0P").0,
+            ThermalComponentCategory::Chassis
+        );
 
         let m1_readings = vec![
             ("Tp01".to_string(), 50.0),

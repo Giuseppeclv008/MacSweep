@@ -136,6 +136,8 @@ public struct MainWindowView: View {
                                 "Telemetria termica non configurata",
                                 systemImage: "thermometer.slash",
                                 description: Text("Collega TelemetryStore per visualizzare le temperature dei componenti.")
+                            )
+                        }
                     case .docker:
                         if let dockerStore {
                             DockerCleanupView(dockerStore: dockerStore)
@@ -733,7 +735,7 @@ public struct MainWindowView: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .frame(maxWidth: 480)
+            .frame(maxWidth: 580)
 
             Spacer()
 
@@ -754,6 +756,9 @@ public struct MainWindowView: View {
             {
                 let cpuPart = snapshot.cpu.temperatureC.map { "CPU \(MacSweepFormatters.temperature($0))" } ?? "CPU N/D"
                 Text("\(cpuPart) • \(snapshot.thermalSensors.count) sensori")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
             } else if selectedTab == .docker,
                       let dockerSnapshot = dockerStore?.snapshot,
                       case .available = dockerSnapshot.availability
@@ -768,7 +773,6 @@ public struct MainWindowView: View {
         .padding(.vertical, 10)
     }
 
-    /// Formats a localized tab title appended with scanned item or finding counts.
     /// Builds a tab title appended with item count or reclaimable Docker bytes.
     private func tabLabel(for tab: MainWindowTab) -> String {
         switch tab {
