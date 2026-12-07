@@ -556,7 +556,7 @@ struct BridgeAndNativeTests {
                         nameOrAddress: nil,
                         address: "00:11:22:33:44:55",
                         isConnected: true
-                    ),
+                    )
                 ]
             },
             batteryLookupReader: { BatteryLookup() }

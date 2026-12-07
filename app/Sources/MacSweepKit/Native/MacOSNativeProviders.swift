@@ -421,10 +421,12 @@ public struct MacOSBluetoothDeviceProvider: BluetoothDeviceProvider, Sendable {
     /// Returns connected paired Bluetooth devices paired with available HID battery percentages,
     /// returning `[]` safely if the underlying Bluetooth coordinator query times out.
     public func connectedDevices() -> [BluetoothDeviceInfo] {
-        guard let paired = queryGate.runBounded(
-            timeoutSeconds: timeoutSeconds,
-            work: pairedDevicesReader
-        ) else {
+        guard
+            let paired = queryGate.runBounded(
+                timeoutSeconds: timeoutSeconds,
+                work: pairedDevicesReader
+            )
+        else {
             return []
         }
 
@@ -438,7 +440,8 @@ public struct MacOSBluetoothDeviceProvider: BluetoothDeviceProvider, Sendable {
             let rawName = device.name?.trimmingCharacters(in: .whitespacesAndNewlines)
             let rawAddress = device.address?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             let trimmedNameOrAddress = device.nameOrAddress?.trimmingCharacters(in: .whitespacesAndNewlines)
-            let displayName = (rawName?.isEmpty == false ? rawName : nil)
+            let displayName =
+                (rawName?.isEmpty == false ? rawName : nil)
                 ?? (trimmedNameOrAddress?.isEmpty == false ? trimmedNameOrAddress : nil)
                 ?? (rawAddress.isEmpty ? "Bluetooth Device" : rawAddress)
 
