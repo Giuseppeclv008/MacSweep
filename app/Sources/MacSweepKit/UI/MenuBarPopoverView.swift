@@ -244,10 +244,12 @@ public struct MenuBarPopoverView: View {
 
                 if settingsStore.isExpert, let storage {
                     let used = storage.totalBytes >= storage.freeBytes ? storage.totalBytes - storage.freeBytes : 0
-                    Text("Purgabile: \(MacSweepFormatters.fileBytes(purgeable?.purgeableBytes ?? 0)) · Usati \(MacSweepFormatters.fileBytes(used))")
-                        .font(.caption2)
-                        .foregroundStyle(.white.opacity(0.55))
-                        .lineLimit(1)
+                    Text(
+                        "Purgabile: \(MacSweepFormatters.fileBytes(purgeable?.purgeableBytes ?? 0)) · Usati \(MacSweepFormatters.fileBytes(used))"
+                    )
+                    .font(.caption2)
+                    .foregroundStyle(.white.opacity(0.55))
+                    .lineLimit(1)
                 }
 
                 Spacer(minLength: 2)
@@ -274,7 +276,8 @@ public struct MenuBarPopoverView: View {
         let usedBytes = memory.map { MacSweepFormatters.usedMemoryBytes($0) }
         let pressurePct: Int? = memory.flatMap { mem in
             guard mem.totalBytes > 0 else { return nil }
-            let pct = Int(((Double(MacSweepFormatters.usedMemoryBytes(mem)) / Double(mem.totalBytes)) * 100.0).rounded())
+            let pct = Int(
+                ((Double(MacSweepFormatters.usedMemoryBytes(mem)) / Double(mem.totalBytes)) * 100.0).rounded())
             return min(100, max(0, pct))
         }
         let pressureColor: Color = {
@@ -305,10 +308,12 @@ public struct MenuBarPopoverView: View {
                 .foregroundStyle(pressureColor)
 
                 if settingsStore.isExpert, let memory, let usedBytes {
-                    Text("\(MacSweepFormatters.memoryBytes(usedBytes)) / \(MacSweepFormatters.memoryBytes(memory.totalBytes)) · Swap \(MacSweepFormatters.memoryBytes(memory.swapUsedBytes))")
-                        .font(.caption2)
-                        .foregroundStyle(.white.opacity(0.55))
-                        .lineLimit(1)
+                    Text(
+                        "\(MacSweepFormatters.memoryBytes(usedBytes)) / \(MacSweepFormatters.memoryBytes(memory.totalBytes)) · Swap \(MacSweepFormatters.memoryBytes(memory.swapUsedBytes))"
+                    )
+                    .font(.caption2)
+                    .foregroundStyle(.white.opacity(0.55))
+                    .lineLimit(1)
                 }
 
                 Spacer(minLength: 2)
@@ -409,10 +414,12 @@ public struct MenuBarPopoverView: View {
                 .monospacedDigit()
 
                 if settingsStore.isExpert, let cpu {
-                    Text("Utente \(MacSweepFormatters.percent(cpu.userPct)) · Sys \(MacSweepFormatters.percent(cpu.systemPct))")
-                        .font(.caption2)
-                        .foregroundStyle(.white.opacity(0.55))
-                        .lineLimit(1)
+                    Text(
+                        "Utente \(MacSweepFormatters.percent(cpu.userPct)) · Sys \(MacSweepFormatters.percent(cpu.systemPct))"
+                    )
+                    .font(.caption2)
+                    .foregroundStyle(.white.opacity(0.55))
+                    .lineLimit(1)
                 }
             }
         }
@@ -680,7 +687,8 @@ public struct MenuBarPopoverView: View {
                     badgeColor: MacSweepPalette.magentaAccent,
                     badgeSymbol: "lock.fill",
                     title: "Consenti l'accesso completo al disco",
-                    body: "Lascia che MacSweep trovi molta più spazzatura sul tuo Mac consentendo l'Accesso completo al disco tramite le Impostazioni di Sistema.",
+                    body:
+                        "Lascia che MacSweep trovi molta più spazzatura sul tuo Mac consentendo l'Accesso completo al disco tramite le Impostazioni di Sistema.",
                     buttonTitle: "Consenti l'accesso..."
                 ) {
                     workspaceActions.openFullDiskAccessSettings()

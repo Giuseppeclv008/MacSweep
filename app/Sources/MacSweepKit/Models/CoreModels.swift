@@ -338,9 +338,11 @@ public struct ScanOptions: Codable, Sendable, Equatable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.enableJunk = try container.decodeIfPresent(Bool.self, forKey: .enableJunk) ?? true
         self.enableSecurity = try container.decodeIfPresent(Bool.self, forKey: .enableSecurity) ?? true
-        self.largeFileMinBytes = try container.decodeIfPresent(UInt64.self, forKey: .largeFileMinBytes)
+        self.largeFileMinBytes =
+            try container.decodeIfPresent(UInt64.self, forKey: .largeFileMinBytes)
             ?? Self.defaultLargeFileMinBytes
-        self.largeFileMinAgeDays = try container.decodeIfPresent(UInt32.self, forKey: .largeFileMinAgeDays)
+        self.largeFileMinAgeDays =
+            try container.decodeIfPresent(UInt32.self, forKey: .largeFileMinAgeDays)
             ?? Self.defaultLargeFileMinAgeDays
         self.homeOverride = try container.decodeIfPresent(String.self, forKey: .homeOverride)
         self.applicationsOverride = try container.decodeIfPresent([String].self, forKey: .applicationsOverride)

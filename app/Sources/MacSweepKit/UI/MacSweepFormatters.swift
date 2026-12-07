@@ -240,9 +240,9 @@ enum MacSweepFormatters {
     }
 }
 
-private extension UInt64 {
+extension UInt64 {
     /// Adds `rhs` to `self`, saturating at `UInt64.max` on unsigned overflow.
-    func saturatingAdd(_ rhs: UInt64) -> UInt64 {
+    fileprivate func saturatingAdd(_ rhs: UInt64) -> UInt64 {
         let (sum, overflow) = addingReportingOverflow(rhs)
         return overflow ? UInt64.max : sum
     }

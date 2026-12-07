@@ -2,6 +2,7 @@ import AppKit
 import Foundation
 import SwiftUI
 import Testing
+
 @testable import MacSweepKit
 
 @Suite("DockerCleanupTests")
@@ -23,18 +24,18 @@ struct DockerCleanupTests {
     @Test("DockerOutputParser decodes system df NDJSON and custom network counts in stable category order")
     func testParseSystemDfAndNetworkOutput() {
         let ndjson = """
-        {"Active":"1","Reclaimable":"1.5GB (75%)","Size":"2GB","TotalCount":"4","Type":"Images"}
-        {"Active":"2","Reclaimable":"300MB (100%)","Size":"300MB","TotalCount":"5","Type":"Containers"}
-        {"Active":0,"Reclaimable":"450MB (100%)","Size":"450MB","TotalCount":2,"Type":"Local Volumes"}
-        {"Active":"0","Reclaimable":"820MB","Size":"820MB","TotalCount":"14","Type":"Build Cache"}
-        """
+            {"Active":"1","Reclaimable":"1.5GB (75%)","Size":"2GB","TotalCount":"4","Type":"Images"}
+            {"Active":"2","Reclaimable":"300MB (100%)","Size":"300MB","TotalCount":"5","Type":"Containers"}
+            {"Active":0,"Reclaimable":"450MB (100%)","Size":"450MB","TotalCount":2,"Type":"Local Volumes"}
+            {"Active":"0","Reclaimable":"820MB","Size":"820MB","TotalCount":"14","Type":"Build Cache"}
+            """
         let netStdout = """
-        bridge
-        host
-        none
-        my_app_net
-        dev_backend
-        """
+            bridge
+            host
+            none
+            my_app_net
+            dev_backend
+            """
 
         let customCount = DockerOutputParser.parseCustomNetworkCount(from: netStdout)
         #expect(customCount == 2)
@@ -62,8 +63,12 @@ struct DockerCleanupTests {
         #expect(volumes?.totalCount == 2)
         #expect(volumes?.reclaimableBytes == 450_000_000)
 
-        #expect(DockerOutputParser.parseReclaimedBytes(from: "Deleted Containers:\nabc\n\nTotal reclaimed space: 1.25GB\n") == 1_250_000_000)
-        #expect(DockerOutputParser.isDaemonUnavailableError("Cannot connect to the Docker daemon at unix:///var/run/docker.sock"))
+        #expect(
+            DockerOutputParser.parseReclaimedBytes(from: "Deleted Containers:\nabc\n\nTotal reclaimed space: 1.25GB\n")
+                == 1_250_000_000)
+        #expect(
+            DockerOutputParser.isDaemonUnavailableError(
+                "Cannot connect to the Docker daemon at unix:///var/run/docker.sock"))
         #expect(!DockerOutputParser.isDaemonUnavailableError("permission denied on flag"))
     }
 
@@ -114,18 +119,28 @@ struct DockerCleanupTests {
                 DockerDiskUsageSnapshot(
                     availability: .available(binaryPath: "/usr/local/bin/docker"),
                     categories: [
-                        DockerCategoryUsage(kind: .stoppedContainers, totalCount: 0, activeCount: 0, totalBytes: 0, reclaimableBytes: 0),
-                        DockerCategoryUsage(kind: .unusedImages, totalCount: 1, activeCount: 1, totalBytes: 500_000_000, reclaimableBytes: 0),
-                        DockerCategoryUsage(kind: .buildCache, totalCount: 0, activeCount: 0, totalBytes: 0, reclaimableBytes: 0),
-                        DockerCategoryUsage(kind: .unusedNetworks, totalCount: 0, activeCount: 0, totalBytes: 0, reclaimableBytes: 0),
-                        DockerCategoryUsage(kind: .unusedVolumes, totalCount: 1, activeCount: 0, totalBytes: 450_000_000, reclaimableBytes: 450_000_000),
+                        DockerCategoryUsage(
+                            kind: .stoppedContainers, totalCount: 0, activeCount: 0, totalBytes: 0, reclaimableBytes: 0),
+                        DockerCategoryUsage(
+                            kind: .unusedImages, totalCount: 1, activeCount: 1, totalBytes: 500_000_000,
+                            reclaimableBytes: 0),
+                        DockerCategoryUsage(
+                            kind: .buildCache, totalCount: 0, activeCount: 0, totalBytes: 0, reclaimableBytes: 0),
+                        DockerCategoryUsage(
+                            kind: .unusedNetworks, totalCount: 0, activeCount: 0, totalBytes: 0, reclaimableBytes: 0),
+                        DockerCategoryUsage(
+                            kind: .unusedVolumes, totalCount: 1, activeCount: 0, totalBytes: 450_000_000,
+                            reclaimableBytes: 450_000_000),
                     ]
                 ),
             ],
             pruneResults: [
-                .stoppedContainers: DockerPruneItemResult(kind: .stoppedContainers, succeeded: true, reclaimedBytes: 300_000_000),
-                .unusedImages: DockerPruneItemResult(kind: .unusedImages, succeeded: true, reclaimedBytes: 1_500_000_000),
-                .buildCache: DockerPruneItemResult(kind: .buildCache, succeeded: false, reclaimedBytes: 0, error: "cache locked"),
+                .stoppedContainers: DockerPruneItemResult(
+                    kind: .stoppedContainers, succeeded: true, reclaimedBytes: 300_000_000),
+                .unusedImages: DockerPruneItemResult(
+                    kind: .unusedImages, succeeded: true, reclaimedBytes: 1_500_000_000),
+                .buildCache: DockerPruneItemResult(
+                    kind: .buildCache, succeeded: false, reclaimedBytes: 0, error: "cache locked"),
                 .unusedNetworks: DockerPruneItemResult(kind: .unusedNetworks, succeeded: true, reclaimedBytes: 0),
             ]
         )
@@ -186,11 +201,13 @@ struct DockerCleanupTests {
 
         let engine = StubDockerEngineClient()
         let workspace = StubDockerWorkspaceActions()
-        let smartScanStore = SmartScanStore(engine: engine, authenticator: DockerMockLocalAuthenticator(results: [true]))
+        let smartScanStore = SmartScanStore(
+            engine: engine, authenticator: DockerMockLocalAuthenticator(results: [true]))
         let provider = StubDockerCleanupProvider(
             snapshots: [
                 Self.sampleAvailableSnapshot(),
-                DockerDiskUsageSnapshot(availability: .daemonNotRunning(detail: "Docker Desktop chiuso"), categories: []),
+                DockerDiskUsageSnapshot(
+                    availability: .daemonNotRunning(detail: "Docker Desktop chiuso"), categories: []),
                 DockerDiskUsageSnapshot(availability: .cliNotInstalled, categories: []),
             ]
         )
@@ -217,19 +234,26 @@ struct DockerCleanupTests {
         )
 
         await dockerStore.refresh()
-        try renderDockerViewPNG(window, size: CGSize(width: 920, height: 660), outputURL: tmpDir.appendingPathComponent("docker-available.png"))
+        try renderDockerViewPNG(
+            window, size: CGSize(width: 920, height: 660),
+            outputURL: tmpDir.appendingPathComponent("docker-available.png"))
         await Task.yield()
 
         await dockerStore.refresh()
-        try renderDockerViewPNG(window, size: CGSize(width: 920, height: 660), outputURL: tmpDir.appendingPathComponent("docker-daemon-down.png"))
+        try renderDockerViewPNG(
+            window, size: CGSize(width: 920, height: 660),
+            outputURL: tmpDir.appendingPathComponent("docker-daemon-down.png"))
         await Task.yield()
 
         await dockerStore.refresh()
-        try renderDockerViewPNG(window, size: CGSize(width: 920, height: 660), outputURL: tmpDir.appendingPathComponent("docker-missing.png"))
+        try renderDockerViewPNG(
+            window, size: CGSize(width: 920, height: 660),
+            outputURL: tmpDir.appendingPathComponent("docker-missing.png"))
         await Task.yield()
 
         settingsStore.mode = .simple
-        try renderDockerViewPNG(window, size: CGSize(width: 920, height: 660), outputURL: tmpDir.appendingPathComponent("simple-mode.png"))
+        try renderDockerViewPNG(
+            window, size: CGSize(width: 920, height: 660), outputURL: tmpDir.appendingPathComponent("simple-mode.png"))
         await Task.yield()
 
         #expect(FileManager.default.fileExists(atPath: tmpDir.appendingPathComponent("docker-available.png").path))
@@ -242,11 +266,20 @@ struct DockerCleanupTests {
         DockerDiskUsageSnapshot(
             availability: .available(binaryPath: "/usr/local/bin/docker"),
             categories: [
-                DockerCategoryUsage(kind: .stoppedContainers, totalCount: 5, activeCount: 2, totalBytes: 300_000_000, reclaimableBytes: 300_000_000),
-                DockerCategoryUsage(kind: .unusedImages, totalCount: 4, activeCount: 1, totalBytes: 2_000_000_000, reclaimableBytes: 1_500_000_000),
-                DockerCategoryUsage(kind: .buildCache, totalCount: 14, activeCount: 0, totalBytes: 820_000_000, reclaimableBytes: 820_000_000),
-                DockerCategoryUsage(kind: .unusedNetworks, totalCount: 2, activeCount: 0, totalBytes: 0, reclaimableBytes: 0),
-                DockerCategoryUsage(kind: .unusedVolumes, totalCount: 2, activeCount: 0, totalBytes: 450_000_000, reclaimableBytes: 450_000_000),
+                DockerCategoryUsage(
+                    kind: .stoppedContainers, totalCount: 5, activeCount: 2, totalBytes: 300_000_000,
+                    reclaimableBytes: 300_000_000),
+                DockerCategoryUsage(
+                    kind: .unusedImages, totalCount: 4, activeCount: 1, totalBytes: 2_000_000_000,
+                    reclaimableBytes: 1_500_000_000),
+                DockerCategoryUsage(
+                    kind: .buildCache, totalCount: 14, activeCount: 0, totalBytes: 820_000_000,
+                    reclaimableBytes: 820_000_000),
+                DockerCategoryUsage(
+                    kind: .unusedNetworks, totalCount: 2, activeCount: 0, totalBytes: 0, reclaimableBytes: 0),
+                DockerCategoryUsage(
+                    kind: .unusedVolumes, totalCount: 2, activeCount: 0, totalBytes: 450_000_000,
+                    reclaimableBytes: 450_000_000),
             ]
         )
     }
@@ -322,8 +355,12 @@ private actor StubDockerEngineClient: CoreEngineClient {
         TelemetrySnapshot(
             timestampMs: 1_765_000_000_000,
             cpu: CpuMetrics(totalPct: 12.0, userPct: 8.0, systemPct: 4.0, temperatureC: 45.0, tempSensorCount: 4),
-            memory: MemoryMetrics(totalBytes: 16_000_000_000, availableBytes: 8_000_000_000, activeBytes: 4_000_000_000, wiredBytes: 2_000_000_000, compressedBytes: 1_000_000_000, swapUsedBytes: 0, swapTotalBytes: 0, pressure: .normal),
-            storage: StorageMetrics(totalBytes: 500_000_000_000, freeBytes: 200_000_000_000, availableBytes: 200_000_000_000),
+            memory: MemoryMetrics(
+                totalBytes: 16_000_000_000, availableBytes: 8_000_000_000, activeBytes: 4_000_000_000,
+                wiredBytes: 2_000_000_000, compressedBytes: 1_000_000_000, swapUsedBytes: 0, swapTotalBytes: 0,
+                pressure: .normal),
+            storage: StorageMetrics(
+                totalBytes: 500_000_000_000, freeBytes: 200_000_000_000, availableBytes: 200_000_000_000),
             battery: nil,
             network: NetworkMetrics(primaryInterface: "en0", rxBytesPerSec: 1024, txBytesPerSec: 512),
             usbDevices: [],
@@ -334,7 +371,9 @@ private actor StubDockerEngineClient: CoreEngineClient {
     func smartScanStart(options: ScanOptions?) async throws -> UInt64 { 1 }
 
     func smartScanPoll(scanId: UInt64) async throws -> ScanPollResponse {
-        ScanPollResponse(scanId: scanId, status: .completed, phase: "Completed", itemsScanned: 0, bytesFound: 0, permissionDeniedCount: 0, junkGroups: [], securityFindings: [], warnings: [])
+        ScanPollResponse(
+            scanId: scanId, status: .completed, phase: "Completed", itemsScanned: 0, bytesFound: 0,
+            permissionDeniedCount: 0, junkGroups: [], securityFindings: [], warnings: [])
     }
 
     func smartScanCancel(scanId: UInt64) async -> Bool { true }
@@ -385,18 +424,20 @@ private func renderDockerViewPNG<V: View>(_ view: V, size: CGSize, outputURL: UR
     hosting.layoutSubtreeIfNeeded()
 
     let scale = 2
-    guard let rep = NSBitmapImageRep(
-        bitmapDataPlanes: nil,
-        pixelsWide: Int(size.width) * scale,
-        pixelsHigh: Int(size.height) * scale,
-        bitsPerSample: 8,
-        samplesPerPixel: 4,
-        hasAlpha: true,
-        isPlanar: false,
-        colorSpaceName: .deviceRGB,
-        bytesPerRow: 0,
-        bitsPerPixel: 0
-    ) else {
+    guard
+        let rep = NSBitmapImageRep(
+            bitmapDataPlanes: nil,
+            pixelsWide: Int(size.width) * scale,
+            pixelsHigh: Int(size.height) * scale,
+            bitsPerSample: 8,
+            samplesPerPixel: 4,
+            hasAlpha: true,
+            isPlanar: false,
+            colorSpaceName: .deviceRGB,
+            bytesPerRow: 0,
+            bitsPerPixel: 0
+        )
+    else {
         throw NSError(domain: "DockerScreenshot", code: 1)
     }
     rep.size = size

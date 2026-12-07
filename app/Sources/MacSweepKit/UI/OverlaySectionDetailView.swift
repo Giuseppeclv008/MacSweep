@@ -80,7 +80,8 @@ struct OverlaySectionDetailView: View {
         let purgeable = telemetryStore.metrics?.storagePurgeable
         let total = storage?.totalBytes ?? 0
         let available = storage.map { max($0.availableBytes, purgeable?.importantAvailableBytes ?? 0) } ?? 0
-        let usedFraction = total > 0 && total >= available
+        let usedFraction =
+            total > 0 && total >= available
             ? Double(total - available) / Double(total)
             : 0
         let freePct = total > 0 ? Int(((Double(available) / Double(total)) * 100.0).rounded()) : 0
@@ -90,7 +91,7 @@ struct OverlaySectionDetailView: View {
             HStack(spacing: 16) {
                 SegmentedDonutChart(
                     segments: [
-                        DonutSegment(value: usedFraction, color: .white.opacity(0.92)),
+                        DonutSegment(value: usedFraction, color: .white.opacity(0.92))
                     ],
                     trackColor: .white.opacity(0.16),
                     lineWidth: 16,
@@ -99,7 +100,9 @@ struct OverlaySectionDetailView: View {
                     VStack(spacing: 2) {
                         Text(MacSweepFormatters.fileBytes(available))
                             .font(.system(size: 17, weight: .bold))
-                            .foregroundStyle(lowSpace ? Color(red: 1.0, green: 0.45, blue: 0.48) : MacSweepPalette.mintGood)
+                            .foregroundStyle(
+                                lowSpace ? Color(red: 1.0, green: 0.45, blue: 0.48) : MacSweepPalette.mintGood
+                            )
                             .monospacedDigit()
                             .minimumScaleFactor(0.75)
                             .lineLimit(1)
@@ -113,10 +116,12 @@ struct OverlaySectionDetailView: View {
 
                 VStack(alignment: .leading, spacing: 10) {
                     if !smartScanStore.fdaGranted {
-                        Text("Consenti l'accesso completo al disco per una panoramica dettagliata dei contenuti dell'archivio.")
-                            .font(.caption)
-                            .foregroundStyle(.white.opacity(0.84))
-                            .fixedSize(horizontal: false, vertical: true)
+                        Text(
+                            "Consenti l'accesso completo al disco per una panoramica dettagliata dei contenuti dell'archivio."
+                        )
+                        .font(.caption)
+                        .foregroundStyle(.white.opacity(0.84))
+                        .fixedSize(horizontal: false, vertical: true)
 
                         Button {
                             workspaceActions.openFullDiskAccessSettings()
@@ -134,10 +139,12 @@ struct OverlaySectionDetailView: View {
                         }
                         .buttonStyle(.plain)
                     } else {
-                        Text("Accesso completo al disco attivo. Puoi eseguire subito una scansione sicura verso il Cestino.")
-                            .font(.caption)
-                            .foregroundStyle(.white.opacity(0.84))
-                            .fixedSize(horizontal: false, vertical: true)
+                        Text(
+                            "Accesso completo al disco attivo. Puoi eseguire subito una scansione sicura verso il Cestino."
+                        )
+                        .font(.caption)
+                        .foregroundStyle(.white.opacity(0.84))
+                        .fixedSize(horizontal: false, vertical: true)
 
                         Button {
                             onOpenMainWindowAndScan()
@@ -253,7 +260,8 @@ struct OverlaySectionDetailView: View {
 
         let pressurePct: Int? = memory.flatMap { mem in
             guard mem.totalBytes > 0 else { return nil }
-            let pct = Int(((Double(MacSweepFormatters.usedMemoryBytes(mem)) / Double(mem.totalBytes)) * 100.0).rounded())
+            let pct = Int(
+                ((Double(MacSweepFormatters.usedMemoryBytes(mem)) / Double(mem.totalBytes)) * 100.0).rounded())
             return min(100, max(0, pct))
         }
         let pressureColor: Color = {
@@ -298,7 +306,8 @@ struct OverlaySectionDetailView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     legendRow(color: activeColor, label: "Attiva", value: MacSweepFormatters.memoryBytes(active))
                     legendRow(color: wiredColor, label: "Collegata", value: MacSweepFormatters.memoryBytes(wired))
-                    legendRow(color: compressedColor, label: "Compressa", value: MacSweepFormatters.memoryBytes(compressed))
+                    legendRow(
+                        color: compressedColor, label: "Compressa", value: MacSweepFormatters.memoryBytes(compressed))
                 }
             }
 
@@ -348,7 +357,8 @@ struct OverlaySectionDetailView: View {
         let extra = telemetryStore.batteryExtra
         let cycles = battery?.cycleCount
         let designCycles = extra.designCycleCount ?? 1000
-        let tempText = extra.temperatureC.map { "\(Int($0.rounded()))°C" }
+        let tempText =
+            extra.temperatureC.map { "\(Int($0.rounded()))°C" }
             ?? battery?.powerWatts.map { MacSweepFormatters.watts($0) }
             ?? "N/D"
 
@@ -468,9 +478,12 @@ struct OverlaySectionDetailView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 10) {
-                    legendRow(color: userColor, label: "Utente", value: MacSweepFormatters.percent(userPct, decimals: 1))
+                    legendRow(
+                        color: userColor, label: "Utente", value: MacSweepFormatters.percent(userPct, decimals: 1))
                     legendRow(color: sysColor, label: "Sistema", value: MacSweepFormatters.percent(sysPct, decimals: 1))
-                    legendRow(color: .white.opacity(0.35), label: "Inattiva", value: MacSweepFormatters.percent(idlePct, decimals: 1))
+                    legendRow(
+                        color: .white.opacity(0.35), label: "Inattiva",
+                        value: MacSweepFormatters.percent(idlePct, decimals: 1))
                 }
             }
 
@@ -561,10 +574,12 @@ struct OverlaySectionDetailView: View {
                     }
 
                     if !isAuthorized {
-                        Text("Consenti i servizi di localizzazione per visualizzare il nome della rete Wi-Fi (SSID) nell'overlay.")
-                            .font(.caption)
-                            .foregroundStyle(.white.opacity(0.76))
-                            .fixedSize(horizontal: false, vertical: true)
+                        Text(
+                            "Consenti i servizi di localizzazione per visualizzare il nome della rete Wi-Fi (SSID) nell'overlay."
+                        )
+                        .font(.caption)
+                        .foregroundStyle(.white.opacity(0.76))
+                        .fixedSize(horizontal: false, vertical: true)
 
                         HStack {
                             Spacer()
@@ -682,7 +697,8 @@ struct OverlaySectionDetailView: View {
                                 HStack(spacing: 5) {
                                     Image(systemName: item.isSuitable ? "checkmark" : "xmark")
                                         .font(.system(size: 10, weight: .bold))
-                                        .foregroundStyle(item.isSuitable ? MacSweepPalette.mintGood : .white.opacity(0.45))
+                                        .foregroundStyle(
+                                            item.isSuitable ? MacSweepPalette.mintGood : .white.opacity(0.45))
                                     Text(item.label)
                                         .font(.caption2)
                                         .foregroundStyle(item.isSuitable ? .white.opacity(0.90) : .white.opacity(0.50))
@@ -743,7 +759,10 @@ struct OverlaySectionDetailView: View {
                                                 .frame(width: 28, height: 28)
                                             Circle()
                                                 .trim(from: 0, to: max(0, min(1, Double(pct) / 100.0)))
-                                                .stroke(MacSweepPalette.mintGood, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                                                .stroke(
+                                                    MacSweepPalette.mintGood,
+                                                    style: StrokeStyle(lineWidth: 3, lineCap: .round)
+                                                )
                                                 .rotationEffect(.degrees(-90))
                                                 .frame(width: 28, height: 28)
                                             Image(systemName: "dot.radiowaves.left.and.right")
@@ -863,9 +882,11 @@ struct OverlaySectionDetailView: View {
                                 }
                                 .frame(height: 5)
 
-                                Text("Disponibili \(MacSweepFormatters.fileBytes(vol.freeBytes)) di \(MacSweepFormatters.fileBytes(vol.totalBytes))")
-                                    .font(.caption2)
-                                    .foregroundStyle(.white.opacity(0.70))
+                                Text(
+                                    "Disponibili \(MacSweepFormatters.fileBytes(vol.freeBytes)) di \(MacSweepFormatters.fileBytes(vol.totalBytes))"
+                                )
+                                .font(.caption2)
+                                .foregroundStyle(.white.opacity(0.70))
                             }
                         }
                     }

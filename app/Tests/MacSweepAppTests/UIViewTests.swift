@@ -2,6 +2,7 @@ import AppKit
 import Foundation
 import SwiftUI
 import Testing
+
 @testable import MacSweepKit
 
 @Suite("UIViewTests")
@@ -15,7 +16,8 @@ struct UIViewTests {
         #expect(MacSweepFormatters.temperature(nil) == "N/D")
         #expect(MacSweepFormatters.temperature(.nan) == "N/D")
         #expect(MacSweepFormatters.temperature(.infinity) == "N/D")
-        #expect(MacSweepFormatters.temperature(51.25) == "51.2 °C" || MacSweepFormatters.temperature(51.25) == "51.3 °C")
+        #expect(
+            MacSweepFormatters.temperature(51.25) == "51.2 °C" || MacSweepFormatters.temperature(51.25) == "51.3 °C")
 
         #expect(MacSweepFormatters.watts(nil) == "N/D")
         #expect(MacSweepFormatters.watts(.nan) == "N/D")
@@ -149,7 +151,8 @@ struct UIViewTests {
                 swapTotalBytes: 0,
                 pressure: .normal
             ),
-            storage: StorageMetrics(totalBytes: 500_000_000_000, freeBytes: 250_000_000_000, availableBytes: 250_000_000_000),
+            storage: StorageMetrics(
+                totalBytes: 500_000_000_000, freeBytes: 250_000_000_000, availableBytes: 250_000_000_000),
             battery: nil,
             network: NetworkMetrics(primaryInterface: "en0", rxBytesPerSec: 0, txBytesPerSec: 0),
             usbDevices: [],
@@ -188,7 +191,7 @@ struct UIViewTests {
     @Test("Export README screenshots when MACSWEEP_SCREENSHOT_DIR is set")
     func testExportReadmeScreenshots() async throws {
         guard let outputDir = ProcessInfo.processInfo.environment["MACSWEEP_SCREENSHOT_DIR"],
-              !outputDir.isEmpty
+            !outputDir.isEmpty
         else {
             return
         }
@@ -353,7 +356,8 @@ struct UIViewTests {
         defer { try? FileManager.default.removeItem(at: tmpDir) }
 
         // Render idle
-        try renderViewPNG(popover, size: CGSize(width: 396, height: 610), outputURL: tmpDir.appendingPathComponent("idle.png"))
+        try renderViewPNG(
+            popover, size: CGSize(width: 396, height: 610), outputURL: tmpDir.appendingPathComponent("idle.png"))
 
         // Render running
         await speedProvider.setMode(.suspend)
@@ -361,7 +365,8 @@ struct UIViewTests {
         for _ in 0..<20 where !(await speedProvider.isSuspended) {
             try await Task.sleep(for: .milliseconds(5))
         }
-        try renderViewPNG(popover, size: CGSize(width: 396, height: 610), outputURL: tmpDir.appendingPathComponent("running.png"))
+        try renderViewPNG(
+            popover, size: CGSize(width: 396, height: 610), outputURL: tmpDir.appendingPathComponent("running.png"))
 
         // Render completed in Expert mode
         settingsStore.mode = .expert
@@ -377,7 +382,8 @@ struct UIViewTests {
             try await Task.sleep(for: .milliseconds(5))
         }
         #expect(telemetryStore.speedTestState == .completed(completed))
-        try renderViewPNG(popover, size: CGSize(width: 396, height: 610), outputURL: tmpDir.appendingPathComponent("completed.png"))
+        try renderViewPNG(
+            popover, size: CGSize(width: 396, height: 610), outputURL: tmpDir.appendingPathComponent("completed.png"))
         telemetryStore.stopPolling()
     }
 
@@ -519,18 +525,20 @@ private func renderViewPNG<V: View>(_ view: V, size: CGSize, outputURL: URL) thr
     hosting.layoutSubtreeIfNeeded()
 
     let scale = 2
-    guard let rep = NSBitmapImageRep(
-        bitmapDataPlanes: nil,
-        pixelsWide: Int(size.width) * scale,
-        pixelsHigh: Int(size.height) * scale,
-        bitsPerSample: 8,
-        samplesPerPixel: 4,
-        hasAlpha: true,
-        isPlanar: false,
-        colorSpaceName: .deviceRGB,
-        bytesPerRow: 0,
-        bitsPerPixel: 0
-    ) else {
+    guard
+        let rep = NSBitmapImageRep(
+            bitmapDataPlanes: nil,
+            pixelsWide: Int(size.width) * scale,
+            pixelsHigh: Int(size.height) * scale,
+            bitsPerSample: 8,
+            samplesPerPixel: 4,
+            hasAlpha: true,
+            isPlanar: false,
+            colorSpaceName: .deviceRGB,
+            bytesPerRow: 0,
+            bitsPerPixel: 0
+        )
+    else {
         throw NSError(domain: "ScreenshotExport", code: 1)
     }
     rep.size = size
@@ -581,12 +589,14 @@ private actor DemoScreenshotEngineClient: CoreEngineClient {
                 ? [UsbDevice(name: "Samsung T7 Shield", vendor: "Samsung", speedMbps: 10_000, isInternal: false)]
                 : [],
             externalVolumes: includeDevices
-                ? [ExternalVolume(
-                    name: "T7 Shield",
-                    mountPath: "/Volumes/T7 Shield",
-                    totalBytes: 1_000_204_886_016,
-                    freeBytes: 612_032_839_680
-                )]
+                ? [
+                    ExternalVolume(
+                        name: "T7 Shield",
+                        mountPath: "/Volumes/T7 Shield",
+                        totalBytes: 1_000_204_886_016,
+                        freeBytes: 612_032_839_680
+                    )
+                ]
                 : []
         )
     }
@@ -602,81 +612,93 @@ private actor DemoScreenshotEngineClient: CoreEngineClient {
             bytesFound: 10_822_565_888,
             permissionDeniedCount: 0,
             junkGroups: [
-                JunkCategoryGroup(category: .devJunk, items: [
-                    JunkItem(
-                        id: "dev-derived",
-                        path: "~/Library/Developer/Xcode/DerivedData",
-                        displayName: "Xcode DerivedData",
-                        sizeBytes: 5_153_960_755,
-                        modifiedEpochS: 1_764_800_000,
-                        confidence: .high,
-                        defaultSelected: true
-                    ),
-                    JunkItem(
-                        id: "dev-brew",
-                        path: "~/Library/Caches/Homebrew",
-                        displayName: "Homebrew Downloads",
-                        sizeBytes: 1_288_490_188,
-                        modifiedEpochS: 1_764_700_000,
-                        confidence: .high,
-                        defaultSelected: true
-                    ),
-                ]),
-                JunkCategoryGroup(category: .userCaches, items: [
-                    JunkItem(
-                        id: "cache-spotify",
-                        path: "~/Library/Caches/com.spotify.client",
-                        displayName: "Spotify Cache",
-                        sizeBytes: 713_031_680,
-                        modifiedEpochS: 1_764_900_000,
-                        confidence: .high,
-                        defaultSelected: true
-                    ),
-                ]),
-                JunkCategoryGroup(category: .userLogs, items: [
-                    JunkItem(
-                        id: "log-diag",
-                        path: "~/Library/Logs/DiagnosticReports",
-                        displayName: "DiagnosticReports",
-                        sizeBytes: 148_897_792,
-                        modifiedEpochS: 1_764_600_000,
-                        confidence: .high,
-                        defaultSelected: true
-                    ),
-                ]),
-                JunkCategoryGroup(category: .appLeftovers, items: [
-                    JunkItem(
-                        id: "leftover-editor",
-                        path: "~/Library/Application Support/OldEditor",
-                        displayName: "OldEditor",
-                        sizeBytes: 325_058_560,
-                        modifiedEpochS: 1_760_000_000,
-                        confidence: .ambiguous,
-                        defaultSelected: false
-                    ),
-                ]),
-                JunkCategoryGroup(category: .largeAndOldFiles, items: [
-                    JunkItem(
-                        id: "large-iso",
-                        path: "~/Downloads/ubuntu-24.04-desktop-arm64.iso",
-                        displayName: "ubuntu-24.04-desktop-arm64.iso",
-                        sizeBytes: 3_113_851_289,
-                        modifiedEpochS: 1_755_000_000,
-                        confidence: .high,
-                        defaultSelected: false
-                    ),
-                ]),
-                JunkCategoryGroup(category: .userTrash, items: [
-                    JunkItem(
-                        id: "trash-backup",
-                        path: "~/.Trash/archive-backup.zip",
-                        displayName: "archive-backup.zip",
-                        sizeBytes: 566_231_040,
-                        modifiedEpochS: 1_764_000_000,
-                        confidence: .high,
-                        defaultSelected: false
-                    ),
-                ]),
+                JunkCategoryGroup(
+                    category: .devJunk,
+                    items: [
+                        JunkItem(
+                            id: "dev-derived",
+                            path: "~/Library/Developer/Xcode/DerivedData",
+                            displayName: "Xcode DerivedData",
+                            sizeBytes: 5_153_960_755,
+                            modifiedEpochS: 1_764_800_000,
+                            confidence: .high,
+                            defaultSelected: true
+                        ),
+                        JunkItem(
+                            id: "dev-brew",
+                            path: "~/Library/Caches/Homebrew",
+                            displayName: "Homebrew Downloads",
+                            sizeBytes: 1_288_490_188,
+                            modifiedEpochS: 1_764_700_000,
+                            confidence: .high,
+                            defaultSelected: true
+                        ),
+                    ]),
+                JunkCategoryGroup(
+                    category: .userCaches,
+                    items: [
+                        JunkItem(
+                            id: "cache-spotify",
+                            path: "~/Library/Caches/com.spotify.client",
+                            displayName: "Spotify Cache",
+                            sizeBytes: 713_031_680,
+                            modifiedEpochS: 1_764_900_000,
+                            confidence: .high,
+                            defaultSelected: true
+                        )
+                    ]),
+                JunkCategoryGroup(
+                    category: .userLogs,
+                    items: [
+                        JunkItem(
+                            id: "log-diag",
+                            path: "~/Library/Logs/DiagnosticReports",
+                            displayName: "DiagnosticReports",
+                            sizeBytes: 148_897_792,
+                            modifiedEpochS: 1_764_600_000,
+                            confidence: .high,
+                            defaultSelected: true
+                        )
+                    ]),
+                JunkCategoryGroup(
+                    category: .appLeftovers,
+                    items: [
+                        JunkItem(
+                            id: "leftover-editor",
+                            path: "~/Library/Application Support/OldEditor",
+                            displayName: "OldEditor",
+                            sizeBytes: 325_058_560,
+                            modifiedEpochS: 1_760_000_000,
+                            confidence: .ambiguous,
+                            defaultSelected: false
+                        )
+                    ]),
+                JunkCategoryGroup(
+                    category: .largeAndOldFiles,
+                    items: [
+                        JunkItem(
+                            id: "large-iso",
+                            path: "~/Downloads/ubuntu-24.04-desktop-arm64.iso",
+                            displayName: "ubuntu-24.04-desktop-arm64.iso",
+                            sizeBytes: 3_113_851_289,
+                            modifiedEpochS: 1_755_000_000,
+                            confidence: .high,
+                            defaultSelected: false
+                        )
+                    ]),
+                JunkCategoryGroup(
+                    category: .userTrash,
+                    items: [
+                        JunkItem(
+                            id: "trash-backup",
+                            path: "~/.Trash/archive-backup.zip",
+                            displayName: "archive-backup.zip",
+                            sizeBytes: 566_231_040,
+                            modifiedEpochS: 1_764_000_000,
+                            confidence: .high,
+                            defaultSelected: false
+                        )
+                    ]),
             ],
             securityFindings: [
                 SecurityFinding(
@@ -776,8 +798,10 @@ private struct DemoStorageProvider: StoragePurgeableProvider {
 private struct DemoBluetoothProvider: BluetoothDeviceProvider {
     func connectedDevices() -> [BluetoothDeviceInfo] {
         [
-            BluetoothDeviceInfo(id: "bt-1", name: "AirPods Pro", address: "AA:BB:CC:DD:EE:01", isConnected: true, batteryPercent: 92),
-            BluetoothDeviceInfo(id: "bt-2", name: "Keychron K3", address: "AA:BB:CC:DD:EE:02", isConnected: true, batteryPercent: 78),
+            BluetoothDeviceInfo(
+                id: "bt-1", name: "AirPods Pro", address: "AA:BB:CC:DD:EE:01", isConnected: true, batteryPercent: 92),
+            BluetoothDeviceInfo(
+                id: "bt-2", name: "Keychron K3", address: "AA:BB:CC:DD:EE:02", isConnected: true, batteryPercent: 78),
         ]
     }
 }
@@ -797,7 +821,8 @@ private actor StubCoreEngineClient: CoreEngineClient {
                 swapTotalBytes: 0,
                 pressure: .normal
             ),
-            storage: StorageMetrics(totalBytes: 500_000_000_000, freeBytes: 200_000_000_000, availableBytes: 200_000_000_000),
+            storage: StorageMetrics(
+                totalBytes: 500_000_000_000, freeBytes: 200_000_000_000, availableBytes: 200_000_000_000),
             battery: nil,
             network: NetworkMetrics(primaryInterface: nil, rxBytesPerSec: 0, txBytesPerSec: 0),
             usbDevices: [],
@@ -907,11 +932,21 @@ private actor ControlledSpeedTestProvider: NetworkSpeedTestProvider {
 private struct DemoProcessMonitorProvider: ProcessMonitorProvider, Sendable {
     func sampleRunningApps() -> [RunningAppUsage] {
         [
-            RunningAppUsage(pid: 1001, name: "Brave Browser", bundleIdentifier: "com.brave.Browser", memoryBytes: 5_200_000_000, cpuPercent: 18.6, canTerminate: true),
-            RunningAppUsage(pid: 1002, name: "Xcode", bundleIdentifier: "com.apple.dt.Xcode", memoryBytes: 2_450_000_000, cpuPercent: 12.1, canTerminate: true),
-            RunningAppUsage(pid: 1003, name: "Antigravity", bundleIdentifier: "local.antigravity", memoryBytes: 1_820_000_000, cpuPercent: 7.4, canTerminate: true),
-            RunningAppUsage(pid: 1004, name: "Notion", bundleIdentifier: "notion.id", memoryBytes: 1_100_000_000, cpuPercent: 2.3, canTerminate: true),
-            RunningAppUsage(pid: 1005, name: "Finder", bundleIdentifier: "com.apple.finder", memoryBytes: 420_000_000, cpuPercent: 0.4, canTerminate: false),
+            RunningAppUsage(
+                pid: 1001, name: "Brave Browser", bundleIdentifier: "com.brave.Browser", memoryBytes: 5_200_000_000,
+                cpuPercent: 18.6, canTerminate: true),
+            RunningAppUsage(
+                pid: 1002, name: "Xcode", bundleIdentifier: "com.apple.dt.Xcode", memoryBytes: 2_450_000_000,
+                cpuPercent: 12.1, canTerminate: true),
+            RunningAppUsage(
+                pid: 1003, name: "Antigravity", bundleIdentifier: "local.antigravity", memoryBytes: 1_820_000_000,
+                cpuPercent: 7.4, canTerminate: true),
+            RunningAppUsage(
+                pid: 1004, name: "Notion", bundleIdentifier: "notion.id", memoryBytes: 1_100_000_000, cpuPercent: 2.3,
+                canTerminate: true),
+            RunningAppUsage(
+                pid: 1005, name: "Finder", bundleIdentifier: "com.apple.finder", memoryBytes: 420_000_000,
+                cpuPercent: 0.4, canTerminate: false),
         ]
     }
 

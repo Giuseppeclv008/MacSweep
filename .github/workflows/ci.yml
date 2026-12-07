@@ -42,8 +42,8 @@ jobs:
         with:
           workspaces: core -> target
 
-      - name: Check Rust formatting
-        run: cargo fmt --all --manifest-path core/Cargo.toml -- --check
+      - name: Check code formatting (Rust, Swift, scripts)
+        run: ./scripts/format.sh --check
 
       - name: Run Clippy
         run: cargo clippy --locked --workspace --all-targets --manifest-path core/Cargo.toml -- -D warnings

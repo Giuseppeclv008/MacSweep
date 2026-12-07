@@ -18,6 +18,7 @@ This file provides complete repository context, architectural invariants, safety
 
 ### Root Files & Config
 - [`app/Package.swift`](app/Package.swift) — SwiftPM package defining `CMacSweepCore`, `MacSweepKit`, `MacSweepApp`, and `MacSweepAppTests`.
+- [`.editorconfig`](.editorconfig), [`.swift-format`](.swift-format), & [`core/rustfmt.toml`](core/rustfmt.toml) — Cross-editor encoding/whitespace rules and mandatory Swift (`swift format`) + Rust (`rustfmt`) style configs.
 - [`core/Cargo.toml`](core/Cargo.toml) & [`core/Cargo.lock`](core/Cargo.lock) — Rust workspace manifest and locked dependency graph.
 - [`core/deny.toml`](core/deny.toml) — `cargo-deny` license, advisory, and source allowlist policy.
 - [`sonar-project.properties`](sonar-project.properties) — SonarQube Cloud scope (`core/crates`, `app/Sources`, `scripts`).
@@ -51,6 +52,7 @@ This file provides complete repository context, architectural invariants, safety
 - **`MacSweepAppTests`** (`app/Tests/MacSweepAppTests/`): Swift Testing suites `BridgeAndNativeTests.swift`, `StoreBehaviorTests.swift`, `UIViewTests.swift`.
 
 ### Scripts (`scripts/`)
+- [`scripts/format.sh`](scripts/format.sh): Formats all Rust (`cargo fmt`) and Swift (`swift format`) code in place, or verifies formatting + script syntax with `--check`.
 - [`scripts/build-app.sh`](scripts/build-app.sh): Compiles release `macsweep-ffi` + `MacSweepApp`, writes `Info.plist` with mandatory TCC usage keys and `AppIcon.icns`, and ad-hoc codesigns `dist/MacSweep.app`.
 - [`scripts/package-release.sh`](scripts/package-release.sh): Packages `dist/MacSweep.app` into a versioned macOS `.dmg` and checksum.
 - [`scripts/generate-app-icon.swift`](scripts/generate-app-icon.swift): Generates the vector squircle iconset compiled into `resources/AppIcon.icns`.
@@ -105,13 +107,32 @@ This file provides complete repository context, architectural invariants, safety
    - Project uses Swift 6 strict concurrency. Never access `@MainActor`-isolated properties directly in `deinit` or pass non-`Sendable` captures across isolation boundaries.
    - Keep heavy synchronous `@MainActor` AppKit render loops (like `UIViewTests`) yielding cleanly (`await Task.yield()`) between iterations so parallel `StoreBehaviorTests` do not starve `@MainActor` on macOS CI runners.
 
+4. **Code Formatting & Mandatory Pre-Push / Pre-PR Gate**:
+   - Style and whitespace rules are standardized in [`.editorconfig`](.editorconfig), [`core/rustfmt.toml`](core/rustfmt.toml) (`rustfmt`), and [`.swift-format`](.swift-format) (Apple `swift format`).
+   - **Before EVERY `git push` or opening/updating a Pull Request**, you MUST run and pass all formatting and lint checks:
+     1. `./scripts/format.sh` — format all Rust (`cargo fmt`) and Swift (`swift format`) files in place;
+     2. `./scripts/format.sh --check` — verify Rust formatting, Swift formatting, `bash -n`, `shellcheck` (when installed), and Python syntax with zero diffs;
+     3. `cargo clippy --locked --workspace --all-targets --manifest-path core/Cargo.toml -- -D warnings`;
+     4. `RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --no-deps --manifest-path core/Cargo.toml`.
+   - Never push unformatted Rust or Swift code; CI enforces `./scripts/format.sh --check` on every push and Pull Request.
+
 ---
 
 ## 5. Essential Commands
 
+### Formatting & Pre-PR Gate (Required Before Every Push / PR)
+```bash
+# Auto-format all Rust crates, Swift targets, and scripts
+./scripts/format.sh
+
+# Verify Rust, Swift, shell, and Python formatting/syntax without modifying files (run in CI)
+./scripts/format.sh --check
+```
+
 ### Rust Workspace (`core/`)
 ```bash
-# Formatting check
+# Formatting fix & check
+cargo fmt --all --manifest-path core/Cargo.toml
 cargo fmt --all --manifest-path core/Cargo.toml -- --check
 
 # Lint (warnings are errors)
@@ -173,6 +194,7 @@ python3 -m py_compile scripts/ollama-commit-msg.py
 - **Branch conventions**:
   - Create dedicated branches per change (`feat/...`, `fix/...`, `docs/...`, `chore/...`).
   - If editing code that overlaps an open PR branch, stack your branch onto that PR branch cleanly instead of racing `main`.
+  - Run `./scripts/format.sh`, `./scripts/format.sh --check`, `cargo clippy`, and `cargo doc` before every push or Pull Request.
   - Follow Conventional Commits (`feat(...)`, `fix(...)`, `docs(...)`, `test(...)`, `build(...)`, `chore(...)`).
 - **Releases**:
   - Pushing a semver tag (`v*`, e.g. `v0.1.3`) triggers `.github/workflows/release.yml`, which builds `MacSweep.app`, packages the `.dmg`, and attaches release assets automatically.
