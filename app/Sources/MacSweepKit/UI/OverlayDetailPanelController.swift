@@ -157,7 +157,8 @@ public final class OverlayDetailPanelController {
         let panel = ensurePanel()
         panel.level = NSWindow.Level(rawValue: max(hostWindow.level.rawValue, NSWindow.Level.popUpMenu.rawValue))
 
-        let visibleFrame = (hostWindow.screen ?? NSScreen.main)?.visibleFrame
+        let visibleFrame =
+            (hostWindow.screen ?? NSScreen.main)?.visibleFrame
             ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
         let frame = Self.computePanelFrame(hostFrame: hostWindow.frame, screenVisibleFrame: visibleFrame)
 

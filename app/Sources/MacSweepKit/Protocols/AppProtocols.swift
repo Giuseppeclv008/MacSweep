@@ -22,9 +22,9 @@ public protocol CoreEngineClient: Sendable {
     func checkFDA() async -> Bool
 }
 
-public extension CoreEngineClient {
+extension CoreEngineClient {
     /// Starts a Smart Scan using default scan options.
-    func smartScanStart() async throws -> UInt64 {
+    public func smartScanStart() async throws -> UInt64 {
         try await smartScanStart(options: nil)
     }
 }
@@ -43,8 +43,8 @@ public protocol LocationPermissionProvider: Sendable {
     func requestPermission()
 }
 
-public extension LocationPermissionProvider {
-    var isAuthorized: Bool {
+extension LocationPermissionProvider {
+    public var isAuthorized: Bool {
         currentStatus().isAuthorized
     }
 }
@@ -61,9 +61,9 @@ public protocol StoragePurgeableProvider: Sendable {
     func purgeableInfo(for volumeURL: URL) -> StoragePurgeableInfo
 }
 
-public extension StoragePurgeableProvider {
+extension StoragePurgeableProvider {
     /// Reads APFS purgeable space estimates for the root startup volume (`/`).
-    func purgeableInfo() -> StoragePurgeableInfo {
+    public func purgeableInfo() -> StoragePurgeableInfo {
         purgeableInfo(for: URL(fileURLWithPath: "/"))
     }
 }

@@ -32,13 +32,15 @@ public struct DockerCleanupView: View {
                     unavailableState(
                         title: "Docker CLI non rilevata",
                         systemImage: "shippingbox.circle",
-                        description: "Installa Docker Desktop, OrbStack o Rancher Desktop per analizzare e pulire container, immagini e build cache da MacSweep."
+                        description:
+                            "Installa Docker Desktop, OrbStack o Rancher Desktop per analizzare e pulire container, immagini e build cache da MacSweep."
                     )
                 case .daemonNotRunning(let detail):
                     unavailableState(
                         title: "Demone Docker non attivo",
                         systemImage: "powerplug.portrait",
-                        description: "Avvia Docker Desktop o il tuo runtime Docker locale e premi Riprova.\n\nDettaglio: \(detail)"
+                        description:
+                            "Avvia Docker Desktop o il tuo runtime Docker locale e premi Riprova.\n\nDettaglio: \(detail)"
                     )
                 }
             } else {
@@ -372,10 +374,12 @@ public struct DockerCleanupView: View {
             .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
 
             if dockerStore.hasSelectedVolumes {
-                Text("Attenzione: hai selezionato i volumi inutilizzati. Eventuali dati persistenti non montati verranno eliminati irreversibilmente.")
-                    .font(.caption)
-                    .foregroundStyle(.red)
-                    .fixedSize(horizontal: false, vertical: true)
+                Text(
+                    "Attenzione: hai selezionato i volumi inutilizzati. Eventuali dati persistenti non montati verranno eliminati irreversibilmente."
+                )
+                .font(.caption)
+                .foregroundStyle(.red)
+                .fixedSize(horizontal: false, vertical: true)
             }
 
             Text("Dopo la conferma, macOS richiederà l'autenticazione tramite Touch ID o password utente.")

@@ -42,6 +42,8 @@ jobs:
         with:
           workspaces: core -> target
 
+      - name: Check code formatting (Rust, Swift, scripts)
+        run: ./scripts/format.sh --check
       - name: Run release version resolver self-tests
         run: python3 scripts/next-version.py --self-test
 

@@ -60,7 +60,9 @@ public struct SettingsSheetView: View {
                     .font(.subheadline)
                     .fontWeight(.semibold)
 
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                LazyVGrid(
+                    columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10
+                ) {
                     ForEach(UIMode.allCases) { modeOption in
                         modeCard(modeOption)
                     }
@@ -155,7 +157,9 @@ public struct SettingsSheetView: View {
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .stroke(selected ? MacSweepPalette.actionCyan : Color.secondary.opacity(0.22), lineWidth: selected ? 1.5 : 1)
+                    .stroke(
+                        selected ? MacSweepPalette.actionCyan : Color.secondary.opacity(0.22),
+                        lineWidth: selected ? 1.5 : 1)
             )
         }
         .buttonStyle(.plain)

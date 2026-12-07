@@ -135,7 +135,8 @@ public struct MainWindowView: View {
                             ContentUnavailableView(
                                 "Telemetria termica non configurata",
                                 systemImage: "thermometer.slash",
-                                description: Text("Collega TelemetryStore per visualizzare le temperature dei componenti.")
+                                description: Text(
+                                    "Collega TelemetryStore per visualizzare le temperature dei componenti.")
                             )
                         }
                     case .docker:
@@ -145,7 +146,8 @@ public struct MainWindowView: View {
                             ContentUnavailableView(
                                 "Pulizia Docker non configurata",
                                 systemImage: "shippingbox",
-                                description: Text("Inizializza DockerCleanupStore per analizzare le risorse Docker locali.")
+                                description: Text(
+                                    "Inizializza DockerCleanupStore per analizzare le risorse Docker locali.")
                             )
                         }
                     }
@@ -290,11 +292,13 @@ public struct MainWindowView: View {
                     .font(.title2)
                     .fontWeight(.bold)
 
-                Text("MacSweep trova file temporanei superflui e controlla la sicurezza senza chiedere password. Ogni pulizia sposta i file nel Cestino ed è protetta da Touch ID.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: 520)
+                Text(
+                    "MacSweep trova file temporanei superflui e controlla la sicurezza senza chiedere password. Ogni pulizia sposta i file nel Cestino ed è protetta da Touch ID."
+                )
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 520)
             }
 
             Button {
@@ -545,9 +549,11 @@ public struct MainWindowView: View {
                 Text("Accesso Completo al Disco non attivo")
                     .font(.subheadline)
                     .fontWeight(.semibold)
-                Text("MacSweep può scansionare i percorsi accessibili, ma alcuni file protetti da macOS (es. Cestino o preferenze protette) verranno ignorati.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Text(
+                    "MacSweep può scansionare i percorsi accessibili, ma alcuni file protetti da macOS (es. Cestino o preferenze protette) verranno ignorati."
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
 
             Spacer()
@@ -752,7 +758,7 @@ public struct MainWindowView: View {
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
             } else if selectedTab == .temperatures,
-                      let snapshot = telemetryStore?.metrics?.snapshot
+                let snapshot = telemetryStore?.metrics?.snapshot
             {
                 let cpuPart = snapshot.cpu.temperatureC.map { "CPU \(MacSweepFormatters.temperature($0))" } ?? "CPU N/D"
                 Text("\(cpuPart) • \(snapshot.thermalSensors.count) sensori")
@@ -760,8 +766,8 @@ public struct MainWindowView: View {
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
             } else if selectedTab == .docker,
-                      let dockerSnapshot = dockerStore?.snapshot,
-                      case .available = dockerSnapshot.availability
+                let dockerSnapshot = dockerStore?.snapshot,
+                case .available = dockerSnapshot.availability
             {
                 Text("Recuperabili: \(MacSweepFormatters.fileBytes(dockerSnapshot.totalReclaimableBytes))")
                     .font(.caption)
@@ -786,8 +792,8 @@ public struct MainWindowView: View {
             return tab.title
         case .docker:
             guard let dockerSnapshot = dockerStore?.snapshot,
-                  case .available = dockerSnapshot.availability,
-                  dockerSnapshot.totalReclaimableBytes > 0
+                case .available = dockerSnapshot.availability,
+                dockerSnapshot.totalReclaimableBytes > 0
             else {
                 return tab.title
             }
@@ -828,7 +834,9 @@ public struct MainWindowView: View {
             ContentUnavailableView(
                 "Pronto per la scansione",
                 systemImage: "sparkles",
-                description: Text("Avvia \"Scansione Sistema\" per individuare cache, log, residui di app e possibili rischi di sicurezza.")
+                description: Text(
+                    "Avvia \"Scansione Sistema\" per individuare cache, log, residui di app e possibili rischi di sicurezza."
+                )
             )
         } else if smartScanStore.phase == .scanning {
             ContentUnavailableView(
@@ -1244,7 +1252,9 @@ public struct MainWindowView: View {
             ContentUnavailableView(
                 "Controllo sicurezza pronto",
                 systemImage: "lock.shield",
-                description: Text("Avvia \"Scansione Sistema\" per analizzare LaunchAgents, LaunchDaemons, file in quarantena e hash IOC, oppure usa \"Scansiona Login Items (richiede password macOS)\".")
+                description: Text(
+                    "Avvia \"Scansione Sistema\" per analizzare LaunchAgents, LaunchDaemons, file in quarantena e hash IOC, oppure usa \"Scansiona Login Items (richiede password macOS)\"."
+                )
             )
         } else {
             ContentUnavailableView(

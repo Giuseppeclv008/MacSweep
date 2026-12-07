@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import MacSweepKit
 
 @Suite("StoreBehaviorTests")
@@ -15,11 +16,17 @@ struct StoreBehaviorTests {
                 junkGroups: [
                     JunkCategoryGroup(
                         category: .userCaches,
-                        items: [TestFixtures.junkItem(id: "cache:1", path: "/Users/test/Library/Caches/demo", defaultSelected: true)]
+                        items: [
+                            TestFixtures.junkItem(
+                                id: "cache:1", path: "/Users/test/Library/Caches/demo", defaultSelected: true)
+                        ]
                     ),
                     JunkCategoryGroup(
                         category: .userTrash,
-                        items: [TestFixtures.junkItem(id: "trash:1", path: "/Users/test/.Trash/old.zip", defaultSelected: false)]
+                        items: [
+                            TestFixtures.junkItem(
+                                id: "trash:1", path: "/Users/test/.Trash/old.zip", defaultSelected: false)
+                        ]
                     ),
                 ]
             )
@@ -56,8 +63,12 @@ struct StoreBehaviorTests {
                     JunkCategoryGroup(
                         category: .devJunk,
                         items: [
-                            TestFixtures.junkItem(id: "dev:1", path: "/Users/test/Library/Developer/Xcode/DerivedData/App", defaultSelected: true),
-                            TestFixtures.junkItem(id: "dev:archive", path: "/Users/test/Library/Developer/Xcode/Archives/Old.xcarchive", defaultSelected: false),
+                            TestFixtures.junkItem(
+                                id: "dev:1", path: "/Users/test/Library/Developer/Xcode/DerivedData/App",
+                                defaultSelected: true),
+                            TestFixtures.junkItem(
+                                id: "dev:archive", path: "/Users/test/Library/Developer/Xcode/Archives/Old.xcarchive",
+                                defaultSelected: false),
                         ]
                     )
                 ]
@@ -75,9 +86,10 @@ struct StoreBehaviorTests {
         #expect(requests.count == 1)
         #expect(requests[0].dryRun == true)
         #expect(requests[0].confirmPermanentTrash == false)
-        #expect(requests[0].targets == [
-            CleanTarget(category: .devJunk, path: "/Users/test/Library/Developer/Xcode/DerivedData/App")
-        ])
+        #expect(
+            requests[0].targets == [
+                CleanTarget(category: .devJunk, path: "/Users/test/Library/Developer/Xcode/DerivedData/App")
+            ])
         #expect(store.dryRunReport?.dryRun == true)
         #expect(store.phase == .review)
     }
@@ -128,21 +140,24 @@ struct StoreBehaviorTests {
     @Test("TelemetryStore switches between minimal (closed) and full (open) adaptive polling")
     func testTelemetrySwitchesPollingModeOnPopoverToggle() async throws {
         let engine = MockCoreEngineClient()
-        let wifiProvider = SpyWiFiInfoProvider(info: WiFiInfo(
-            interfaceName: "en0",
-            isPoweredOn: true,
-            isConnected: true,
-            ssid: "StudioWiFi",
-            rssiDbm: -48,
-            txRateMbps: 1200
-        ))
-        let storageProvider = SpyStoragePurgeableProvider(info: StoragePurgeableInfo(
-            purgeableBytes: 4_000_000_000,
-            importantAvailableBytes: 124_000_000_000,
-            regularAvailableBytes: 120_000_000_000
-        ))
+        let wifiProvider = SpyWiFiInfoProvider(
+            info: WiFiInfo(
+                interfaceName: "en0",
+                isPoweredOn: true,
+                isConnected: true,
+                ssid: "StudioWiFi",
+                rssiDbm: -48,
+                txRateMbps: 1200
+            ))
+        let storageProvider = SpyStoragePurgeableProvider(
+            info: StoragePurgeableInfo(
+                purgeableBytes: 4_000_000_000,
+                importantAvailableBytes: 124_000_000_000,
+                regularAvailableBytes: 120_000_000_000
+            ))
         let bluetoothProvider = SpyBluetoothDeviceProvider(devices: [
-            BluetoothDeviceInfo(id: "aa-bb", name: "Magic Mouse", address: "aa:bb", isConnected: true, batteryPercent: 87)
+            BluetoothDeviceInfo(
+                id: "aa-bb", name: "Magic Mouse", address: "aa:bb", isConnected: true, batteryPercent: 87)
         ])
         let locationProvider = SpyLocationPermissionProvider(status: .authorized)
         let workspaceProvider = SpyWorkspaceActionsProvider()
@@ -234,27 +249,36 @@ struct StoreBehaviorTests {
                     JunkCategoryGroup(
                         category: .devJunk,
                         items: [
-                            TestFixtures.junkItem(id: "dev:1", path: "/Users/test/Library/Caches/Homebrew/x", defaultSelected: true),
-                            TestFixtures.junkItem(id: "dev:archive", path: "/Users/test/Library/Developer/Xcode/Archives/a.xcarchive", defaultSelected: false),
+                            TestFixtures.junkItem(
+                                id: "dev:1", path: "/Users/test/Library/Caches/Homebrew/x", defaultSelected: true),
+                            TestFixtures.junkItem(
+                                id: "dev:archive", path: "/Users/test/Library/Developer/Xcode/Archives/a.xcarchive",
+                                defaultSelected: false),
                         ]
                     ),
                     JunkCategoryGroup(
                         category: .appLeftovers,
                         items: [
-                            TestFixtures.junkItem(id: "left:high", path: "/Users/test/Library/Application Support/com.dead.app", confidence: .high, defaultSelected: true),
-                            TestFixtures.junkItem(id: "left:amb", path: "/Users/test/Library/Application Support/RandomTool", confidence: .ambiguous, defaultSelected: false),
+                            TestFixtures.junkItem(
+                                id: "left:high", path: "/Users/test/Library/Application Support/com.dead.app",
+                                confidence: .high, defaultSelected: true),
+                            TestFixtures.junkItem(
+                                id: "left:amb", path: "/Users/test/Library/Application Support/RandomTool",
+                                confidence: .ambiguous, defaultSelected: false),
                         ]
                     ),
                     JunkCategoryGroup(
                         category: .largeAndOldFiles,
                         items: [
-                            TestFixtures.junkItem(id: "large:1", path: "/Users/test/Downloads/iso.dmg", defaultSelected: false),
+                            TestFixtures.junkItem(
+                                id: "large:1", path: "/Users/test/Downloads/iso.dmg", defaultSelected: false)
                         ]
                     ),
                     JunkCategoryGroup(
                         category: .userTrash,
                         items: [
-                            TestFixtures.junkItem(id: "trash:1", path: "/Users/test/.Trash/old.zip", defaultSelected: false),
+                            TestFixtures.junkItem(
+                                id: "trash:1", path: "/Users/test/.Trash/old.zip", defaultSelected: false)
                         ]
                     ),
                 ]
@@ -438,11 +462,16 @@ struct StoreBehaviorTests {
                 junkGroups: [
                     JunkCategoryGroup(
                         category: .userCaches,
-                        items: [TestFixtures.junkItem(id: "cache:1", path: cachePath, sizeBytes: 100, defaultSelected: true)]
+                        items: [
+                            TestFixtures.junkItem(id: "cache:1", path: cachePath, sizeBytes: 100, defaultSelected: true)
+                        ]
                     ),
                     JunkCategoryGroup(
                         category: .userTrash,
-                        items: [TestFixtures.junkItem(id: "trash:1", path: trashPath, sizeBytes: 200, defaultSelected: false)]
+                        items: [
+                            TestFixtures.junkItem(
+                                id: "trash:1", path: trashPath, sizeBytes: 200, defaultSelected: false)
+                        ]
                     ),
                 ]
             )
@@ -478,11 +507,19 @@ struct StoreBehaviorTests {
                 junkGroups: [
                     JunkCategoryGroup(
                         category: .userCaches,
-                        items: [TestFixtures.junkItem(id: "cache:1", path: "/Users/test/Library/Caches/demo", sizeBytes: 100, defaultSelected: true)]
+                        items: [
+                            TestFixtures.junkItem(
+                                id: "cache:1", path: "/Users/test/Library/Caches/demo", sizeBytes: 100,
+                                defaultSelected: true)
+                        ]
                     ),
                     JunkCategoryGroup(
                         category: .userTrash,
-                        items: [TestFixtures.junkItem(id: "trash:1", path: "/Users/test/.Trash/old.zip", sizeBytes: 200, defaultSelected: false)]
+                        items: [
+                            TestFixtures.junkItem(
+                                id: "trash:1", path: "/Users/test/.Trash/old.zip", sizeBytes: 200,
+                                defaultSelected: false)
+                        ]
                     ),
                 ]
             )
@@ -519,7 +556,10 @@ struct StoreBehaviorTests {
                 junkGroups: [
                     JunkCategoryGroup(
                         category: .userCaches,
-                        items: [TestFixtures.junkItem(id: "cache:1", path: "/Users/test/Library/Caches/demo", defaultSelected: true)]
+                        items: [
+                            TestFixtures.junkItem(
+                                id: "cache:1", path: "/Users/test/Library/Caches/demo", defaultSelected: true)
+                        ]
                     )
                 ],
                 securityFindings: [userAgent]
@@ -577,7 +617,9 @@ struct StoreBehaviorTests {
         #expect(store2.securityFindings.isEmpty)
     }
 
-    @Test("TelemetryStore speed test transitions idle -> running -> completed, supports cancellation, and surfaces failures")
+    @Test(
+        "TelemetryStore speed test transitions idle -> running -> completed, supports cancellation, and surfaces failures"
+    )
     func testTelemetryStoreSpeedTestLifecycle() async throws {
         let engine = MockCoreEngineClient()
         let speedProvider = StubNetworkSpeedTestProvider()
@@ -642,11 +684,18 @@ struct StoreBehaviorTests {
     func testTelemetryStoreAppsAndHistory() async {
         let engine = MockCoreEngineClient()
         let processProvider = SpyProcessMonitorProvider(apps: [
-            RunningAppUsage(pid: 101, name: "Finder", bundleIdentifier: "com.apple.finder", memoryBytes: 500_000_000, cpuPercent: 1.2, canTerminate: false),
-            RunningAppUsage(pid: 202, name: "Brave Browser", bundleIdentifier: "com.brave.Browser", memoryBytes: 4_500_000_000, cpuPercent: 18.5, canTerminate: true),
-            RunningAppUsage(pid: 303, name: "Xcode", bundleIdentifier: "com.apple.dt.Xcode", memoryBytes: 3_100_000_000, cpuPercent: 42.0, canTerminate: true),
+            RunningAppUsage(
+                pid: 101, name: "Finder", bundleIdentifier: "com.apple.finder", memoryBytes: 500_000_000,
+                cpuPercent: 1.2, canTerminate: false),
+            RunningAppUsage(
+                pid: 202, name: "Brave Browser", bundleIdentifier: "com.brave.Browser", memoryBytes: 4_500_000_000,
+                cpuPercent: 18.5, canTerminate: true),
+            RunningAppUsage(
+                pid: 303, name: "Xcode", bundleIdentifier: "com.apple.dt.Xcode", memoryBytes: 3_100_000_000,
+                cpuPercent: 42.0, canTerminate: true),
         ])
-        let batteryProvider = SpyBatteryExtraInfoProvider(info: BatteryExtraInfo(temperatureC: 31.4, designCycleCount: 1000))
+        let batteryProvider = SpyBatteryExtraInfoProvider(
+            info: BatteryExtraInfo(temperatureC: 31.4, designCycleCount: 1000))
 
         let store = TelemetryStore(
             engine: engine,
@@ -716,7 +765,8 @@ private enum TestFixtures {
                 swapTotalBytes: 2_000_000_000,
                 pressure: .normal
             ),
-            storage: StorageMetrics(totalBytes: 500_000_000_000, freeBytes: 120_000_000_000, availableBytes: 120_000_000_000),
+            storage: StorageMetrics(
+                totalBytes: 500_000_000_000, freeBytes: 120_000_000_000, availableBytes: 120_000_000_000),
             battery: BatteryMetrics(
                 present: true,
                 chargePct: 85.0,
@@ -735,7 +785,11 @@ private enum TestFixtures {
                 ? [UsbDevice(name: "SSD", vendor: "Samsung", speedMbps: 10_000, isInternal: false)]
                 : [],
             externalVolumes: includeDevices
-                ? [ExternalVolume(name: "BackupDrive", mountPath: "/Volumes/BackupDrive", totalBytes: 1_000_000_000_000, freeBytes: 400_000_000_000)]
+                ? [
+                    ExternalVolume(
+                        name: "BackupDrive", mountPath: "/Volumes/BackupDrive", totalBytes: 1_000_000_000_000,
+                        freeBytes: 400_000_000_000)
+                ]
                 : []
         )
     }

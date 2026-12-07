@@ -13,7 +13,8 @@ let icnsOutputURL = resourcesDir.appendingPathComponent("AppIcon.icns")
 
 try fileManager.createDirectory(at: resourcesDir, withIntermediateDirectories: true)
 
-let tempDir = fileManager.temporaryDirectory.appendingPathComponent("macsweep-iconset-\(UUID().uuidString)", isDirectory: true)
+let tempDir = fileManager.temporaryDirectory.appendingPathComponent(
+    "macsweep-iconset-\(UUID().uuidString)", isDirectory: true)
 let iconsetDir = tempDir.appendingPathComponent("AppIcon.iconset", isDirectory: true)
 try fileManager.createDirectory(at: iconsetDir, withIntermediateDirectories: true)
 defer { try? fileManager.removeItem(at: tempDir) }
@@ -21,18 +22,20 @@ defer { try? fileManager.removeItem(at: tempDir) }
 /// Renders the MacSweep gradient icon with squircle backdrop, crescent arc, and sparkle to a PNG file.
 func drawIcon(pixelSize: Int, to url: URL) throws {
     let s = CGFloat(pixelSize)
-    guard let rep = NSBitmapImageRep(
-        bitmapDataPlanes: nil,
-        pixelsWide: pixelSize,
-        pixelsHigh: pixelSize,
-        bitsPerSample: 8,
-        samplesPerPixel: 4,
-        hasAlpha: true,
-        isPlanar: false,
-        colorSpaceName: .deviceRGB,
-        bytesPerRow: 0,
-        bitsPerPixel: 0
-    ) else {
+    guard
+        let rep = NSBitmapImageRep(
+            bitmapDataPlanes: nil,
+            pixelsWide: pixelSize,
+            pixelsHigh: pixelSize,
+            bitsPerSample: 8,
+            samplesPerPixel: 4,
+            hasAlpha: true,
+            isPlanar: false,
+            colorSpaceName: .deviceRGB,
+            bytesPerRow: 0,
+            bitsPerPixel: 0
+        )
+    else {
         throw NSError(domain: "IconGen", code: 1)
     }
     rep.size = NSSize(width: s, height: s)
@@ -50,7 +53,8 @@ func drawIcon(pixelSize: Int, to url: URL) throws {
     let margin = s * 0.08
     let cardRect = CGRect(x: margin, y: margin, width: s - margin * 2, height: s - margin * 2)
     let cornerRadius = cardRect.width * 0.225
-    let squirclePath = CGPath(roundedRect: cardRect, cornerWidth: cornerRadius, cornerHeight: cornerRadius, transform: nil)
+    let squirclePath = CGPath(
+        roundedRect: cardRect, cornerWidth: cornerRadius, cornerHeight: cornerRadius, transform: nil)
 
     // Outer shadow for macOS icon depth
     ctx.saveGState()
@@ -70,11 +74,12 @@ func drawIcon(pixelSize: Int, to url: URL) throws {
     ctx.clip()
 
     let colorSpace = CGColorSpaceCreateDeviceRGB()
-    let colors = [
-        NSColor(calibratedRed: 0.93, green: 0.22, blue: 0.64, alpha: 1.0).cgColor,
-        NSColor(calibratedRed: 0.44, green: 0.20, blue: 0.88, alpha: 1.0).cgColor,
-        NSColor(calibratedRed: 0.13, green: 0.72, blue: 0.96, alpha: 1.0).cgColor,
-    ] as CFArray
+    let colors =
+        [
+            NSColor(calibratedRed: 0.93, green: 0.22, blue: 0.64, alpha: 1.0).cgColor,
+            NSColor(calibratedRed: 0.44, green: 0.20, blue: 0.88, alpha: 1.0).cgColor,
+            NSColor(calibratedRed: 0.13, green: 0.72, blue: 0.96, alpha: 1.0).cgColor,
+        ] as CFArray
     let locations: [CGFloat] = [0.0, 0.52, 1.0]
     if let grad = CGGradient(colorsSpace: colorSpace, colors: colors, locations: locations) {
         ctx.drawLinearGradient(

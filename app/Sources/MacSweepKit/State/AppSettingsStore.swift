@@ -31,7 +31,8 @@ public enum UIMode: String, CaseIterable, Identifiable, Sendable {
         case .simple:
             return "Interfaccia chiara e guidata per uso quotidiano, senza termini tecnici."
         case .expert:
-            return "Metriche dettagliate, percorsi file, dry-run, pulizia Docker, firme digitali, SHA-256 e Login Items."
+            return
+                "Metriche dettagliate, percorsi file, dry-run, pulizia Docker, firme digitali, SHA-256 e Login Items."
         }
     }
 
@@ -66,7 +67,7 @@ public final class AppSettingsStore {
     public init(userDefaults: UserDefaults = .standard) {
         self.userDefaults = userDefaults
         if let raw = userDefaults.string(forKey: Self.uiModeStorageKey),
-           let parsed = UIMode(rawValue: raw)
+            let parsed = UIMode(rawValue: raw)
         {
             self.mode = parsed
         } else {

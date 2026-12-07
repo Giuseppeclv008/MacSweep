@@ -1,6 +1,7 @@
 import CoreLocation
 import Foundation
 import Testing
+
 @testable import MacSweepKit
 
 @Suite("BridgeAndNativeTests")
@@ -8,65 +9,65 @@ struct BridgeAndNativeTests {
     @Test("Decodes snake_case Rust telemetry, scan poll, and error JSON payloads cleanly")
     func testDecodeTelemetryAndScanPollJson() throws {
         let telemetryJson = """
-        {
-          "ok": true,
-          "data": {
-            "timestamp_ms": 1733432100123,
-            "cpu": {
-              "total_pct": 24.5,
-              "user_pct": 16.0,
-              "system_pct": 8.5,
-              "temperature_c": 51.25,
-              "temp_sensor_count": 4
-            },
-            "memory": {
-              "total_bytes": 17179869184,
-              "available_bytes": 6442450944,
-              "active_bytes": 5368709120,
-              "wired_bytes": 2147483648,
-              "compressed_bytes": 1073741824,
-              "swap_used_bytes": 536870912,
-              "swap_total_bytes": 2147483648,
-              "pressure": "Warning"
-            },
-            "storage": {
-              "total_bytes": 494384795648,
-              "free_bytes": 120000000000,
-              "available_bytes": 150000000000
-            },
-            "battery": {
-              "present": true,
-              "charge_pct": 82.5,
-              "state": "Discharging",
-              "health_pct": 94.2,
-              "cycle_count": 118,
-              "power_watts": 11.4,
-              "time_remaining_mins": 285
-            },
-            "network": {
-              "primary_interface": "en0",
-              "rx_bytes_per_sec": 204800,
-              "tx_bytes_per_sec": 65536
-            },
-            "usb_devices": [
-              {
-                "name": "USB-C SSD",
-                "vendor": "Samsung",
-                "speed_mbps": 10000,
-                "is_internal": false
+            {
+              "ok": true,
+              "data": {
+                "timestamp_ms": 1733432100123,
+                "cpu": {
+                  "total_pct": 24.5,
+                  "user_pct": 16.0,
+                  "system_pct": 8.5,
+                  "temperature_c": 51.25,
+                  "temp_sensor_count": 4
+                },
+                "memory": {
+                  "total_bytes": 17179869184,
+                  "available_bytes": 6442450944,
+                  "active_bytes": 5368709120,
+                  "wired_bytes": 2147483648,
+                  "compressed_bytes": 1073741824,
+                  "swap_used_bytes": 536870912,
+                  "swap_total_bytes": 2147483648,
+                  "pressure": "Warning"
+                },
+                "storage": {
+                  "total_bytes": 494384795648,
+                  "free_bytes": 120000000000,
+                  "available_bytes": 150000000000
+                },
+                "battery": {
+                  "present": true,
+                  "charge_pct": 82.5,
+                  "state": "Discharging",
+                  "health_pct": 94.2,
+                  "cycle_count": 118,
+                  "power_watts": 11.4,
+                  "time_remaining_mins": 285
+                },
+                "network": {
+                  "primary_interface": "en0",
+                  "rx_bytes_per_sec": 204800,
+                  "tx_bytes_per_sec": 65536
+                },
+                "usb_devices": [
+                  {
+                    "name": "USB-C SSD",
+                    "vendor": "Samsung",
+                    "speed_mbps": 10000,
+                    "is_internal": false
+                  }
+                ],
+                "external_volumes": [
+                  {
+                    "name": "BackupDrive",
+                    "mount_path": "/Volumes/BackupDrive",
+                    "total_bytes": 1000000000000,
+                    "free_bytes": 400000000000
+                  }
+                ]
               }
-            ],
-            "external_volumes": [
-              {
-                "name": "BackupDrive",
-                "mount_path": "/Volumes/BackupDrive",
-                "total_bytes": 1000000000000,
-                "free_bytes": 400000000000
-              }
-            ]
-          }
-        }
-        """
+            }
+            """
 
         let decoder = JSONDecoder()
         let telemetryResp = try decoder.decode(
@@ -93,55 +94,55 @@ struct BridgeAndNativeTests {
         #expect(snap.thermalSensors.isEmpty)
 
         let scanPollJson = """
-        {
-          "ok": true,
-          "data": {
-            "scan_id": 7,
-            "status": "Completed",
-            "phase": "Completed",
-            "items_scanned": 42,
-            "bytes_found": 8388608,
-            "permission_denied_count": 3,
-            "junk_groups": [
-              {
-                "category": "DevJunk",
-                "items": [
+            {
+              "ok": true,
+              "data": {
+                "scan_id": 7,
+                "status": "Completed",
+                "phase": "Completed",
+                "items_scanned": 42,
+                "bytes_found": 8388608,
+                "permission_denied_count": 3,
+                "junk_groups": [
                   {
-                    "id": "dev:derived",
-                    "path": "/Users/test/Library/Developer/Xcode/DerivedData/Demo",
-                    "display_name": "Demo",
-                    "size_bytes": 8388608,
-                    "modified_epoch_s": 1733400000,
-                    "confidence": "High",
-                    "default_selected": true
+                    "category": "DevJunk",
+                    "items": [
+                      {
+                        "id": "dev:derived",
+                        "path": "/Users/test/Library/Developer/Xcode/DerivedData/Demo",
+                        "display_name": "Demo",
+                        "size_bytes": 8388608,
+                        "modified_epoch_s": 1733400000,
+                        "confidence": "High",
+                        "default_selected": true
+                      }
+                    ]
                   }
-                ]
+                ],
+                "security_findings": [
+                  {
+                    "id": "sec:agent:1",
+                    "kind": "LaunchAgent",
+                    "severity": "High",
+                    "title": "Suspicious LaunchAgent",
+                    "reason": "Executable in /tmp matches local IOC",
+                    "item_path": "/Users/test/Library/LaunchAgents/com.evil.plist",
+                    "executable_path": "/tmp/evil",
+                    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "ioc_match": {
+                      "family": "TestTrojan",
+                      "description": "Synthetic test signature"
+                    },
+                    "signature_status": "Unsigned",
+                    "signing_authority": null,
+                    "team_id": null,
+                    "can_disable_user_agent": true
+                  }
+                ],
+                "warnings": ["ioc override malformed"]
               }
-            ],
-            "security_findings": [
-              {
-                "id": "sec:agent:1",
-                "kind": "LaunchAgent",
-                "severity": "High",
-                "title": "Suspicious LaunchAgent",
-                "reason": "Executable in /tmp matches local IOC",
-                "item_path": "/Users/test/Library/LaunchAgents/com.evil.plist",
-                "executable_path": "/tmp/evil",
-                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-                "ioc_match": {
-                  "family": "TestTrojan",
-                  "description": "Synthetic test signature"
-                },
-                "signature_status": "Unsigned",
-                "signing_authority": null,
-                "team_id": null,
-                "can_disable_user_agent": true
-              }
-            ],
-            "warnings": ["ioc override malformed"]
-          }
-        }
-        """
+            }
+            """
 
         let pollResp = try decoder.decode(
             FfiResponse<ScanPollResponse>.self,
@@ -163,14 +164,14 @@ struct BridgeAndNativeTests {
         #expect(poll.warnings == ["ioc override malformed"])
 
         let errorJson = """
-        {
-          "ok": false,
-          "error": {
-            "code": "UnknownScanId",
-            "message": "unknown scan_id 99"
-          }
-        }
-        """
+            {
+              "ok": false,
+              "error": {
+                "code": "UnknownScanId",
+                "message": "unknown scan_id 99"
+              }
+            }
+            """
         let errResp = try decoder.decode(
             FfiResponse<ScanPollResponse>.self,
             from: Data(errorJson.utf8)
@@ -196,80 +197,80 @@ struct BridgeAndNativeTests {
     @Test("Decodes TelemetrySnapshot thermal_sensors array across component categories")
     func testDecodeTelemetryThermalSensors() throws {
         let json = """
-        {
-          "ok": true,
-          "data": {
-            "timestamp_ms": 1733432100999,
-            "cpu": {
-              "total_pct": 18.2,
-              "user_pct": 12.1,
-              "system_pct": 6.1,
-              "temperature_c": 57.5,
-              "temp_sensor_count": 2
-            },
-            "memory": {
-              "total_bytes": 17179869184,
-              "available_bytes": 8000000000,
-              "active_bytes": 4000000000,
-              "wired_bytes": 2000000000,
-              "compressed_bytes": 1000000000,
-              "swap_used_bytes": 0,
-              "swap_total_bytes": 2147483648,
-              "pressure": "Normal"
-            },
-            "storage": {
-              "total_bytes": 494384795648,
-              "free_bytes": 120000000000,
-              "available_bytes": 150000000000
-            },
-            "battery": null,
-            "network": {
-              "primary_interface": "en0",
-              "rx_bytes_per_sec": 0,
-              "tx_bytes_per_sec": 0
-            },
-            "usb_devices": [],
-            "external_volumes": [],
-            "thermal_sensors": [
-              {
-                "id": "smc:Tp02",
-                "label": "CPU Performance Core (Tp02)",
-                "key": "Tp02",
-                "category": "Cpu",
-                "temperature_c": 59.0
-              },
-              {
-                "id": "smc:Tg0D",
-                "label": "GPU Core (Tg0D)",
-                "key": "Tg0D",
-                "category": "Gpu",
-                "temperature_c": 41.5
-              },
-              {
-                "id": "smc:TB0T",
-                "label": "Batteria (TB0T)",
-                "key": "TB0T",
-                "category": "Battery",
-                "temperature_c": 24.8
-              },
-              {
-                "id": "smc:TH0T",
-                "label": "Archivio SSD (TH0T)",
-                "key": "TH0T",
-                "category": "Storage",
-                "temperature_c": 28.5
-              },
-              {
-                "id": "smc:TCHP",
-                "label": "PMU / Alimentazione (TCHP)",
-                "key": "TCHP",
-                "category": "Chassis",
-                "temperature_c": 29.3
+            {
+              "ok": true,
+              "data": {
+                "timestamp_ms": 1733432100999,
+                "cpu": {
+                  "total_pct": 18.2,
+                  "user_pct": 12.1,
+                  "system_pct": 6.1,
+                  "temperature_c": 57.5,
+                  "temp_sensor_count": 2
+                },
+                "memory": {
+                  "total_bytes": 17179869184,
+                  "available_bytes": 8000000000,
+                  "active_bytes": 4000000000,
+                  "wired_bytes": 2000000000,
+                  "compressed_bytes": 1000000000,
+                  "swap_used_bytes": 0,
+                  "swap_total_bytes": 2147483648,
+                  "pressure": "Normal"
+                },
+                "storage": {
+                  "total_bytes": 494384795648,
+                  "free_bytes": 120000000000,
+                  "available_bytes": 150000000000
+                },
+                "battery": null,
+                "network": {
+                  "primary_interface": "en0",
+                  "rx_bytes_per_sec": 0,
+                  "tx_bytes_per_sec": 0
+                },
+                "usb_devices": [],
+                "external_volumes": [],
+                "thermal_sensors": [
+                  {
+                    "id": "smc:Tp02",
+                    "label": "CPU Performance Core (Tp02)",
+                    "key": "Tp02",
+                    "category": "Cpu",
+                    "temperature_c": 59.0
+                  },
+                  {
+                    "id": "smc:Tg0D",
+                    "label": "GPU Core (Tg0D)",
+                    "key": "Tg0D",
+                    "category": "Gpu",
+                    "temperature_c": 41.5
+                  },
+                  {
+                    "id": "smc:TB0T",
+                    "label": "Batteria (TB0T)",
+                    "key": "TB0T",
+                    "category": "Battery",
+                    "temperature_c": 24.8
+                  },
+                  {
+                    "id": "smc:TH0T",
+                    "label": "Archivio SSD (TH0T)",
+                    "key": "TH0T",
+                    "category": "Storage",
+                    "temperature_c": 28.5
+                  },
+                  {
+                    "id": "smc:TCHP",
+                    "label": "PMU / Alimentazione (TCHP)",
+                    "key": "TCHP",
+                    "category": "Chassis",
+                    "temperature_c": 29.3
+                  }
+                ]
               }
-            ]
-          }
-        }
-        """
+            }
+            """
 
         let resp = try JSONDecoder().decode(
             FfiResponse<TelemetrySnapshot>.self,
@@ -455,7 +456,9 @@ struct BridgeAndNativeTests {
     func testStoragePurgeableAndBluetoothSmoke() {
         let storageProvider = MacOSStoragePurgeableProvider()
         let reusedURL = URL(fileURLWithPath: "/")
-        _ = try? reusedURL.resourceValues(forKeys: [.volumeAvailableCapacityKey, .volumeAvailableCapacityForImportantUsageKey])
+        _ = try? reusedURL.resourceValues(forKeys: [
+            .volumeAvailableCapacityKey, .volumeAvailableCapacityForImportantUsageKey,
+        ])
 
         let purgeable = storageProvider.purgeableInfo(for: reusedURL)
         let secondRead = storageProvider.purgeableInfo(for: reusedURL)
@@ -553,7 +556,7 @@ struct BridgeAndNativeTests {
                         nameOrAddress: nil,
                         address: "00:11:22:33:44:55",
                         isConnected: true
-                    ),
+                    )
                 ]
             },
             batteryLookupReader: { BatteryLookup() }
@@ -591,14 +594,14 @@ struct BridgeAndNativeTests {
     @Test("MacOSNetworkQualitySpeedTestProvider parses valid macOS networkQuality JSON and rejects malformed payloads")
     func testParseNetworkQualityJson() throws {
         let validJson = """
-        {
-          "base_rtt": 23.786787,
-          "dl_throughput": 471909504,
-          "interface_name": "en0",
-          "responsiveness": 551.4111,
-          "ul_throughput": 193035888
-        }
-        """
+            {
+              "base_rtt": 23.786787,
+              "dl_throughput": 471909504,
+              "interface_name": "en0",
+              "responsiveness": 551.4111,
+              "ul_throughput": 193035888
+            }
+            """
         let fixedDate = Date(timeIntervalSince1970: 1_765_000_000)
         let parsed = try MacOSNetworkQualitySpeedTestProvider.parseNetworkQualityJSON(
             Data(validJson.utf8),
@@ -624,7 +627,9 @@ struct BridgeAndNativeTests {
         }
     }
 
-    @Test("NetworkSuitabilityItem, ProcessMonitor CPU calculation, and Battery temperature parsing handle boundaries accurately")
+    @Test(
+        "NetworkSuitabilityItem, ProcessMonitor CPU calculation, and Battery temperature parsing handle boundaries accurately"
+    )
     func testDetailHelpersAndParsers() {
         // High speed + low ping -> all 6 workloads suitable
         let fast = NetworkSpeedTestResult(downloadMbps: 629.0, uploadMbps: 180.0, baseRttMs: 18.0)
@@ -634,23 +639,29 @@ struct BridgeAndNativeTests {
 
         // High latency -> gaming unsuitable while video streaming remains suitable
         let laggy = NetworkSpeedTestResult(downloadMbps: 120.0, uploadMbps: 40.0, baseRttMs: 95.0)
-        let laggyMap = Dictionary(uniqueKeysWithValues: NetworkSuitabilityItem.evaluate(result: laggy).map { ($0.id, $0.isSuitable) })
+        let laggyMap = Dictionary(
+            uniqueKeysWithValues: NetworkSuitabilityItem.evaluate(result: laggy).map { ($0.id, $0.isSuitable) })
         #expect(laggyMap["gaming"] == false)
         #expect(laggyMap["video-stream"] == true)
 
         // Slow link -> only audio calls and messaging suitable
         let slow = NetworkSpeedTestResult(downloadMbps: 1.5, uploadMbps: 0.8, baseRttMs: 35.0)
-        let slowMap = Dictionary(uniqueKeysWithValues: NetworkSuitabilityItem.evaluate(result: slow).map { ($0.id, $0.isSuitable) })
+        let slowMap = Dictionary(
+            uniqueKeysWithValues: NetworkSuitabilityItem.evaluate(result: slow).map { ($0.id, $0.isSuitable) })
         #expect(slowMap["gaming"] == false)
         #expect(slowMap["music-stream"] == false)
         #expect(slowMap["audio-calls"] == true)
         #expect(slowMap["messaging"] == true)
 
         // CPU % delta computation
-        #expect(MacOSProcessMonitorProvider.computeCpuPercent(previousCpuNs: nil, currentCpuNs: 500_000_000, elapsedSeconds: 2.0, maxPercent: 800) == 0)
-        let pct = MacOSProcessMonitorProvider.computeCpuPercent(previousCpuNs: 1_000_000_000, currentCpuNs: 2_000_000_000, elapsedSeconds: 2.0, maxPercent: 800)
+        #expect(
+            MacOSProcessMonitorProvider.computeCpuPercent(
+                previousCpuNs: nil, currentCpuNs: 500_000_000, elapsedSeconds: 2.0, maxPercent: 800) == 0)
+        let pct = MacOSProcessMonitorProvider.computeCpuPercent(
+            previousCpuNs: 1_000_000_000, currentCpuNs: 2_000_000_000, elapsedSeconds: 2.0, maxPercent: 800)
         #expect(abs(pct - 50.0) < 0.01)
-        let clamped = MacOSProcessMonitorProvider.computeCpuPercent(previousCpuNs: 0, currentCpuNs: 50_000_000_000, elapsedSeconds: 0.2, maxPercent: 400)
+        let clamped = MacOSProcessMonitorProvider.computeCpuPercent(
+            previousCpuNs: 0, currentCpuNs: 50_000_000_000, elapsedSeconds: 0.2, maxPercent: 400)
         #expect(clamped == 400.0)
 
         // Battery temperature parsing (centi-Kelvin vs centi-Celsius vs out-of-range)
@@ -669,7 +680,8 @@ actor SharedFfiTestEnvironment {
 
     private init() {
         let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("macsweep-swift-ffi-\(ProcessInfo.processInfo.processIdentifier)", isDirectory: true)
+            .appendingPathComponent(
+                "macsweep-swift-ffi-\(ProcessInfo.processInfo.processIdentifier)", isDirectory: true)
         try? FileManager.default.createDirectory(
             at: root.appendingPathComponent("Library/Caches", isDirectory: true),
             withIntermediateDirectories: true
