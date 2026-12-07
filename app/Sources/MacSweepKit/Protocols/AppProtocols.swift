@@ -82,6 +82,8 @@ public protocol WorkspaceActionsProvider: Sendable {
     func ejectVolume(mountPath: String) throws
     /// Opens System Settings directly to the Full Disk Access privacy pane.
     func openFullDiskAccessSettings()
+    /// Opens an external `https://` URL in the user's default browser.
+    func openURL(_ url: URL)
 }
 
 /// Runs an on-demand network throughput and latency measurement (e.g. via macOS `networkQuality`).

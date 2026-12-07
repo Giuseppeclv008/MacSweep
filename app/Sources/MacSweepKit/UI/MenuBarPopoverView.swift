@@ -9,6 +9,7 @@ public struct MenuBarPopoverView: View {
     private let telemetryStore: TelemetryStore
     private let smartScanStore: SmartScanStore
     private let settingsStore: AppSettingsStore
+    private let updateStore: AppUpdateStore?
     private let workspaceActions: any WorkspaceActionsProvider
     private let onActivateMainWindow: @MainActor @Sendable () -> Void
     private let onQuit: @MainActor @Sendable () -> Void
@@ -25,6 +26,7 @@ public struct MenuBarPopoverView: View {
         telemetryStore: TelemetryStore,
         smartScanStore: SmartScanStore,
         settingsStore: AppSettingsStore = AppSettingsStore(),
+        updateStore: AppUpdateStore? = nil,
         workspaceActions: any WorkspaceActionsProvider,
         initialSelectedSection: OverlayDetailSection? = nil,
         onActivateMainWindow: @escaping @MainActor @Sendable () -> Void = {
@@ -38,6 +40,7 @@ public struct MenuBarPopoverView: View {
         self.telemetryStore = telemetryStore
         self.smartScanStore = smartScanStore
         self.settingsStore = settingsStore
+        self.updateStore = updateStore
         self.workspaceActions = workspaceActions
         self._selectedSection = PopoverState(initialValue: initialSelectedSection)
         self.onActivateMainWindow = onActivateMainWindow
@@ -62,6 +65,7 @@ public struct MenuBarPopoverView: View {
                     settingsStore: settingsStore,
                     smartScanStore: smartScanStore,
                     telemetryStore: telemetryStore,
+                    updateStore: updateStore,
                     workspaceActions: workspaceActions,
                     onClose: {
                         showInlineSettings = false
@@ -140,6 +144,10 @@ public struct MenuBarPopoverView: View {
     private var dashboardBody: some View {
         VStack(alignment: .leading, spacing: 12) {
             headerRow
+
+            if let updateStore, updateStore.shouldShowBanner {
+                UpdateBannerView(updateStore: updateStore, style: .compact)
+            }
 
             if let error = telemetryStore.lastError {
                 errorBanner(error)

@@ -392,6 +392,7 @@ private struct StubDockerWorkspaceActions: WorkspaceActionsProvider {
     func revealInFinder(path: String) {}
     func ejectVolume(mountPath: String) throws {}
     func openFullDiskAccessSettings() {}
+    func openURL(_ url: URL) {}
 }
 
 @MainActor

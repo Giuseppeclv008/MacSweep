@@ -37,6 +37,7 @@ public struct MainWindowView: View {
     private let settingsStore: AppSettingsStore
     private let telemetryStore: TelemetryStore?
     private let dockerStore: DockerCleanupStore?
+    private let updateStore: AppUpdateStore?
     private let onWindowAppear: @MainActor @Sendable () -> Void
     private let onWindowDisappear: @MainActor @Sendable () -> Void
     private let onOpenLog: (@MainActor @Sendable (String) -> Void)?
@@ -56,6 +57,7 @@ public struct MainWindowView: View {
         settingsStore: AppSettingsStore = AppSettingsStore(),
         telemetryStore: TelemetryStore? = nil,
         dockerStore: DockerCleanupStore? = nil,
+        updateStore: AppUpdateStore? = nil,
         initialTab: MainWindowTab = .junk,
         onWindowAppear: @escaping @MainActor @Sendable () -> Void = {
             NSApp.setActivationPolicy(.regular)
@@ -73,6 +75,7 @@ public struct MainWindowView: View {
         self.settingsStore = settingsStore
         self.telemetryStore = telemetryStore
         self.dockerStore = dockerStore
+        self.updateStore = updateStore
         self._selectedTab = ViewState(initialValue: initialTab)
         self.onWindowAppear = onWindowAppear
         self.onWindowDisappear = onWindowDisappear
@@ -87,6 +90,10 @@ public struct MainWindowView: View {
     public var body: some View {
         VStack(spacing: 0) {
             topHeaderBar
+
+            if let updateStore, updateStore.shouldShowBanner {
+                UpdateBannerView(updateStore: updateStore, style: .window)
+            }
 
             if !smartScanStore.fdaGranted {
                 fdaBanner
@@ -181,6 +188,7 @@ public struct MainWindowView: View {
                 settingsStore: settingsStore,
                 smartScanStore: smartScanStore,
                 telemetryStore: telemetryStore,
+                updateStore: updateStore,
                 workspaceActions: workspaceActions,
                 onClose: {
                     showSettingsSheet = false

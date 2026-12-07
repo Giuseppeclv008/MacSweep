@@ -1129,6 +1129,7 @@ private final class SpyLocationPermissionProvider: LocationPermissionProvider, @
 private final class SpyWorkspaceActionsProvider: WorkspaceActionsProvider, @unchecked Sendable {
     private let lock = NSLock()
     private var _ejectedMountPaths: [String] = []
+    private var _openedURLs: [URL] = []
     private var _nextEjectError: Error?
 
     var nextEjectError: Error? {
@@ -1150,6 +1151,12 @@ private final class SpyWorkspaceActionsProvider: WorkspaceActionsProvider, @unch
         return _ejectedMountPaths
     }
 
+    var openedURLs: [URL] {
+        lock.lock()
+        defer { lock.unlock() }
+        return _openedURLs
+    }
+
     func revealInFinder(path: String) {}
 
     func ejectVolume(mountPath: String) throws {
@@ -1164,6 +1171,12 @@ private final class SpyWorkspaceActionsProvider: WorkspaceActionsProvider, @unch
     }
 
     func openFullDiskAccessSettings() {}
+
+    func openURL(_ url: URL) {
+        lock.lock()
+        _openedURLs.append(url)
+        lock.unlock()
+    }
 }
 
 private actor StubNetworkSpeedTestProvider: NetworkSpeedTestProvider {
