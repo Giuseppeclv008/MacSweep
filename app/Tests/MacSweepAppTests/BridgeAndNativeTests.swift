@@ -478,8 +478,114 @@ struct BridgeAndNativeTests {
         #expect(fallback.purgeableBytes == 0)
         #expect(fallback.importantAvailableBytes == 10_000_000_000)
 
-        let btProvider = MacOSBluetoothDeviceProvider()
-        _ = btProvider.connectedDevices()
+        let btProvider = MacOSBluetoothDeviceProvider(
+            pairedDevicesReader: {
+                [
+                    RawBluetoothDevice(
+                        name: "  ",
+                        nameOrAddress: "Keychron K3",
+                        address: "11:22:33:44:55:66",
+                        isConnected: true
+                    ),
+                    RawBluetoothDevice(
+                        name: "AirPods Pro",
+                        nameOrAddress: nil,
+                        address: "AA-BB-CC-DD-EE-01",
+                        isConnected: true
+                    ),
+                    RawBluetoothDevice(
+                        name: "Offline Mouse",
+                        nameOrAddress: nil,
+                        address: "CC:DD:EE:FF:00:11",
+                        isConnected: false
+                    ),
+                    RawBluetoothDevice(
+                        name: "",
+                        nameOrAddress: "  ",
+                        address: "",
+                        isConnected: true
+                    ),
+                ]
+            },
+            batteryLookupReader: {
+                BatteryLookup(
+                    byAddress: ["aabbccddee01": 88],
+                    byProduct: ["keychron k3": 72]
+                )
+            }
+        )
+        let devices = btProvider.connectedDevices()
+        #expect(devices.map(\.name) == ["AirPods Pro", "Bluetooth Device", "Keychron K3"])
+        #expect(devices.first(where: { $0.name == "AirPods Pro" })?.batteryPercent == 88)
+        #expect(devices.first(where: { $0.name == "Keychron K3" })?.batteryPercent == 72)
+        #expect(devices.first(where: { $0.name == "Bluetooth Device" })?.batteryPercent == nil)
+        #expect(!devices.contains(where: { $0.name == "Offline Mouse" }))
+
+        // IORegistry HID scan is non-blocking even when IOBluetooth XPC is sandboxed.
+        _ = MacOSBluetoothDeviceProvider.readHIDBatteryLevels()
+    }
+
+    @Test("MacOSBluetoothDeviceProvider times out cleanly and short-circuits subsequent polls when reader stalls")
+    func testBluetoothProviderTimeoutAndCircuitBreaker() {
+        let blockSemaphore = DispatchSemaphore(value: 0)
+        let enteredSemaphore = DispatchSemaphore(value: 0)
+        let invocations = LockedBox(0)
+
+        defer {
+            blockSemaphore.signal()
+        }
+
+        let provider = MacOSBluetoothDeviceProvider(
+            timeoutSeconds: 0.05,
+            queryGate: BluetoothQueryGate(),
+            pairedDevicesReader: {
+                let count = invocations.withLock { current -> Int in
+                    current += 1
+                    return current
+                }
+                if count == 1 {
+                    enteredSemaphore.signal()
+                    _ = blockSemaphore.wait(timeout: .now() + 5.0)
+                }
+                return [
+                    RawBluetoothDevice(
+                        name: "Magic Trackpad",
+                        nameOrAddress: nil,
+                        address: "00:11:22:33:44:55",
+                        isConnected: true
+                    ),
+                ]
+            },
+            batteryLookupReader: { BatteryLookup() }
+        )
+
+        let startedAt = Date()
+        let firstPoll = provider.connectedDevices()
+        let firstElapsed = Date().timeIntervalSince(startedAt)
+
+        #expect(enteredSemaphore.wait(timeout: .now() + 1.0) == .success)
+        #expect(firstPoll.isEmpty)
+        #expect(firstElapsed < 1.0)
+        #expect(invocations.withLock { $0 } == 1)
+
+        // While the first call is still stalled, a second poll must short-circuit immediately.
+        let secondPoll = provider.connectedDevices()
+        #expect(secondPoll.isEmpty)
+        #expect(invocations.withLock { $0 } == 1)
+
+        // Release the stalled reader and verify recovery once in-flight clears.
+        blockSemaphore.signal()
+        var recovered: [BluetoothDeviceInfo] = []
+        for _ in 0..<40 {
+            Thread.sleep(forTimeInterval: 0.025)
+            let result = provider.connectedDevices()
+            if !result.isEmpty {
+                recovered = result
+                break
+            }
+        }
+        #expect(recovered.map(\.name) == ["Magic Trackpad"])
+        #expect(invocations.withLock { $0 } == 2)
     }
 
     @Test("MacOSNetworkQualitySpeedTestProvider parses valid macOS networkQuality JSON and rejects malformed payloads")

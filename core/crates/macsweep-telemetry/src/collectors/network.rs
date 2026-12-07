@@ -2,22 +2,22 @@
 
 use std::collections::BTreeMap;
 use std::ffi::CStr;
+use std::mem::MaybeUninit;
+use std::ptr::NonNull;
 use std::sync::Mutex;
 use std::time::Instant;
 
 use macsweep_domain::models::TelemetrySnapshot;
 use macsweep_domain::ports::TelemetryCollector;
 
-struct IfAddrsGuard(*mut libc::ifaddrs);
+struct IfAddrsGuard(NonNull<libc::ifaddrs>);
 
 impl Drop for IfAddrsGuard {
     /// Frees the interface address linked list allocated by `getifaddrs`.
     fn drop(&mut self) {
-        if !self.0.is_null() {
-            // SAFETY: `self.0` was allocated by `getifaddrs`.
-            unsafe {
-                libc::freeifaddrs(self.0);
-            }
+        // SAFETY: `self.0` is a valid non-null head pointer allocated by `getifaddrs`.
+        unsafe {
+            libc::freeifaddrs(self.0.as_ptr());
         }
     }
 }
@@ -105,20 +105,24 @@ impl TelemetryCollector for IfaddrsNetworkCollector {
 
 /// Enumerates active Ethernet and Wi-Fi (`en*`) interfaces and their byte counters.
 fn read_en_interfaces() -> Vec<InterfaceCandidate> {
-    let mut head: *mut libc::ifaddrs = std::ptr::null_mut();
-    // SAFETY: `head` is a valid out-pointer; `getifaddrs` allocates a linked list freed by `IfAddrsGuard`.
-    if unsafe { libc::getifaddrs(&mut head) } != 0 || head.is_null() {
+    let mut head = MaybeUninit::<*mut libc::ifaddrs>::zeroed();
+    // SAFETY: `head` is a valid aligned out-pointer; `getifaddrs` writes the list head on success.
+    if unsafe { libc::getifaddrs(head.as_mut_ptr()) } != 0 {
         return Vec::new();
     }
-    let _guard = IfAddrsGuard(head);
+    // SAFETY: `getifaddrs` succeeded with status `0` and initialized `head`.
+    let Some(head_ptr) = NonNull::new(unsafe { head.assume_init() }) else {
+        return Vec::new();
+    };
+    let _guard = IfAddrsGuard(head_ptr);
 
     let mut by_name: BTreeMap<String, InterfaceCandidate> = BTreeMap::new();
-    let mut cursor = head;
+    let mut cursor = Some(head_ptr);
 
-    while !cursor.is_null() {
-        // SAFETY: `cursor` walks the valid non-null linked list returned by `getifaddrs`.
-        let ifa = unsafe { &*cursor };
-        cursor = ifa.ifa_next;
+    while let Some(node_ptr) = cursor {
+        // SAFETY: `node_ptr` is guaranteed non-null by `NonNull` and points within the list held by `_guard`.
+        let ifa = unsafe { node_ptr.as_ref() };
+        cursor = NonNull::new(ifa.ifa_next);
 
         if ifa.ifa_name.is_null() || ifa.ifa_addr.is_null() {
             continue;
