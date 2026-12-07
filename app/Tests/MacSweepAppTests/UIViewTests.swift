@@ -116,6 +116,7 @@ struct UIViewTests {
         _ = mainWindow
         #expect(MainWindowTab.junk.title == "Pulizia File")
         #expect(MainWindowTab.security.title == "Controllo Sicurezza")
+        #expect(MainWindowTab.temperatures.title == "Temperature")
     }
 
     @Test("AppSettingsStore defaults to simple mode and persists expert selection")
@@ -381,6 +382,100 @@ struct UIViewTests {
         telemetryStore.stopPolling()
     }
 
+    /// Verifies Expert component thermal grouping, category filtering, and view construction.
+    @Test("ThermalSensorsView and ThermalComponentGroupSummary group, filter, and render hardware temps cleanly")
+    func testThermalSensorsGroupingAndViewConstruction() async throws {
+        let sensors = [
+            ThermalSensorReading(
+                id: "smc:Tp02",
+                label: "CPU Performance Core (Tp02)",
+                key: "Tp02",
+                category: .cpu,
+                temperatureC: 60.0
+            ),
+            ThermalSensorReading(
+                id: "smc:Te06",
+                label: "CPU Efficiency Core (Te06)",
+                key: "Te06",
+                category: .cpu,
+                temperatureC: 44.0
+            ),
+            ThermalSensorReading(
+                id: "smc:Tg0D",
+                label: "GPU Core (Tg0D)",
+                key: "Tg0D",
+                category: .gpu,
+                temperatureC: 39.0
+            ),
+            ThermalSensorReading(
+                id: "smc:TB0T",
+                label: "Batteria (TB0T)",
+                key: "TB0T",
+                category: .battery,
+                temperatureC: 24.8
+            ),
+        ]
+
+        let groups = ThermalComponentGroupSummary.build(from: sensors)
+        #expect(groups.map(\.category) == [.cpu, .gpu, .battery])
+        let cpuGroup = try #require(groups.first)
+        #expect(cpuGroup.sensors.count == 2)
+        #expect(abs(cpuGroup.averageC - 52.0) < 0.01)
+        #expect(abs(cpuGroup.maxC - 60.0) < 0.01)
+        #expect(abs(cpuGroup.minC - 44.0) < 0.01)
+
+        let gpuOnly = ThermalComponentGroupSummary.build(from: sensors, filter: .gpu)
+        #expect(gpuOnly.count == 1)
+        #expect(gpuOnly.first?.category == .gpu)
+
+        let emptyGroups = ThermalComponentGroupSummary.build(from: [])
+        #expect(emptyGroups.isEmpty)
+
+        let engine = StubCoreEngineClient()
+        let auth = StubLocalAuthenticator()
+        let workspace = StubWorkspaceActionsProvider()
+        let telemetryStore = TelemetryStore(
+            engine: engine,
+            wifiProvider: StubWiFiProvider(),
+            storagePurgeableProvider: StubStorageProvider(),
+            bluetoothProvider: StubBluetoothProvider(),
+            locationPermissionProvider: StubLocationProvider(),
+            workspaceActions: workspace,
+            startImmediately: false
+        )
+        let smartScanStore = SmartScanStore(engine: engine, authenticator: auth)
+        let suiteName = "local.macsweep.tests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let settingsStore = AppSettingsStore(userDefaults: defaults)
+        settingsStore.mode = .expert
+
+        let thermalViewEmpty = ThermalSensorsView(telemetryStore: telemetryStore)
+        let mainWindow = MainWindowView(
+            smartScanStore: smartScanStore,
+            workspaceActions: workspace,
+            settingsStore: settingsStore,
+            telemetryStore: telemetryStore,
+            initialTab: .temperatures,
+            onWindowAppear: {},
+            onWindowDisappear: {},
+            onOpenLog: { _ in },
+            onCopyText: { _ in }
+        )
+
+        let tmpDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("macsweep-thermal-test-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tmpDir) }
+
+        try renderViewPNG(thermalViewEmpty, size: CGSize(width: 780, height: 520), outputURL: tmpDir.appendingPathComponent("thermal-empty.png"))
+        await engine.setThermalSensors(sensors)
+        await telemetryStore.refreshNow()
+        let thermalViewPopulated = ThermalSensorsView(telemetryStore: telemetryStore)
+        try renderViewPNG(thermalViewPopulated, size: CGSize(width: 780, height: 520), outputURL: tmpDir.appendingPathComponent("thermal-populated.png"))
+        try renderViewPNG(mainWindow, size: CGSize(width: 920, height: 660), outputURL: tmpDir.appendingPathComponent("main-temperatures.png"))
+        telemetryStore.stopPolling()
+    }
     @Test("All six OverlayDetailSection side-by-side detail panels render cleanly without layout failures")
     func testAllSixDetailPanelsRenderCleanly() async throws {
         let demoEngine = DemoScreenshotEngineClient()
@@ -783,10 +878,22 @@ private struct DemoBluetoothProvider: BluetoothDeviceProvider {
 }
 
 private actor StubCoreEngineClient: CoreEngineClient {
+    private var thermalSensors: [ThermalSensorReading] = []
+
+    func setThermalSensors(_ sensors: [ThermalSensorReading]) {
+        thermalSensors = sensors
+    }
+
     func telemetrySnapshot(includeDevices: Bool) async throws -> TelemetrySnapshot {
         TelemetrySnapshot(
             timestampMs: 0,
-            cpu: CpuMetrics(totalPct: 0, userPct: 0, systemPct: 0, temperatureC: nil, tempSensorCount: 0),
+            cpu: CpuMetrics(
+                totalPct: 0,
+                userPct: 0,
+                systemPct: 0,
+                temperatureC: thermalSensors.isEmpty ? nil : 52.0,
+                tempSensorCount: UInt32(thermalSensors.filter { $0.category == .cpu }.count)
+            ),
             memory: MemoryMetrics(
                 totalBytes: 16_000_000_000,
                 availableBytes: 8_000_000_000,
@@ -801,7 +908,8 @@ private actor StubCoreEngineClient: CoreEngineClient {
             battery: nil,
             network: NetworkMetrics(primaryInterface: nil, rxBytesPerSec: 0, txBytesPerSec: 0),
             usbDevices: [],
-            externalVolumes: []
+            externalVolumes: [],
+            thermalSensors: thermalSensors
         )
     }
 
