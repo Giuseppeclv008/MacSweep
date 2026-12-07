@@ -27,13 +27,22 @@ MacSweep combines a real-time hardware & network system monitor overlay with a p
 ## Features
 
 ### Menu Bar System Monitor Overlay (`MenuBarExtra`)
-- **CleanMyMac-inspired 2-column Bento dashboard:** `Stato del Mac` health header, `Macintosh HD`, `Memoria`, `Batteria`, `CPU & °C`, `Wi-Fi`, `Dispositivi connessi`, `Il consiglio di oggi`, and inline Settings gear.
-- **Simple Mode & Expert Mode:** persistent graphical toggle in Settings — **Modalità Semplice** (default) keeps daily cleanup clean and beginner-friendly; **Modalità Esperto** unlocks full per-item paths, dry-run preview, code signatures, SHA-256 hashes, and BTM Login Items.
-- **Adaptive polling:** lightweight telemetry when closed; full device + volume polling every 2s when the popover is open.
-- **CPU & Apple Silicon thermals:** aggregate CPU usage (`user` / `system`) and averaged die sensor temperature via `IOHIDEventSystemClient`.
+- **2-column Bento dashboard (`app/Sources/MacSweepKit/UI/MenuBarPopoverView.swift`):** `Stato del Mac` health header, `Macintosh HD`, `Memoria`, `Batteria`, `CPU & °C`, `Wi-Fi`, `Dispositivi connessi`, `Il consiglio di oggi`, and inline Settings gear (top-right macOS menu bar icon).
+- **Interactive Side-by-Side Detail Panels (`app/Sources/MacSweepKit/UI/OverlaySectionDetailView.swift`, `OverlayDetailPanelController.swift`):** click any section card in the Menu Bar popover to open a detached non-activating `NSPanel` drilldown (Storage, Memory + Top 5 apps, Battery, CPU + sparkline & sensor temp, Network + live speed test, Connected Devices).
+- **Simple Mode & Expert Mode (`SettingsSheetView.swift`, `AppSettingsStore.swift`):** persistent graphical toggle in Settings (gear icon in `Main Window` or `Menu Bar Overlay`) — **Modalità Semplice** (default) keeps daily cleanup clean and beginner-friendly; **Modalità Esperto** unlocks full per-item paths, dry-run preview, code signatures, SHA-256 hashes, BTM Login Items, Docker cleanup, and all-component hardware temperatures.
+- **Adaptive polling (`app/Sources/MacSweepKit/State/TelemetryStore.swift`):** lightweight telemetry when closed; full device + volume polling every 2s when the popover is open.
+- **CPU-only temperature & Apple Silicon thermals:** aggregate CPU usage (`user` / `system`) and **CPU-only die/core average temperature** reported via `AppleSMC` per-core sensors (e.g. live Apple M-series `Tp*`/`Te*`/`Tf*` keys and Intel `TC*` keys, with `IOHIDEventSystemClient` fallback) — visible in `Menu Bar Overlay -> CPU` card and the `CPU` detail panel (`core/crates/macsweep-telemetry/src/collectors/thermal.rs`).
 - **Memory & APFS storage:** physical RAM breakdown, memory pressure (`Normale` / `Attenzione` / `Critica`), internal disk capacity, and APFS purgeable space.
-- **Battery, Wi-Fi & Peripherals:** charge/health/cycle/wattage, live Rx/Tx throughput, RSSI/Tx rate, Bluetooth HID battery levels, external USB speeds, and one-click external volume eject.
+- **Battery, Wi-Fi & Peripherals:** charge/health/cycle/wattage, live Rx/Tx throughput, RSSI/Tx rate, built-in `/usr/bin/networkQuality` speed test (`Menu Bar Overlay -> Wi-Fi / Network -> Test di velocità`), Bluetooth HID battery levels, external USB speeds, and one-click external volume eject.
 - **Opt-in Wi-Fi SSID (zero unexpected Location popups):** displays `SSID nascosto` until the user explicitly clicks **Mostra nome Wi-Fi**.
+
+### Hardware Component Temperatures (`Main Window -> Modalità Esperto -> Temperature`)
+- **Location:** `Main Window -> Modalità Esperto -> Temperature` (`app/Sources/MacSweepKit/UI/ThermalSensorsView.swift`, `MainWindowView.swift`, `core/crates/macsweep-telemetry/src/collectors/thermal.rs`, `core/crates/macsweep-domain/src/models.rs`).
+- **Per-component thermal breakdown:** groups hardware thermal readings into **CPU**, **GPU**, **Batteria**, **Archivio / SSD**, **Memoria**, **Wi-Fi / Rete**, and **Scheda Madre e Chassis**, displaying average/min/max badges, per-sensor progress meters, category filter pills, and automatic 3-second live polling.
+
+### Docker Cleanup (`Main Window -> Modalità Esperto -> Docker`)
+- **Location:** `Main Window -> Modalità Esperto -> Docker` (`app/Sources/MacSweepKit/UI/DockerCleanupView.swift`, `DockerCleanupStore.swift`, `MacOSDockerProvider.swift`).
+- **Safe pruning:** inspects unused Docker containers, images, build cache, custom networks, and opt-in volumes with Touch ID / macOS password confirmation.
 
 ### Smart Scan & Safe Cleanup
 - **Categorized rules with deterministic ownership:** `DevJunk` -> `UserCaches` -> `UserLogs` -> `AppLeftovers` -> `LargeAndOldFiles` -> `UserTrash` (items are never double-counted).
