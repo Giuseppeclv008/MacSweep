@@ -211,6 +211,37 @@ MACSWEEP_FUZZ_ITERS=20000 MACSWEEP_FUZZ_SEED=5566801808239412560 \
   cargo test --locked --workspace --manifest-path core/Cargo.toml fuzz
 ```
 
+### Test Coverage
+
+[`scripts/coverage.sh`](scripts/coverage.sh) produces the two report formats SonarQube Cloud imports,
+written to `coverage/` (git-ignored):
+
+| Report | Format | Sonar parameter |
+| --- | --- | --- |
+| `coverage/rust-lcov.info` | LCOV (`cargo llvm-cov`) | `sonar.rust.lcov.reportPaths` |
+| `coverage/swift-coverage.xml` | Generic coverage XML | `sonar.coverageReportPaths` |
+
+```bash
+# Prerequisite (once): coverage instrumentation tooling
+cargo install cargo-llvm-cov --locked
+rustup component add llvm-tools-preview   # skipped on Homebrew Rust; see note below
+
+# Generate both reports (or --rust-only / --swift-only)
+./scripts/coverage.sh
+```
+
+Swift has no native SonarQube LCOV importer for SwiftPM projects, so the Swift profile is exported
+with `llvm-cov export -format=lcov` and converted by
+[`scripts/lcov-to-sonar-generic.py`](scripts/lcov-to-sonar-generic.py) into Sonar's generic coverage
+XML. Both reports are rewritten to repository-relative paths, because coverage is generated on a macOS
+runner and imported by the Linux scanner job. On Homebrew Rust installs (no `rustup`), the script
+falls back to a Homebrew LLVM whose major version matches `rustc`.
+
+> **Coverage requires CI-based Sonar analysis.** SonarCloud Automatic Analysis cannot ingest coverage
+> reports. Disable Automatic Analysis in SonarCloud project settings **first**, then set the
+> `SONAR_ANALYSIS_METHOD=ci` repository variable. Until then the `Sonar Coverage (macOS arm64)` and
+> `SonarQube Cloud` jobs intentionally self-skip.
+
 ---
 
 ## Automated CI & Security Pipeline
@@ -219,6 +250,7 @@ Every push and pull request runs automated quality and security checks for free 
 - **CI (`.github/workflows/ci.yml`):** `./scripts/format.sh --check` (`rustfmt`, `swift format`, script syntax), `clippy -D warnings`, Rust workspace tests, Swift tests, `MacSweep.app` bundle verification (`plutil`, `codesign`, `Mach-O arm64`).
 - **Supply Chain & Licenses (`core/deny.toml`):** `cargo-audit` (RustSec CVE checks), `cargo-deny` (yanked crates, license allowlist, unknown registry/git blocking), and GitHub Dependency Review on PRs.
 - **SAST & Secrets:** **CodeQL v4** (Rust, Swift, GitHub Actions), **Gitleaks**, **ShellCheck**, **OpenSSF Scorecard**, plus optional **SonarQube Cloud** (`SONAR_TOKEN`) and **Snyk Code** (`SNYK_TOKEN`).
+- **Code Coverage:** the `Sonar Coverage (macOS arm64)` job runs [`scripts/coverage.sh`](scripts/coverage.sh) and hands Rust LCOV + Swift generic-XML reports to the `SonarQube Cloud` job, so coverage is refreshed on every pull request and on every merge to `main` (requires `SONAR_ANALYSIS_METHOD=ci`).
 - **Supply-Chain Hardening & Releases:** **StepSecurity Harden-Runner** (`egress-policy: audit`), **Dependabot**, and automated semver macOS releases on code pushes to `main` (`.github/workflows/release.yml` + `scripts/next-version.py`) with SHA-256 checksums, hybrid `Ed25519 + ML-DSA-65` post-quantum manifest signatures (`macsweep-release-sign`), and SLSA build provenance attestations (`actions/attest`). Documentation-only merges to `main` (`*.md`, `docs/**`, `LICENSE`, issue/PR templates) automatically skip release creation.
 
 ### Maintainer Key Setup & Rotation (`Ed25519 + ML-DSA-65`)
