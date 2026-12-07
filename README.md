@@ -3,6 +3,7 @@
 [![CI](https://github.com/Giuseppeclv008/MacSweep/actions/workflows/ci.yml/badge.svg)](https://github.com/Giuseppeclv008/MacSweep/actions/workflows/ci.yml)
 [![Security](https://github.com/Giuseppeclv008/MacSweep/actions/workflows/security.yml/badge.svg)](https://github.com/Giuseppeclv008/MacSweep/actions/workflows/security.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Giuseppeclv008/MacSweep/badge)](https://scorecard.dev/viewer/?uri=github.com/Giuseppeclv008/MacSweep)
+[![OpenSSF Baseline](https://www.bestpractices.dev/projects/17696/baseline)](https://www.bestpractices.dev/projects/17696)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Platform: macOS 14+ Apple Silicon](https://img.shields.io/badge/macOS-14%2B%20Apple%20Silicon-black)
 
