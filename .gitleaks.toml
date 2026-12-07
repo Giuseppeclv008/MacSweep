@@ -10,11 +10,15 @@ regexes = [
 ]
 
 [[allowlists]]
-description = "Public Ed25519 + ML-DSA-65 test-only fixture lines in AppUpdateTests (contains no private keys)"
-paths = [
-    '''app/Tests/MacSweepAppTests/AppUpdateTests\.swift''',
-]
+description = "Test-only Ed25519 + ML-DSA-65 fixture token in AppUpdateTests (no private keys)"
 regexes = [
     '''swift-test-3cfe6da4ff84''',
+]
+regexTarget = "line"
+
+[[allowlists]]
+description = "Rust source identifiers that name secret-key fields (code, not key material)"
+regexes = [
+    '''decode_(?:fixed_)?hex\(&secret_key\.[a-z0-9_]*secret_key_hex''',
 ]
 regexTarget = "line"

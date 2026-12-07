@@ -154,6 +154,7 @@ main() {
             verified_count=$((verified_count + 1))
         done
     else
+        local -a discovered=()
         while IFS= read -r line || [[ -n "$line" ]]; do
             [[ -z "$line" ]] && continue
             local digest filename candidate
@@ -164,10 +165,17 @@ main() {
             filename="$(basename "$filename")"
             candidate="$checksums_dir/$filename"
             if [[ -f "$candidate" ]]; then
-                verify_artifact_sha256 "$checksums_file" "$candidate"
-                verified_count=$((verified_count + 1))
+                discovered+=("$candidate")
             fi
         done < "$checksums_file"
+
+        local candidate_path
+        if [[ "${#discovered[@]}" -gt 0 ]]; then
+            for candidate_path in "${discovered[@]}"; do
+                verify_artifact_sha256 "$checksums_file" "$candidate_path"
+                verified_count=$((verified_count + 1))
+            done
+        fi
     fi
 
     if [[ "$verified_count" -eq 0 ]]; then
