@@ -168,10 +168,17 @@ and refreshes coverage** once §3.2 is done.
 
 ## 7. Known Non-Blocking Observations
 
-- Two Gitleaks allowlist entries exist in `.gitleaks.toml`. Both are **single-criterion regex**
-  allowlists on purpose: gitleaks ANDs/ORs multiple criteria depending on version, and a
-  `paths`-based entry would have allowlisted whole files. The Rust entry matches exactly two code
-  lines repo-wide (`decode_hex(&secret_key.…_hex)` call sites) and cannot mask key material.
+- `.gitleaks.toml` must use the **singular `[allowlist]` table**, not the plural
+  `[[allowlists]]` form. The `gitleaks-action` pinned in CI installs **gitleaks 8.24.3**, which
+  loads the config but **silently ignores** `[[allowlists]]` — the result is a config that passes
+  locally on a newer gitleaks and still fails CI. Verified against 8.24.3 and 8.30.1: the singular
+  form works on both. Keep every entry in that one table, and prefer `regexes` over `paths` so an
+  entry cannot allowlist a whole file. The Rust entry matches exactly two code lines repo-wide
+  (`decode_hex(&secret_key.…_hex)` call sites) and cannot mask key material.
+- When reproducing a Gitleaks failure locally, match the CI version and commit range:
+  `gitleaks detect --config .gitleaks.toml --log-opts="--no-merges --first-parent <base>^..HEAD"`.
+  Note that synthetic "fake secret" probes usually do **not** trip the default rules, so they are
+  useless as a control; compare an allowlisted config against `[extend] useDefault = true` instead.
 - `cargo llvm-cov` prints `warning: 5 functions have mismatched data`. This is benign stale-profile
   noise from mixed debug/coverage builds and does not affect the emitted LCOV.
 - `scripts/verify-release.sh` targets `#!/usr/bin/env bash` but must stay **bash 3.2 compatible**

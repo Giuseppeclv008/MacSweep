@@ -3,22 +3,16 @@ title = "MacSweep Gitleaks Config"
 [extend]
 useDefault = true
 
-[[allowlists]]
-description = "Public SonarCloud project key (not a secret)"
-regexes = [
-    '''Giuseppeclv008_MacSweep''',
-]
-
-[[allowlists]]
-description = "Test-only Ed25519 + ML-DSA-65 fixture token in AppUpdateTests (no private keys)"
-regexes = [
-    '''swift-test-3cfe6da4ff84''',
-]
+# Single global allowlist: the plural [[allowlists]] form is silently ignored by the
+# gitleaks version pinned in CI (8.24.3), so every entry must live in this one table.
+[allowlist]
+description = "Non-secret public identifiers, Rust source identifiers, and test-only fixture tokens"
 regexTarget = "line"
-
-[[allowlists]]
-description = "Rust source identifiers that name secret-key fields (code, not key material)"
 regexes = [
+    # Public SonarCloud project key (not a secret).
+    '''Giuseppeclv008_MacSweep''',
+    # Test-only Ed25519 + ML-DSA-65 fixture token in AppUpdateTests (no private keys).
+    '''swift-test-3cfe6da4ff84''',
+    # Rust source identifiers that name secret-key fields (code, not key material).
     '''decode_(?:fixed_)?hex\(&secret_key\.[a-z0-9_]*secret_key_hex''',
 ]
-regexTarget = "line"
