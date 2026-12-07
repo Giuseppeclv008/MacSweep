@@ -286,28 +286,160 @@ public struct MacOSStoragePurgeableProvider: StoragePurgeableProvider, Sendable 
 
 // MARK: - IOBluetooth & IORegistry Battery
 
+/// Snapshot of a paired Bluetooth peripheral prior to HID battery lookup enrichment.
+struct RawBluetoothDevice: Sendable, Equatable {
+    let name: String?
+    let nameOrAddress: String?
+    let address: String?
+    let isConnected: Bool
+
+    /// Creates a raw Bluetooth device descriptor.
+    init(
+        name: String?,
+        nameOrAddress: String?,
+        address: String?,
+        isConnected: Bool
+    ) {
+        self.name = name
+        self.nameOrAddress = nameOrAddress
+        self.address = address
+        self.isConnected = isConnected
+    }
+}
+
+/// HID battery percentages indexed by normalized MAC address and lowercase product name.
+struct BatteryLookup: Sendable, Equatable {
+    var byAddress: [String: Int] = [:]
+    var byProduct: [String: Int] = [:]
+
+    /// Creates an address/product HID battery lookup table.
+    init(byAddress: [String: Int] = [:], byProduct: [String: Int] = [:]) {
+        self.byAddress = byAddress
+        self.byProduct = byProduct
+    }
+}
+
+/// Thread-safe value container used to pass results back from bounded background queries.
+private final class LockedResultBox<T: Sendable>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value: T?
+
+    /// Stores `newValue` atomically inside the lock.
+    func set(_ newValue: T) {
+        lock.lock()
+        value = newValue
+        lock.unlock()
+    }
+
+    /// Reads the stored value atomically.
+    func get() -> T? {
+        lock.lock()
+        defer { lock.unlock() }
+        return value
+    }
+}
+
+/// Circuit-breaking timeout gate preventing `IOBluetoothCoreBluetoothCoordinator` XPC deadlocks
+/// from hanging callers or stacking blocked background threads in sandboxed environments.
+final class BluetoothQueryGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private let queue = DispatchQueue(label: "local.macsweep.bluetooth.query", qos: .utility)
+    private var inFlight = false
+
+    /// Creates an isolated query gate instance.
+    init() {}
+
+    /// Executes `work` on a background queue bounded by `timeoutSeconds`, returning `nil` on timeout
+    /// or when a previous stalled query is still in flight.
+    func runBounded<T: Sendable>(
+        timeoutSeconds: TimeInterval,
+        work: @escaping @Sendable () -> T
+    ) -> T? {
+        lock.lock()
+        guard !inFlight else {
+            lock.unlock()
+            return nil
+        }
+        inFlight = true
+        lock.unlock()
+
+        let semaphore = DispatchSemaphore(value: 0)
+        let resultBox = LockedResultBox<T>()
+
+        queue.async { [weak self] in
+            let output = work()
+            resultBox.set(output)
+            if let self {
+                self.lock.lock()
+                self.inFlight = false
+                self.lock.unlock()
+            }
+            semaphore.signal()
+        }
+
+        let deadline = DispatchTime.now() + max(0.01, timeoutSeconds)
+        guard semaphore.wait(timeout: deadline) == .success else {
+            return nil
+        }
+        return resultBox.get()
+    }
+}
+
 /// Enumerates connected paired Bluetooth peripherals enriched with IORegistry HID battery %.
 public struct MacOSBluetoothDeviceProvider: BluetoothDeviceProvider, Sendable {
-    public init() {}
+    private static let defaultQueryTimeoutSeconds: TimeInterval = 1.5
+    private static let liveQueryGate = BluetoothQueryGate()
 
-    /// Returns connected paired Bluetooth devices paired with available HID battery percentages.
+    private let timeoutSeconds: TimeInterval
+    private let queryGate: BluetoothQueryGate
+    private let pairedDevicesReader: @Sendable () -> [RawBluetoothDevice]
+    private let batteryLookupReader: @Sendable () -> BatteryLookup
+
+    /// Creates a production Bluetooth peripheral provider backed by `IOBluetooth` and `IOKit` HID.
+    public init() {
+        self.init(
+            timeoutSeconds: Self.defaultQueryTimeoutSeconds,
+            queryGate: Self.liveQueryGate,
+            pairedDevicesReader: Self.readLivePairedDevices,
+            batteryLookupReader: Self.readHIDBatteryLevels
+        )
+    }
+
+    /// Creates a testable Bluetooth peripheral provider with injectable query gate and readers.
+    init(
+        timeoutSeconds: TimeInterval = MacOSBluetoothDeviceProvider.defaultQueryTimeoutSeconds,
+        queryGate: BluetoothQueryGate = BluetoothQueryGate(),
+        pairedDevicesReader: @escaping @Sendable () -> [RawBluetoothDevice],
+        batteryLookupReader: @escaping @Sendable () -> BatteryLookup
+    ) {
+        self.timeoutSeconds = timeoutSeconds
+        self.queryGate = queryGate
+        self.pairedDevicesReader = pairedDevicesReader
+        self.batteryLookupReader = batteryLookupReader
+    }
+
+    /// Returns connected paired Bluetooth devices paired with available HID battery percentages,
+    /// returning `[]` safely if the underlying Bluetooth coordinator query times out.
     public func connectedDevices() -> [BluetoothDeviceInfo] {
-        guard let paired = IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice] else {
+        guard let paired = queryGate.runBounded(
+            timeoutSeconds: timeoutSeconds,
+            work: pairedDevicesReader
+        ) else {
             return []
         }
 
-        let connected = paired.filter { $0.isConnected() }
+        let connected = paired.filter(\.isConnected)
         guard !connected.isEmpty else {
             return []
         }
 
-        let batteryMap = Self.readHIDBatteryLevels()
+        let batteryMap = batteryLookupReader()
         return connected.compactMap { device in
             let rawName = device.name?.trimmingCharacters(in: .whitespacesAndNewlines)
-            let rawAddress = device.addressString?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            let displayName =
-                (rawName?.isEmpty == false ? rawName : nil)
-                ?? device.nameOrAddress
+            let rawAddress = device.address?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let trimmedNameOrAddress = device.nameOrAddress?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let displayName = (rawName?.isEmpty == false ? rawName : nil)
+                ?? (trimmedNameOrAddress?.isEmpty == false ? trimmedNameOrAddress : nil)
                 ?? (rawAddress.isEmpty ? "Bluetooth Device" : rawAddress)
 
             let normalizedAddr = Self.normalizeAddress(rawAddress)
@@ -327,13 +459,23 @@ public struct MacOSBluetoothDeviceProvider: BluetoothDeviceProvider, Sendable {
         .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 
-    private struct BatteryLookup {
-        var byAddress: [String: Int] = [:]
-        var byProduct: [String: Int] = [:]
+    /// Reads currently paired Bluetooth devices from `IOBluetoothDevice.pairedDevices()`.
+    static func readLivePairedDevices() -> [RawBluetoothDevice] {
+        guard let paired = IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice] else {
+            return []
+        }
+        return paired.map { device in
+            RawBluetoothDevice(
+                name: device.name,
+                nameOrAddress: device.nameOrAddress,
+                address: device.addressString,
+                isConnected: device.isConnected()
+            )
+        }
     }
 
     /// Scans IORegistry HID services to build a battery-percentage lookup by address and product name.
-    private static func readHIDBatteryLevels() -> BatteryLookup {
+    static func readHIDBatteryLevels() -> BatteryLookup {
         var lookup = BatteryLookup()
         let serviceClasses = ["AppleDeviceManagementHIDEventService", "IOBluetoothHIDDriver"]
 
