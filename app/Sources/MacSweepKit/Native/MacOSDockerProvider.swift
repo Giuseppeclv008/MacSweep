@@ -29,7 +29,7 @@ public enum DockerOutputParser {
                 return
             }
             if let strValue = try? container.decode(String.self),
-               let parsed = Int(strValue.trimmingCharacters(in: .whitespacesAndNewlines))
+                let parsed = Int(strValue.trimmingCharacters(in: .whitespacesAndNewlines))
             {
                 self.value = parsed
                 return
@@ -57,9 +57,9 @@ public enum DockerOutputParser {
         }
 
         guard !numberChars.isEmpty,
-              let numericValue = Double(numberChars),
-              numericValue.isFinite,
-              numericValue >= 0
+            let numericValue = Double(numberChars),
+            numericValue.isFinite,
+            numericValue >= 0
         else {
             return 0
         }
@@ -110,16 +110,16 @@ public enum DockerOutputParser {
         var decodedRows: [SystemDfRow] = []
 
         if trimmed.hasPrefix("["),
-           let arrayData = trimmed.data(using: .utf8),
-           let rows = try? decoder.decode([SystemDfRow].self, from: arrayData)
+            let arrayData = trimmed.data(using: .utf8),
+            let rows = try? decoder.decode([SystemDfRow].self, from: arrayData)
         {
             decodedRows = rows
         } else {
             for line in trimmed.split(whereSeparator: \.isNewline) {
                 let candidate = String(line).trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !candidate.isEmpty,
-                      let lineData = candidate.data(using: .utf8),
-                      let row = try? decoder.decode(SystemDfRow.self, from: lineData)
+                    let lineData = candidate.data(using: .utf8),
+                    let row = try? decoder.decode(SystemDfRow.self, from: lineData)
                 else {
                     continue
                 }
@@ -148,13 +148,14 @@ public enum DockerOutputParser {
         )
 
         return DockerResourceKind.allCases.map { kind in
-            byKind[kind] ?? DockerCategoryUsage(
-                kind: kind,
-                totalCount: 0,
-                activeCount: 0,
-                totalBytes: 0,
-                reclaimableBytes: 0
-            )
+            byKind[kind]
+                ?? DockerCategoryUsage(
+                    kind: kind,
+                    totalCount: 0,
+                    activeCount: 0,
+                    totalBytes: 0,
+                    reclaimableBytes: 0
+                )
         }
     }
 
@@ -173,7 +174,8 @@ public enum DockerOutputParser {
     /// Counts user-created Docker networks from `docker network ls --format {{.Name}}`, excluding built-ins.
     public static func parseCustomNetworkCount(from stdout: String) -> Int {
         let builtIn: Set<String> = ["bridge", "host", "none"]
-        return stdout
+        return
+            stdout
             .split(whereSeparator: \.isNewline)
             .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty && !builtIn.contains($0) }
@@ -248,7 +250,8 @@ public struct MacOSDockerProvider: DockerCleanupProvider, Sendable {
 
         if dfResult.exitCode != 0 {
             let trimmedError = dfResult.stderr.trimmingCharacters(in: .whitespacesAndNewlines)
-            let detail = trimmedError.isEmpty
+            let detail =
+                trimmedError.isEmpty
                 ? "Il demone Docker non ha risposto (codice \(dfResult.exitCode))."
                 : trimmedError
             return DockerDiskUsageSnapshot(
@@ -261,7 +264,8 @@ public struct MacOSDockerProvider: DockerCleanupProvider, Sendable {
             executablePath: binaryPath,
             arguments: ["network", "ls", "--format", "{{.Name}}"]
         )
-        let customNetworksCount = networkResult.exitCode == 0
+        let customNetworksCount =
+            networkResult.exitCode == 0
             ? DockerOutputParser.parseCustomNetworkCount(from: networkResult.stdout)
             : 0
 
@@ -293,7 +297,8 @@ public struct MacOSDockerProvider: DockerCleanupProvider, Sendable {
 
         guard result.exitCode == 0 else {
             let trimmedError = result.stderr.trimmingCharacters(in: .whitespacesAndNewlines)
-            let message = trimmedError.isEmpty
+            let message =
+                trimmedError.isEmpty
                 ? "Comando Docker terminato con errore (\(result.exitCode))."
                 : trimmedError
             return DockerPruneItemResult(

@@ -157,10 +157,17 @@ cp -R dist/MacSweep.app /Applications/
 
 ## Development & Testing
 
+Code style rules are defined in [`.editorconfig`](.editorconfig), [`core/rustfmt.toml`](core/rustfmt.toml), and [`.swift-format`](.swift-format). Always format and verify changes before pushing or opening a Pull Request:
+
 ```bash
-# Rust format, lint, and unit/integration tests
+# Auto-format Rust + Swift code and verify formatting/script syntax
+./scripts/format.sh
+./scripts/format.sh --check
+
+# Rust format check, lint, docs check, and unit/integration tests
 cargo fmt --all --manifest-path core/Cargo.toml -- --check
 cargo clippy --workspace --all-targets --manifest-path core/Cargo.toml -- -D warnings
+RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --no-deps --manifest-path core/Cargo.toml
 cargo test --workspace --manifest-path core/Cargo.toml
 
 # Build Rust FFI static library (release) + run Swift test suite
@@ -177,7 +184,7 @@ MACSWEEP_SCREENSHOT_DIR="$PWD/docs/assets" \
 ## Automated CI & Security Pipeline
 
 Every push and pull request runs automated quality and security checks for free on GitHub Actions:
-- **CI (`.github/workflows/ci.yml`):** `rustfmt`, `clippy -D warnings`, Rust workspace tests, Swift tests, `MacSweep.app` bundle verification (`plutil`, `codesign`, `Mach-O arm64`).
+- **CI (`.github/workflows/ci.yml`):** `./scripts/format.sh --check` (`rustfmt`, `swift format`, script syntax), `clippy -D warnings`, Rust workspace tests, Swift tests, `MacSweep.app` bundle verification (`plutil`, `codesign`, `Mach-O arm64`).
 - **Supply Chain & Licenses (`core/deny.toml`):** `cargo-audit` (RustSec CVE checks), `cargo-deny` (yanked crates, license allowlist, unknown registry/git blocking), and GitHub Dependency Review on PRs.
 - **SAST & Secrets:** **CodeQL v4** (Rust, Swift, GitHub Actions), **Gitleaks**, **ShellCheck**, **OpenSSF Scorecard**, plus optional **SonarQube Cloud** (`SONAR_TOKEN`) and **Snyk Code** (`SNYK_TOKEN`).
 - **Supply-Chain Hardening & Releases:** **StepSecurity Harden-Runner** (`egress-policy: audit`), **Dependabot**, and automated semver macOS releases on code pushes to `main` (`.github/workflows/release.yml` + `scripts/next-version.py`) with SHA-256 checksums and SLSA build provenance attestations (`actions/attest`). Documentation-only merges to `main` (`*.md`, `docs/**`, `LICENSE`, issue/PR templates) automatically skip release creation.

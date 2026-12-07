@@ -421,10 +421,12 @@ public struct MacOSBluetoothDeviceProvider: BluetoothDeviceProvider, Sendable {
     /// Returns connected paired Bluetooth devices paired with available HID battery percentages,
     /// returning `[]` safely if the underlying Bluetooth coordinator query times out.
     public func connectedDevices() -> [BluetoothDeviceInfo] {
-        guard let paired = queryGate.runBounded(
-            timeoutSeconds: timeoutSeconds,
-            work: pairedDevicesReader
-        ) else {
+        guard
+            let paired = queryGate.runBounded(
+                timeoutSeconds: timeoutSeconds,
+                work: pairedDevicesReader
+            )
+        else {
             return []
         }
 
@@ -438,12 +440,14 @@ public struct MacOSBluetoothDeviceProvider: BluetoothDeviceProvider, Sendable {
             let rawName = device.name?.trimmingCharacters(in: .whitespacesAndNewlines)
             let rawAddress = device.address?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             let trimmedNameOrAddress = device.nameOrAddress?.trimmingCharacters(in: .whitespacesAndNewlines)
-            let displayName = (rawName?.isEmpty == false ? rawName : nil)
+            let displayName =
+                (rawName?.isEmpty == false ? rawName : nil)
                 ?? (trimmedNameOrAddress?.isEmpty == false ? trimmedNameOrAddress : nil)
                 ?? (rawAddress.isEmpty ? "Bluetooth Device" : rawAddress)
 
             let normalizedAddr = Self.normalizeAddress(rawAddress)
-            let battery = batteryMap.byAddress[normalizedAddr]
+            let battery =
+                batteryMap.byAddress[normalizedAddr]
                 ?? batteryMap.byProduct[displayName.lowercased()]
             let identifier = normalizedAddr.isEmpty ? displayName : normalizedAddr
 
@@ -488,12 +492,13 @@ public struct MacOSBluetoothDeviceProvider: BluetoothDeviceProvider, Sendable {
             while case let entry = IOIteratorNext(iterator), entry != 0 {
                 defer { IOObjectRelease(entry) }
                 var propertiesRef: Unmanaged<CFMutableDictionary>?
-                guard IORegistryEntryCreateCFProperties(
-                    entry,
-                    &propertiesRef,
-                    kCFAllocatorDefault,
-                    0
-                ) == KERN_SUCCESS,
+                guard
+                    IORegistryEntryCreateCFProperties(
+                        entry,
+                        &propertiesRef,
+                        kCFAllocatorDefault,
+                        0
+                    ) == KERN_SUCCESS,
                     let dict = propertiesRef?.takeRetainedValue() as? [String: Any],
                     let rawBattery = dict["BatteryPercent"] as? NSNumber
                 else {
@@ -666,7 +671,8 @@ public struct MacOSNetworkQualitySpeedTestProvider: NetworkSpeedTestProvider, Se
                     }
 
                     guard process.terminationStatus == 0 else {
-                        let errText = String(data: pipeData.stderr, encoding: .utf8)?
+                        let errText =
+                            String(data: pipeData.stderr, encoding: .utf8)?
                             .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
                         box.resume(with: .failure(NetworkSpeedTestError.executionFailed(errText)))
                         return
@@ -706,9 +712,9 @@ public struct MacOSNetworkQualitySpeedTestProvider: NetworkSpeedTestProvider, Se
         }
 
         guard let dlBps = payload.dl_throughput,
-              let ulBps = payload.ul_throughput,
-              dlBps.isFinite, dlBps >= 0,
-              ulBps.isFinite, ulBps >= 0
+            let ulBps = payload.ul_throughput,
+            dlBps.isFinite, dlBps >= 0,
+            ulBps.isFinite, ulBps >= 0
         else {
             throw NetworkSpeedTestError.invalidOutput
         }
@@ -926,8 +932,8 @@ public final class MacOSProcessMonitorProvider: ProcessMonitorProvider, @uncheck
         let selfPid = ProcessInfo.processInfo.processIdentifier
         guard pid > 0, pid != selfPid else { return false }
         guard let app = NSRunningApplication(processIdentifier: pid),
-              app.activationPolicy == .regular,
-              app.bundleIdentifier != "com.apple.finder"
+            app.activationPolicy == .regular,
+            app.bundleIdentifier != "com.apple.finder"
         else {
             return false
         }
@@ -942,11 +948,11 @@ public final class MacOSProcessMonitorProvider: ProcessMonitorProvider, @uncheck
         maxPercent: Double
     ) -> Double {
         guard let previousCpuNs,
-              currentCpuNs >= previousCpuNs,
-              elapsedSeconds.isFinite,
-              elapsedSeconds > 0.05,
-              maxPercent.isFinite,
-              maxPercent > 0
+            currentCpuNs >= previousCpuNs,
+            elapsedSeconds.isFinite,
+            elapsedSeconds > 0.05,
+            maxPercent.isFinite,
+            maxPercent > 0
         else {
             return 0
         }
@@ -980,21 +986,24 @@ public struct MacOSBatteryExtraInfoProvider: BatteryExtraInfoProvider, Sendable 
         defer { IOObjectRelease(service) }
 
         var propsRef: Unmanaged<CFMutableDictionary>?
-        guard IORegistryEntryCreateCFProperties(
-            service,
-            &propsRef,
-            kCFAllocatorDefault,
-            0
-        ) == KERN_SUCCESS,
+        guard
+            IORegistryEntryCreateCFProperties(
+                service,
+                &propsRef,
+                kCFAllocatorDefault,
+                0
+            ) == KERN_SUCCESS,
             let dict = propsRef?.takeRetainedValue() as? [String: Any]
         else {
             return BatteryExtraInfo()
         }
 
         let batteryData = dict["BatteryData"] as? [String: Any]
-        let rawTemp = (dict["Temperature"] as? NSNumber)?.int64Value
+        let rawTemp =
+            (dict["Temperature"] as? NSNumber)?.int64Value
             ?? (batteryData?["Temperature"] as? NSNumber)?.int64Value
-        let rawDesignCycles = (dict["DesignCycleCount9C"] as? NSNumber)?.intValue
+        let rawDesignCycles =
+            (dict["DesignCycleCount9C"] as? NSNumber)?.intValue
             ?? (batteryData?["DesignCycleCount9C"] as? NSNumber)?.intValue
 
         let parsedTemp = Self.parseBatteryTemperatureC(rawTemp)
