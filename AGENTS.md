@@ -115,6 +115,9 @@ This file provides complete repository context, architectural invariants, safety
      3. `cargo clippy --locked --workspace --all-targets --manifest-path core/Cargo.toml -- -D warnings`;
      4. `RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --no-deps --manifest-path core/Cargo.toml`.
    - Never push unformatted Rust or Swift code; CI enforces `./scripts/format.sh --check` on every push and Pull Request.
+4. **Always Update `README.md` & Feature Documentation**:
+   - Whenever adding a new feature or changing user-visible behavior, ALWAYS update [`README.md`](README.md) (and any relevant docs) in the same PR.
+   - Explicitly indicate **where** each feature is located both in the app UI (e.g. `Menu Bar Overlay`, `Main Window -> Modalità Semplice`, `Main Window -> Modalità Esperto -> <Tab>`) and in the codebase (key Swift/Rust file paths).
 
 ---
 
@@ -197,4 +200,5 @@ python3 -m py_compile scripts/ollama-commit-msg.py
   - Run `./scripts/format.sh`, `./scripts/format.sh --check`, `cargo clippy`, and `cargo doc` before every push or Pull Request.
   - Follow Conventional Commits (`feat(...)`, `fix(...)`, `docs(...)`, `test(...)`, `build(...)`, `chore(...)`).
 - **Releases**:
-  - Pushing a semver tag (`v*`, e.g. `v0.1.3`) triggers `.github/workflows/release.yml`, which builds `MacSweep.app`, packages the `.dmg`, and attaches release assets automatically.
+  - Pushing or merging code changes to `main` automatically tags (`vMAJOR.MINOR.PATCH`) and publishes a GitHub Release via [`.github/workflows/release.yml`](.github/workflows/release.yml) and [`scripts/next-version.py`](scripts/next-version.py) using Conventional Commits (and pushing a `v*.*.*` tag or running `workflow_dispatch` also triggers a release).
+  - Merges to `main` that modify **only documentation** (`*.md`, `*.mdx`, `*.rst`, `docs/**`, `LICENSE`, issue/PR templates) automatically skip release creation (`bump=docs-only`).

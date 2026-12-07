@@ -28,6 +28,22 @@ MacSweep combines a real-time hardware & network system monitor overlay with a p
 
 ### Menu Bar System Monitor Overlay (`MenuBarExtra`)
 - **2-column Bento dashboard (`app/Sources/MacSweepKit/UI/MenuBarPopoverView.swift`):** `Stato del Mac` health header, `Macintosh HD`, `Memoria`, `Batteria`, `CPU & °C`, `Wi-Fi`, `Dispositivi connessi`, `Il consiglio di oggi`, and inline Settings gear (top-right macOS menu bar icon).
+- **Interactive Side-by-Side Detail Panels (`app/Sources/MacSweepKit/UI/OverlaySectionDetailView.swift`, `OverlayDetailPanelController.swift`):** click any card in the Menu Bar popover to open a detached non-activating `NSPanel` drilldown showing:
+  - **Storage (`Macintosh HD`):** free/purgeable donut breakdown, Trash status, and one-click scan trigger.
+  - **Memory (`Memoria`):** Active/Wired/Compressed/Swap donut, memory pressure badge, and Top 5 RAM-consuming apps with Force/Quit action.
+  - **Battery (`Batteria`):** charge gauge, cycle count, health %, temperature/wattage, and Top CPU apps.
+  - **CPU (`CPU`):** user/system/idle breakdown, Apple Silicon thermal reading, live sparkline graph, and Top CPU apps.
+  - **Network (`Wi-Fi` / `Network`):** live Download/Upload sparklines, session totals, SSID opt-in button, and built-in speed test.
+  - **Connected Devices (`Dispositivi connessi`):** Bluetooth battery levels, USB speeds, and one-click external volume eject.
+- **Wi-Fi Speed Test (`MacOSNetworkQualitySpeedTestProvider` in `app/Sources/MacSweepKit/Native/MacOSNativeProviders.swift`):** located inside the Menu Bar Overlay (`Wi-Fi` card and `Network` detail panel -> **Test di velocità**) using macOS's non-privileged `/usr/bin/networkQuality`.
+- **Simple Mode & Expert Mode (`SettingsSheetView.swift`, `AppSettingsStore.swift`):** accessible via the gear icon in `Main Window` or `Menu Bar Overlay` — **Modalità Semplice** (default) keeps daily cleanup streamlined; **Modalità Esperto** unlocks full per-item paths, dry-run preview, code signatures, SHA-256 hashes, BTM Login Items, and Expert tabs.
+- **Adaptive polling (`app/Sources/MacSweepKit/State/TelemetryStore.swift`):** lightweight telemetry when closed; full device + volume polling every 2s when the popover is open.
+- **CPU & Apple Silicon thermals:** aggregate CPU usage (`user` / `system`) and die sensor temperature (`core/crates/macsweep-telemetry/src/collectors/thermal.rs`).
+- **Memory & APFS storage:** physical RAM breakdown, memory pressure (`Normale` / `Attenzione` / `Critica`), internal disk capacity, and APFS purgeable space.
+- **Opt-in Wi-Fi SSID (zero unexpected Location popups):** displays `SSID nascosto` until the user explicitly clicks **Mostra nome Wi-Fi**.
+
+### Smart Scan & Safe Cleanup (`Main Window -> Modalità Semplice` / `Modalità Esperto -> Pulizia File`)
+- **Location:** `app/Sources/MacSweepKit/UI/MainWindowView.swift`, `core/crates/macsweep-scanner`, `core/crates/macsweep-cleaner`, `core/crates/macsweep-safety`.
 - **Interactive Side-by-Side Detail Panels (`app/Sources/MacSweepKit/UI/OverlaySectionDetailView.swift`, `OverlayDetailPanelController.swift`):** click any section card in the Menu Bar popover to open a detached non-activating `NSPanel` drilldown (Storage, Memory + Top 5 apps, Battery, CPU + sparkline & sensor temp, Network + live speed test, Connected Devices).
 - **Simple Mode & Expert Mode (`SettingsSheetView.swift`, `AppSettingsStore.swift`):** persistent graphical toggle in Settings (gear icon in `Main Window` or `Menu Bar Overlay`) — **Modalità Semplice** (default) keeps daily cleanup clean and beginner-friendly; **Modalità Esperto** unlocks full per-item paths, dry-run preview, code signatures, SHA-256 hashes, BTM Login Items, Docker cleanup, and all-component hardware temperatures.
 - **Adaptive polling (`app/Sources/MacSweepKit/State/TelemetryStore.swift`):** lightweight telemetry when closed; full device + volume polling every 2s when the popover is open.
@@ -50,11 +66,17 @@ MacSweep combines a real-time hardware & network system monitor overlay with a p
 - **Dry-Run & Audit Log:** preview every target before touching disk; every deletion and agent disable appends a structured JSONL audit log entry.
 - **Trash-first & path containment:** moves files to macOS Trash (`NSFileManager.trashItem`) without following symlinks; permanent deletion applies strictly to `UserTrash` after explicit two-step confirmation.
 
-### Security Audit (Passwordless by Default)
+### Security Audit (`Main Window -> Modalità Esperto -> Controllo Sicurezza`)
+- **Location:** `app/Sources/MacSweepKit/UI/MainWindowView.swift`, `core/crates/macsweep-security`.
 - **User & System Persistence:** inspects `~/Library/LaunchAgents`, `/Library/LaunchAgents`, and `/Library/LaunchDaemons` read-only without elevation prompts.
 - **Quarantine & Code Signing:** verifies binaries against Apple Security framework (`SecStaticCodeCheckValidity`) and flags unsigned / ad-hoc quarantined downloads.
 - **Local IOC Matching:** compares SHA-256 hashes against bundled `resources/ioc-hashes.json` (plus optional user overrides).
 - **Opt-in BTM Login Items & Protected Mutations:** `sfltool dumpbtm` runs only when clicking the dedicated button; cleanup and `~/Library/LaunchAgents/*.plist` disablement always require Touch ID / password (`LAContext`).
+
+### Docker Cleanup (`Main Window -> Modalità Esperto -> Docker`)
+- **Location:** `app/Sources/MacSweepKit/UI/DockerCleanupView.swift`, `app/Sources/MacSweepKit/State/DockerCleanupStore.swift`, `app/Sources/MacSweepKit/Native/MacOSDockerProvider.swift`.
+- **Inspect & Prune Local Docker Usage:** summarizes reclaimable space across unused containers, dangling/unused images, build cache, custom networks, and opt-in volumes (Docker Desktop, OrbStack, or Rancher Desktop) without shell invocation.
+- **Protected Mutations:** requires explicit confirmation plus Touch ID / macOS password (`LAContext`) before pruning selected resources.
 
 ---
 
@@ -165,6 +187,6 @@ Every push and pull request runs automated quality and security checks for free 
 - **CI (`.github/workflows/ci.yml`):** `./scripts/format.sh --check` (`rustfmt`, `swift format`, script syntax), `clippy -D warnings`, Rust workspace tests, Swift tests, `MacSweep.app` bundle verification (`plutil`, `codesign`, `Mach-O arm64`).
 - **Supply Chain & Licenses (`core/deny.toml`):** `cargo-audit` (RustSec CVE checks), `cargo-deny` (yanked crates, license allowlist, unknown registry/git blocking), and GitHub Dependency Review on PRs.
 - **SAST & Secrets:** **CodeQL v4** (Rust, Swift, GitHub Actions), **Gitleaks**, **ShellCheck**, **OpenSSF Scorecard**, plus optional **SonarQube Cloud** (`SONAR_TOKEN`) and **Snyk Code** (`SNYK_TOKEN`).
-- **Supply-Chain Hardening & Releases:** **StepSecurity Harden-Runner** (`egress-policy: audit`), **Dependabot**, and automated tagged macOS releases (`v*.*.*`) with SHA-256 checksums and SLSA build provenance attestations (`actions/attest`).
+- **Supply-Chain Hardening & Releases:** **StepSecurity Harden-Runner** (`egress-policy: audit`), **Dependabot**, and automated semver macOS releases on code pushes to `main` (`.github/workflows/release.yml` + `scripts/next-version.py`) with SHA-256 checksums and SLSA build provenance attestations (`actions/attest`). Documentation-only merges to `main` (`*.md`, `docs/**`, `LICENSE`, issue/PR templates) automatically skip release creation.
 
 See [SECURITY.md](SECURITY.md) for private vulnerability reporting and [LICENSE](LICENSE) for MIT license terms.

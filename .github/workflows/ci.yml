@@ -44,6 +44,11 @@ jobs:
 
       - name: Check code formatting (Rust, Swift, scripts)
         run: ./scripts/format.sh --check
+      - name: Run release version resolver self-tests
+        run: python3 scripts/next-version.py --self-test
+
+      - name: Check Rust formatting
+        run: cargo fmt --all --manifest-path core/Cargo.toml -- --check
 
       - name: Run Clippy
         run: cargo clippy --locked --workspace --all-targets --manifest-path core/Cargo.toml -- -D warnings
