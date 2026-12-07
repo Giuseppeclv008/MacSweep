@@ -177,7 +177,12 @@ pub fn parse_sfltool_dumpbtm(raw: &str) -> Vec<SecurityFinding> {
                     "Type" => rec.item_type = value,
                     "Disposition" => rec.disposition = value,
                     "Identifier" => rec.identifier = value,
-                    "URL" => rec.url = value.map(|u| decode_file_url(&u)),
+                    "URL" => {
+                        rec.url = value
+                            .map(|u| decode_file_url(&u))
+                            .map(|u| u.trim().to_string())
+                            .filter(|u| !u.is_empty());
+                    }
                     "Executable Path" => rec.executable_path = value,
                     _ => {}
                 }

@@ -555,7 +555,7 @@ struct BridgeAndNativeTests {
     }
 }
 
-private actor SharedFfiTestEnvironment {
+actor SharedFfiTestEnvironment {
     static let shared = SharedFfiTestEnvironment()
 
     private let rootURL: URL

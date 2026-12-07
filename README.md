@@ -172,6 +172,22 @@ MACSWEEP_SCREENSHOT_DIR="$PWD/docs/assets" \
   swift test --package-path app --filter testExportReadmeScreenshots
 ```
 
+### Fuzz Testing
+
+MacSweep includes zero-dependency, seedable mutation-based fuzz tests across both the Rust core and Swift layers:
+- **Rust fuzz targets:** `core/crates/macsweep-domain/tests/fuzz_tests.rs`, `core/crates/macsweep-safety/tests/fuzz_tests.rs`, `core/crates/macsweep-security/tests/fuzz_tests.rs`, `core/crates/macsweep-ffi/tests/fuzz_tests.rs`, and `core/crates/macsweep-telemetry/src/collectors/thermal.rs` (testing JSON parsers, `MacOsSafetyGuard` path containment and symlink-escape defenses, JSONL audit framing, `sfltool dumpbtm`/IOC/plist/quarantine/Mach-O parsers, SMC/IOHID thermal decoding, and C-ABI memory/JSON boundaries).
+- **Swift fuzz targets:** `app/Tests/MacSweepAppTests/FuzzTests.swift` (`DockerOutputParser`, `MacOSNetworkQualitySpeedTestProvider.parseNetworkQualityJSON`, `FfiResponse` JSON envelopes, `MacSweepFormatters`, and dry-run `RustBridge` FFI calls).
+- **Fast CI default & extended campaigns:** Both `cargo test` and `swift test` run the fuzz suites automatically with `MACSWEEP_FUZZ_ITERS=500`. Run longer or randomized campaigns with [`scripts/fuzz.sh`](scripts/fuzz.sh):
+
+```bash
+# Run 5,000 iterations per target with a logged random seed
+./scripts/fuzz.sh --iters 5000 --seed random
+
+# Replay a specific seed or override counts directly
+MACSWEEP_FUZZ_ITERS=20000 MACSWEEP_FUZZ_SEED=5566801808239412560 \
+  cargo test --locked --workspace --manifest-path core/Cargo.toml fuzz
+```
+
 ---
 
 ## Automated CI & Security Pipeline
