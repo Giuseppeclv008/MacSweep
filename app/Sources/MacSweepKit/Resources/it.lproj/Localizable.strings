@@ -105,3 +105,357 @@
 
 /* Language option following macOS */
 "settings.language.system" = "Sistema";
+
+/* Header followed by a health word, e.g. "Mac status: Excellent" */
+"popover.health.title" = "Stato del Mac:";
+
+/* Free disk space; argument is a size */
+"popover.disk.available" = "Disponibile: %@";
+
+/* Free disk space not yet known */
+"popover.disk.availableUnknown" = "Disponibile: —";
+
+/* macOS purgeable space and used disk space; arguments are sizes */
+"popover.disk.purgeableUsed" = "Purgabile: %1$@ · Usati %2$@";
+
+/* Button: free up space (verb) */
+"common.freeUpDisk" = "Libera";
+
+/* Card title: RAM */
+"common.memory" = "Memoria";
+
+/* Memory pressure percentage */
+"popover.memory.pressure" = "Pressione: %@%%";
+
+/* Memory pressure not yet known */
+"popover.memory.pressureUnknown" = "Pressione: —";
+
+/* RAM used / total and swap used */
+"popover.memory.summary" = "%1$@ / %2$@ · Swap %3$@";
+
+/* Card title */
+"common.battery" = "Batteria";
+
+/* Number of battery charge cycles */
+"popover.battery.cycles" = "%@ cicli";
+
+/* Battery health, cycle count and watts */
+"popover.battery.summary" = "Salute %1$@ · %2$@ · %3$@";
+
+/* CPU usage percentage */
+"popover.cpu.usage" = "Utilizzo: %@";
+
+/* CPU usage not yet known */
+"popover.cpu.usageUnknown" = "Utilizzo: —";
+
+/* CPU time share: user and system */
+"popover.cpu.split" = "Utente %1$@ · Sys %2$@";
+
+/* Button starting a network speed test */
+"common.speedTest" = "Test di velocità";
+
+/* Status while the speed test runs */
+"popover.speedTest.running" = "Test in corso...";
+
+/* Button cancelling an operation */
+"common.cancel" = "Annulla";
+
+/* Network latency in milliseconds */
+"popover.speedTest.ping" = "Ping %@ ms";
+
+/* Latency text and responsiveness in RPM */
+"popover.speedTest.pingRpm" = "%1$@ · %2$@ RPM";
+
+/* Button running the speed test again */
+"popover.speedTest.repeat" = "Ripeti test";
+
+/* Button: try again */
+"common.retry" = "Riprova";
+
+/* Card title: Bluetooth and USB devices */
+"common.connectedDevices" = "Dispositivi connessi";
+
+/* No connected devices */
+"popover.devices.none" = "Nessun dispositivo";
+
+/* Tooltip ejecting an external drive; argument is its name */
+"popover.devices.eject" = "Espelli %@";
+
+/* Header of the tip-of-the-day card */
+"popover.tip.title" = "Il consiglio di oggi";
+
+/* Tip title asking to grant Full Disk Access */
+"popover.tip.fda.title" = "Consenti l'accesso completo al disco";
+
+/* Tip text explaining why to grant Full Disk Access */
+"popover.tip.fda.body" = "Lascia che MacSweep trovi molta più spazzatura sul tuo Mac consentendo l'Accesso completo al disco tramite le Impostazioni di Sistema.";
+
+/* Button of that tip */
+"popover.tip.fda.action" = "Consenti l'accesso...";
+
+/* Tip title; argument is the number of security warnings */
+"popover.tip.security.title" = "Controlla %@ avvisi di sicurezza";
+
+/* Tip text about suspicious startup items or files */
+"popover.tip.security.body" = "MacSweep ha rilevato elementi di avvio o file sospetti che meritano una verifica.";
+
+/* Button: review now */
+"popover.tip.security.action" = "Controlla ora...";
+
+/* Tip title: keep your Mac fast */
+"popover.tip.fast.title" = "Mantieni il tuo Mac veloce";
+
+/* Tip text: run a quick scan, files go to the Trash */
+"popover.tip.fast.body" = "Avvia una scansione rapida senza password per liberare spazio in sicurezza nel Cestino.";
+
+/* Button starting a quick scan */
+"common.quickScan" = "Scansione Rapida";
+
+/* Button opening the main window */
+"common.openMacSweep" = "Apri MacSweep";
+
+/* Tooltip: settings and interface mode */
+"popover.settings.help" = "Impostazioni e modalità";
+
+/* Battery state not yet known */
+"popover.battery.unknown" = "Stato batteria: —";
+
+/* Powered by the AC adapter */
+"common.acPower" = "Alimentazione AC";
+
+/* Battery fully charged */
+"common.fullyCharged" = "Completamente carica";
+
+/* Tooltip closing the side detail panel */
+"detail.close" = "Chiudi dettagli";
+
+/* Panel title: network */
+"detail.network.title" = "Network";
+
+/* Inside a donut chart: "of 500 GB / available" on two lines */
+"detail.disk.ofTotalAvailable" = "di %@\ndisponibili";
+
+/* Text asking to grant Full Disk Access for storage details */
+"detail.disk.fdaHint" = "Consenti l'accesso completo al disco per una panoramica dettagliata dei contenuti dell'archivio.";
+
+/* Button granting Full Disk Access */
+"common.allowAccess" = "Consenti l'accesso";
+
+/* Text: access granted, a safe scan moving files to Trash can run */
+"detail.disk.fdaActive" = "Accesso completo al disco attivo. Puoi eseguire subito una scansione sicura verso il Cestino.";
+
+/* Label: space macOS can reclaim */
+"detail.disk.purgeable" = "Purgabile";
+
+/* Explanation of purgeable space */
+"detail.disk.purgeableHint" = "Spazio temporaneo che macOS può recuperare su richiesta.";
+
+/* Link: free up space */
+"detail.disk.freeUp" = "Libera spazio ↗";
+
+/* Label: free space */
+"common.available" = "Disponibile";
+
+/* Advice when disk space is low */
+"detail.disk.low" = "Spazio libero ridotto: considera una pulizia dei file non necessari.";
+
+/* Text when free space is in the optimal range */
+"detail.disk.ok" = "Lo spazio libero rientra nell'intervallo ottimale per macOS.";
+
+/* Section header: parts of disk usage */
+"detail.disk.components" = "Componenti";
+
+/* The macOS Trash */
+"common.trash" = "Cestino";
+
+/* Text asking Full Disk Access to analyze the Trash */
+"detail.disk.trashNeedsFDA" = "Consenti l'Accesso completo al disco per analizzare i contenuti del Cestino.";
+
+/* Button: allow access */
+"detail.disk.allowShort" = "Consenti accesso";
+
+/* Text: ready to check Trash files and caches safely */
+"detail.disk.trashReady" = "Pronto per la verifica sicura dei file nel Cestino utente e delle cache.";
+
+/* Button opening the cleanup screen */
+"detail.disk.openCleanup" = "Apri pulizia";
+
+/* Inside a donut chart: "of 16 GB / available" on two lines */
+"detail.memory.ofTotalAvailable" = "di %@\ndisponibili";
+
+/* macOS memory category "Active" */
+"detail.memory.active" = "Attiva";
+
+/* macOS memory category "Wired" memory */
+"detail.memory.wired" = "Collegata";
+
+/* macOS memory category "Compressed" */
+"detail.memory.compressed" = "Compressa";
+
+/* macOS "Memory Pressure", short label */
+"detail.memory.pressure" = "Pressione";
+
+/* Advice: close apps to reduce RAM pressure */
+"detail.memory.pressureHigh" = "Considera di chiudere applicazioni non essenziali per ridurre lo stress della RAM.";
+
+/* Text: memory is handling processes smoothly */
+"detail.memory.pressureOk" = "La memoria del Mac sta gestendo i processi correnti in modo fluido.";
+
+/* Link: refresh */
+"detail.refresh" = "Aggiorna ↗";
+
+/* macOS swap file */
+"detail.memory.swap" = "File di swap";
+
+/* Explanation of the swap file */
+"detail.memory.swapHint" = "Area su disco usata da macOS quando la memoria fisica è sotto carico.";
+
+/* Link opening the main window */
+"detail.openMacSweepLink" = "Apri MacSweep ↗";
+
+/* Label after a number: charge cycles */
+"detail.battery.cycles" = "cicli di carica";
+
+/* Label: condition */
+"common.status" = "Stato";
+
+/* Battery maximum capacity is in good condition */
+"detail.battery.healthGood" = "La capacità massima della batteria è in buone condizioni.";
+
+/* Battery capacity shows wear compared to factory value */
+"detail.battery.healthWorn" = "La capacità della batteria mostra usura rispetto al valore di fabbrica.";
+
+/* Only Macs with a built-in battery report battery health */
+"detail.battery.noBattery" = "Stato della batteria disponibile solo su Mac con batteria interna.";
+
+/* Label: temperature */
+"common.temperature" = "Temperatura";
+
+/* Label: electrical power in watts */
+"detail.battery.power" = "Potenza";
+
+/* Warning: battery temperature high */
+"detail.battery.hot" = "Temperatura batteria elevata: evita superfici che trattengono calore.";
+
+/* Temperature is within normal operating range */
+"detail.battery.tempOk" = "La temperatura rientra nell'intervallo operativo normale.";
+
+/* Title: CPU usage */
+"detail.cpu.usage" = "Utilizzo CPU";
+
+/* CPU share used by user processes */
+"detail.cpu.user" = "Utente";
+
+/* CPU share used by the system */
+"detail.cpu.system" = "Sistema";
+
+/* CPU idle share */
+"detail.cpu.idle" = "Inattiva";
+
+/* Warning: high thermal load on Apple Silicon sensors */
+"detail.cpu.hot" = "Carico termico elevato rilevato sui sensori Apple Silicon.";
+
+/* Core temperature normal; argument is number of sensors */
+"detail.cpu.tempOk" = "Temperatura dei core nella norma (%@ sensori).";
+
+/* Thermal sensors not exposed on this Mac */
+"detail.cpu.noSensors" = "Sensori termici non esposti su questa configurazione.";
+
+/* Header of a history chart: trend */
+"detail.cpu.trend" = "Andamento";
+
+/* Text asking location permission to show the Wi-Fi name */
+"detail.wifi.locationHint" = "Consenti i servizi di localizzazione per visualizzare il nome della rete Wi-Fi (SSID) nell'overlay.";
+
+/* Label: download speed */
+"detail.network.download" = "Scaricamento";
+
+/* Label: upload speed */
+"detail.network.upload" = "Caricamento";
+
+/* Section header: connection test */
+"detail.network.test" = "Test connessione";
+
+/* Status: ready to test */
+"detail.network.ready" = "Pronto per il test";
+
+/* Explanation: uses the native macOS networkQuality tool */
+"detail.network.explain" = "Usa networkQuality nativo macOS per misurare download, upload e ping reale.";
+
+/* Button starting the speed test */
+"detail.network.start" = "Avvia Test di velocità";
+
+/* Status: measuring */
+"detail.network.measuring" = "Misurazione...";
+
+/* Status text while bandwidth and responsiveness are tested */
+"detail.network.running" = "Test di banda e reattività in corso con Apple networkQuality.";
+
+/* Header: this connection is suitable for */
+"detail.network.suitableFor" = "Adatto per:";
+
+/* Status: test failed */
+"detail.network.failed" = "Test fallito";
+
+/* No Bluetooth or external USB devices detected */
+"detail.devices.none" = "Nessun dispositivo Bluetooth o USB esterno rilevato al momento.";
+
+/* Device reports no battery level */
+"detail.devices.noBatteryData" = "Batteria: nessun dato";
+
+/* Section header: external drives */
+"detail.devices.externalDrives" = "Unità esterne";
+
+/* Explanation: external storage appears here when connected */
+"detail.devices.externalDrivesHint" = "Quando sono collegati, i dispositivi di archiviazione esterni appaiono qui.";
+
+/* Button ejecting a drive */
+"detail.devices.eject" = "Espelli";
+
+/* Free space of total space on a drive */
+"detail.devices.volumeSpace" = "Disponibili %1$@ di %2$@";
+
+/* Desktop Mac on AC power */
+"detail.battery.desktop" = "Mac desktop / AC";
+
+/* Powered externally */
+"detail.battery.externalPower" = "Alimentazione esterna";
+
+/* Running on battery; argument is the estimated time left */
+"detail.battery.onBatteryEta" = "Uso batteria (%@ stimati)";
+
+/* Running on battery */
+"detail.battery.onBattery" = "Alimentazione a batteria";
+
+/* You are using a power adapter */
+"detail.battery.onAdapter" = "Stai utilizzando un alimentatore";
+
+/* Power monitoring */
+"detail.battery.monitoring" = "Monitoraggio alimentazione";
+
+/* Wi-Fi connection */
+"detail.wifi.connection" = "Connessione Wi-Fi";
+
+/* Local network */
+"detail.wifi.lan" = "Rete locale";
+
+/* Short button: start */
+"detail.speed.start" = "Inizia";
+
+/* Short status: testing */
+"detail.speed.testing" = "Test...";
+
+/* Header: apps using most resources */
+"detail.processes.title" = "Maggiori consumatori di risorse";
+
+/* Table column: process name */
+"detail.processes.name" = "Nome processo";
+
+/* Table column: usage */
+"detail.processes.usage" = "Utilizzo";
+
+/* Status: sampling running apps */
+"detail.processes.sampling" = "Campionamento applicazioni in corso...";
+
+/* Button quitting an application */
+"detail.processes.quit" = "Esci";

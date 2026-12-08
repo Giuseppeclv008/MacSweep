@@ -137,6 +137,9 @@ def run_translate(source_path: str, target_path: str) -> int:
     print(f"[local-llm] translated {total - len(pending)}/{total}; review every new line", file=sys.stderr)
     for key, value, _ in pending:
         print(f"[local-llm] rejected, translate by hand: {key} = {value!r}", file=sys.stderr)
+    for key, value, _ in source:
+        if translated.get(key) == value and " " in value:
+            print(f"[local-llm] unchanged from Italian, check: {key} = {value!r}", file=sys.stderr)
     return 1 if pending else 0
 
 

@@ -102,6 +102,9 @@ public struct MenuBarPopoverView: View {
         .onChange(of: showInlineSettings) { _, _ in
             syncDetailPanel()
         }
+        .onChange(of: settingsStore.language) { _, _ in
+            syncDetailPanel()
+        }
         .onChange(of: hostWindow) { _, _ in
             syncDetailPanel()
         }
@@ -138,6 +141,8 @@ public struct MenuBarPopoverView: View {
                             }
                         }
                     )
+                    .id(settingsStore.language)
+                    .environment(\.locale, L10n.locale)
                 )
             }
         )
@@ -175,7 +180,7 @@ public struct MenuBarPopoverView: View {
         HStack(alignment: .center, spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 5) {
-                    Text("Stato del Mac:")
+                    Text(L10n.tr("popover.health.title"))
                         .font(.system(size: 17, weight: .bold))
                         .foregroundStyle(.white)
                     Text(healthStatus.label)
@@ -189,7 +194,7 @@ public struct MenuBarPopoverView: View {
                         .foregroundStyle(.white.opacity(0.70))
 
                     if settingsStore.isExpert {
-                        Text("Esperto")
+                        Text(L10n.tr("mode.expert.short"))
                             .font(.caption2)
                             .fontWeight(.semibold)
                             .padding(.horizontal, 6)
@@ -247,8 +252,8 @@ public struct MenuBarPopoverView: View {
                 }
 
                 Text(
-                    availableBytes.map { "Disponibile: \(MacSweepFormatters.fileBytes($0))" }
-                        ?? "Disponibile: —"
+                    availableBytes.map { L10n.tr("popover.disk.available", "\(MacSweepFormatters.fileBytes($0))") }
+                        ?? L10n.tr("popover.disk.availableUnknown")
                 )
                 .font(.caption)
                 .foregroundStyle(lowSpace ? MacSweepPalette.amberWarning : .white.opacity(0.80))
@@ -257,7 +262,10 @@ public struct MenuBarPopoverView: View {
                 if settingsStore.isExpert, let storage {
                     let used = storage.totalBytes >= storage.freeBytes ? storage.totalBytes - storage.freeBytes : 0
                     Text(
-                        "Purgabile: \(MacSweepFormatters.fileBytes(purgeable?.purgeableBytes ?? 0)) · Usati \(MacSweepFormatters.fileBytes(used))"
+                        L10n.tr(
+                            "popover.disk.purgeableUsed",
+                            "\(MacSweepFormatters.fileBytes(purgeable?.purgeableBytes ?? 0))",
+                            "\(MacSweepFormatters.fileBytes(used))")
                     )
                     .font(.caption2)
                     .foregroundStyle(.white.opacity(0.55))
@@ -268,7 +276,7 @@ public struct MenuBarPopoverView: View {
 
                 HStack {
                     Spacer()
-                    Button("Libera") {
+                    Button(L10n.tr("common.freeUpDisk")) {
                         openMainWindowAndStartScan()
                     }
                     .buttonStyle(.plain)
@@ -307,21 +315,25 @@ public struct MenuBarPopoverView: View {
                     Image(systemName: "memorychip.fill")
                         .font(.subheadline)
                         .foregroundStyle(.white.opacity(0.85))
-                    Text("Memoria")
+                    Text(L10n.tr("common.memory"))
                         .font(.subheadline)
                         .fontWeight(.semibold)
                         .foregroundStyle(.white)
                 }
 
                 Text(
-                    pressurePct.map { "Pressione: \($0)%" } ?? "Pressione: —"
+                    pressurePct.map { L10n.tr("popover.memory.pressure", "\($0)") }
+                        ?? L10n.tr("popover.memory.pressureUnknown")
                 )
                 .font(.caption)
                 .foregroundStyle(pressureColor)
 
                 if settingsStore.isExpert, let memory, let usedBytes {
                     Text(
-                        "\(MacSweepFormatters.memoryBytes(usedBytes)) / \(MacSweepFormatters.memoryBytes(memory.totalBytes)) · Swap \(MacSweepFormatters.memoryBytes(memory.swapUsedBytes))"
+                        L10n.tr(
+                            "popover.memory.summary", "\(MacSweepFormatters.memoryBytes(usedBytes))",
+                            "\(MacSweepFormatters.memoryBytes(memory.totalBytes))",
+                            "\(MacSweepFormatters.memoryBytes(memory.swapUsedBytes))")
                     )
                     .font(.caption2)
                     .foregroundStyle(.white.opacity(0.55))
@@ -332,7 +344,7 @@ public struct MenuBarPopoverView: View {
 
                 HStack {
                     Spacer()
-                    Button("Libera") {
+                    Button(L10n.tr("common.freeUpDisk")) {
                         Task { @MainActor in
                             await telemetryStore.refreshNow()
                         }
@@ -359,7 +371,7 @@ public struct MenuBarPopoverView: View {
                     Image(systemName: batterySymbol(battery))
                         .font(.subheadline)
                         .foregroundStyle(.white.opacity(0.85))
-                    Text("Batteria")
+                    Text(L10n.tr("common.battery"))
                         .font(.subheadline)
                         .fontWeight(.semibold)
                         .foregroundStyle(.white)
@@ -380,9 +392,9 @@ public struct MenuBarPopoverView: View {
 
                 if settingsStore.isExpert, let battery, battery.present {
                     let health = battery.healthPct.map { MacSweepFormatters.percent($0) } ?? "N/D"
-                    let cycles = battery.cycleCount.map { "\($0) cicli" } ?? "—"
+                    let cycles = battery.cycleCount.map { L10n.tr("popover.battery.cycles", "\($0)") } ?? "—"
                     let watts = MacSweepFormatters.watts(battery.powerWatts)
-                    Text("Salute \(health) · \(cycles) · \(watts)")
+                    Text(L10n.tr("popover.battery.summary", "\(health)", "\(cycles)", "\(watts)"))
                         .font(.caption2)
                         .foregroundStyle(.white.opacity(0.55))
                         .lineLimit(1)
@@ -418,8 +430,8 @@ public struct MenuBarPopoverView: View {
                 }
 
                 Text(
-                    cpu.map { "Utilizzo: \(MacSweepFormatters.percent($0.totalPct))" }
-                        ?? "Utilizzo: —"
+                    cpu.map { L10n.tr("popover.cpu.usage", "\(MacSweepFormatters.percent($0.totalPct))") }
+                        ?? L10n.tr("popover.cpu.usageUnknown")
                 )
                 .font(.caption)
                 .foregroundStyle(.white.opacity(0.75))
@@ -427,7 +439,9 @@ public struct MenuBarPopoverView: View {
 
                 if settingsStore.isExpert, let cpu {
                     Text(
-                        "Utente \(MacSweepFormatters.percent(cpu.userPct)) · Sys \(MacSweepFormatters.percent(cpu.systemPct))"
+                        L10n.tr(
+                            "popover.cpu.split", "\(MacSweepFormatters.percent(cpu.userPct))",
+                            "\(MacSweepFormatters.percent(cpu.systemPct))")
                     )
                     .font(.caption2)
                     .foregroundStyle(.white.opacity(0.55))
@@ -468,7 +482,7 @@ public struct MenuBarPopoverView: View {
                                 .foregroundStyle(MacSweepPalette.actionCyan.opacity(0.85))
                         }
                         .buttonStyle(.plain)
-                        .help("Mostra nome Wi-Fi")
+                        .help(L10n.tr("settings.wifi.show"))
                     }
                 }
 
@@ -505,7 +519,7 @@ public struct MenuBarPopoverView: View {
                     Spacer(minLength: 2)
                     HStack {
                         Spacer()
-                        Button("Test di velocità") {
+                        Button(L10n.tr("common.speedTest")) {
                             selectedSection = .network
                             telemetryStore.startSpeedTest()
                         }
@@ -521,12 +535,12 @@ public struct MenuBarPopoverView: View {
                         ProgressView()
                             .controlSize(.mini)
                             .tint(MacSweepPalette.actionCyan)
-                        Text("Test in corso...")
+                        Text(L10n.tr("popover.speedTest.running"))
                             .font(.caption2)
                             .foregroundStyle(.white.opacity(0.75))
                             .lineLimit(1)
                         Spacer()
-                        Button("Annulla") {
+                        Button(L10n.tr("common.cancel")) {
                             telemetryStore.cancelSpeedTest()
                         }
                         .buttonStyle(.plain)
@@ -546,9 +560,9 @@ public struct MenuBarPopoverView: View {
 
                         HStack(spacing: 4) {
                             if let rtt = result.baseRttMs {
-                                let pingText = "Ping \(Int(rtt.rounded())) ms"
+                                let pingText = L10n.tr("popover.speedTest.ping", "\(Int(rtt.rounded()))")
                                 if settingsStore.isExpert, let rpm = result.responsivenessRpm {
-                                    Text("\(pingText) · \(Int(rpm.rounded())) RPM")
+                                    Text(L10n.tr("popover.speedTest.pingRpm", "\(pingText)", "\(Int(rpm.rounded()))"))
                                         .font(.caption2)
                                         .foregroundStyle(.white.opacity(0.60))
                                         .monospacedDigit()
@@ -562,7 +576,7 @@ public struct MenuBarPopoverView: View {
                                 }
                             }
                             Spacer()
-                            Button("Ripeti test") {
+                            Button(L10n.tr("popover.speedTest.repeat")) {
                                 telemetryStore.startSpeedTest()
                             }
                             .buttonStyle(.plain)
@@ -581,7 +595,7 @@ public struct MenuBarPopoverView: View {
                             .lineLimit(2)
                         HStack {
                             Spacer()
-                            Button("Riprova") {
+                            Button(L10n.tr("common.retry")) {
                                 selectedSection = .network
                                 telemetryStore.startSpeedTest()
                             }
@@ -608,14 +622,14 @@ public struct MenuBarPopoverView: View {
 
         return BentoGlassCard(minHeight: 96, isSelected: selectedSection == .devices) {
             VStack(alignment: .leading, spacing: 5) {
-                Text("Dispositivi connessi")
+                Text(L10n.tr("common.connectedDevices"))
                     .font(.subheadline)
                     .fontWeight(.semibold)
                     .foregroundStyle(.white)
                     .lineLimit(1)
 
                 if bluetooth.isEmpty && volumes.isEmpty && usb.isEmpty {
-                    Text("Nessun dispositivo")
+                    Text(L10n.tr("popover.devices.none"))
                         .font(.caption)
                         .foregroundStyle(.white.opacity(0.60))
                 } else {
@@ -657,7 +671,7 @@ public struct MenuBarPopoverView: View {
                                         .foregroundStyle(MacSweepPalette.actionCyan)
                                 }
                                 .buttonStyle(.plain)
-                                .help("Espelli \(vol.name)")
+                                .help(L10n.tr("popover.devices.eject", "\(vol.name)"))
                             }
                         }
 
@@ -689,7 +703,7 @@ public struct MenuBarPopoverView: View {
 
     private var tipOfTodaySection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Il consiglio di oggi")
+            Text(L10n.tr("popover.tip.title"))
                 .font(.subheadline)
                 .fontWeight(.semibold)
                 .foregroundStyle(.white.opacity(0.92))
@@ -698,10 +712,10 @@ public struct MenuBarPopoverView: View {
                 tipCard(
                     badgeColor: MacSweepPalette.magentaAccent,
                     badgeSymbol: "lock.fill",
-                    title: "Consenti l'accesso completo al disco",
+                    title: L10n.tr("popover.tip.fda.title"),
                     body:
-                        "Lascia che MacSweep trovi molta più spazzatura sul tuo Mac consentendo l'Accesso completo al disco tramite le Impostazioni di Sistema.",
-                    buttonTitle: "Consenti l'accesso..."
+                        L10n.tr("popover.tip.fda.body"),
+                    buttonTitle: L10n.tr("popover.tip.fda.action")
                 ) {
                     workspaceActions.openFullDiskAccessSettings()
                 }
@@ -709,9 +723,9 @@ public struct MenuBarPopoverView: View {
                 tipCard(
                     badgeColor: MacSweepPalette.amberWarning,
                     badgeSymbol: "exclamationmark.triangle.fill",
-                    title: "Controlla \(highSecurityCount) avvisi di sicurezza",
-                    body: "MacSweep ha rilevato elementi di avvio o file sospetti che meritano una verifica.",
-                    buttonTitle: "Controlla ora..."
+                    title: L10n.tr("popover.tip.security.title", "\(highSecurityCount)"),
+                    body: L10n.tr("popover.tip.security.body"),
+                    buttonTitle: L10n.tr("popover.tip.security.action")
                 ) {
                     openMainWindow()
                 }
@@ -719,9 +733,9 @@ public struct MenuBarPopoverView: View {
                 tipCard(
                     badgeColor: MacSweepPalette.mintGood,
                     badgeSymbol: "sparkles",
-                    title: "Mantieni il tuo Mac veloce",
-                    body: "Avvia una scansione rapida senza password per liberare spazio in sicurezza nel Cestino.",
-                    buttonTitle: "Scansione Rapida"
+                    title: L10n.tr("popover.tip.fast.title"),
+                    body: L10n.tr("popover.tip.fast.body"),
+                    buttonTitle: L10n.tr("common.quickScan")
                 ) {
                     openMainWindowAndStartScan()
                 }
@@ -798,11 +812,11 @@ public struct MenuBarPopoverView: View {
                     .foregroundStyle(.white.opacity(0.9))
             }
             .buttonStyle(.plain)
-            .help("Scansione Rapida")
+            .help(L10n.tr("common.quickScan"))
 
             Spacer()
 
-            Button("Apri MacSweep") {
+            Button(L10n.tr("common.openMacSweep")) {
                 openMainWindow()
             }
             .buttonStyle(.plain)
@@ -826,7 +840,7 @@ public struct MenuBarPopoverView: View {
                     .foregroundStyle(.white.opacity(0.9))
             }
             .buttonStyle(.plain)
-            .help("Impostazioni e modalità")
+            .help(L10n.tr("popover.settings.help"))
         }
     }
 
@@ -905,10 +919,10 @@ public struct MenuBarPopoverView: View {
 
     /// Builds a short Italian status headline describing battery charge state and ETA.
     private func batteryHeadline(_ battery: BatteryMetrics?) -> String {
-        guard let battery else { return "Stato batteria: —" }
-        guard battery.present else { return "Alimentazione AC" }
+        guard let battery else { return L10n.tr("popover.battery.unknown") }
+        guard battery.present else { return L10n.tr("common.acPower") }
         if battery.state == .charged {
-            return "Completamente carica"
+            return L10n.tr("common.fullyCharged")
         }
         let base = MacSweepFormatters.batteryStateLabel(battery.state)
         if let eta = MacSweepFormatters.durationMinutes(battery.timeRemainingMins) {
