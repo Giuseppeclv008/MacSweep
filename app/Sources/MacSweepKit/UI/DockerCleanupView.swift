@@ -326,7 +326,7 @@ public struct DockerCleanupView: View {
                 DisclosureGroup(L10n.tr("docker.report.errors", "\(failed.count)")) {
                     VStack(alignment: .leading, spacing: 3) {
                         ForEach(failed) { item in
-                            Text("• \(item.kind.title): \(item.error ?? "Errore sconosciuto")")
+                            Text("• \(item.kind.title): \(item.error ?? L10n.tr("common.unknownError"))")
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                                 .textSelection(.enabled)

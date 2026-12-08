@@ -76,3 +76,47 @@ struct LocalizedCopyTests {
         }
     }
 }
+
+@Suite("HardcodedCopyTests")
+struct HardcodedCopyTests {
+    /// Brand, technical and unit strings that are identical in every language.
+    private static let allowed: Set<String> = [
+        "Italiano", "English", "Macintosh HD", "Wi-Fi", "Bluetooth", "USB", "Docker", "SHA-256",
+    ]
+
+    @Test("user-facing copy goes through L10n")
+    func noHardcodedUserFacingLiterals() throws {
+        let sources = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/MacSweepKit")
+        let files = try #require(FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil))
+        let patterns = [
+            #"\b(?:Text|Button|Label|Picker|Toggle|Section|ContentUnavailableView)\(\s*"((?:\\.|[^"\\])*)""#,
+            #"\.(?:help|accessibilityLabel|navigationTitle)\(\s*"((?:\\.|[^"\\])*)""#,
+            #"\b(?:title|subtitle|actionLabel|statusText|reason):\s*"((?:\\.|[^"\\])*)""#,
+            #"\berrorMessage = "((?:\\.|[^"\\])*)""#,
+            #"\?\?\s*"((?:\\.|[^"\\])*)""#,
+        ].map { try! NSRegularExpression(pattern: $0) }
+
+        var findings: [String] = []
+        for case let url as URL in files where url.pathExtension == "swift" {
+            // Lookup keys are removed first so they are not mistaken for copy, including nested ones.
+            let text = try String(contentsOf: url, encoding: .utf8)
+                .replacing(/L10n\.tr\("[^"]*"/, with: "L10n.tr(key")
+            for pattern in patterns {
+                for match in pattern.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
+                    guard let range = Range(match.range(at: 1), in: text) else { continue }
+                    let literal = String(text[range])
+                    // Interpolated values are data; only the surrounding words need translating.
+                    let words = literal.replacing(/\\\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)/, with: "")
+                        // Product names, units and severity levels read the same everywhere.
+                        .replacing(/\b(?:MacSweep|CPU|App|Mbps|Min|Max|High|Medium|Info)\b/, with: "")
+                    if words.contains(/[A-Za-zÀ-ÿ]{2}/) && !Self.allowed.contains(literal) {
+                        findings.append("\(url.lastPathComponent): \(literal)")
+                    }
+                }
+            }
+        }
+        #expect(findings.isEmpty, "move to Localizable.strings: \(findings.joined(separator: " | "))")
+    }
+}

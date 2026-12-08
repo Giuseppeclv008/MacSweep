@@ -784,7 +784,9 @@ public struct MainWindowView: View {
             } else if selectedTab == .temperatures,
                 let snapshot = telemetryStore?.metrics?.snapshot
             {
-                let cpuPart = snapshot.cpu.temperatureC.map { "CPU \(MacSweepFormatters.temperature($0))" } ?? "CPU N/D"
+                let cpuPart =
+                    snapshot.cpu.temperatureC.map { "CPU \(MacSweepFormatters.temperature($0))" }
+                    ?? "CPU \(L10n.tr("common.notAvailable"))"
                 Text(L10n.tr("main.thermal.summary", "\(cpuPart)", "\(snapshot.thermalSensors.count)"))
                     .font(.caption)
                     .foregroundStyle(.secondary)

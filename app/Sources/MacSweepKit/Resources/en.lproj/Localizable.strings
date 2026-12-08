@@ -1209,3 +1209,6 @@
 
 /* Value not available */
 "common.notAvailable" = "N/A";
+
+/* Fallback when an operation reports no error message */
+"common.unknownError" = "Unknown error";
