@@ -34,3 +34,26 @@ struct LayoutTests {
         #expect(height(width: 300) > 40)
     }
 }
+
+@Suite("TipCardLayoutTests")
+@MainActor
+struct TipCardLayoutTests {
+    @Test("the tip card cannot be squeezed below its text and button", arguments: ["it", "en"])
+    func tipCardIsNotCompressible(language: String) {
+        L10n.$languageOverride.withValue(language) {
+            let card = TipCard(
+                badgeColor: .orange,
+                badgeSymbol: "lock.fill",
+                title: L10n.tr("popover.tip.fda.title"),
+                message: L10n.tr("popover.tip.fda.body"),
+                buttonTitle: L10n.tr("popover.tip.fda.action"),
+                action: {}
+            )
+            let controller = NSHostingController(rootView: card)
+            let natural = controller.sizeThatFits(in: CGSize(width: 368, height: 10_000)).height
+            let squeezed = controller.sizeThatFits(in: CGSize(width: 368, height: 0)).height
+
+            #expect(squeezed == natural)
+        }
+    }
+}
