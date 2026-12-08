@@ -141,6 +141,28 @@ struct UIViewTests {
         #expect(size.height >= 300)
     }
 
+    @Test("SettingsSheetView scrolls instead of outgrowing the screen, keeping the footer")
+    func testSettingsRespectsMaximumContentHeight() {
+        let engine = StubCoreEngineClient()
+        let suiteName = "local.macsweep.tests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let view = SettingsSheetView(
+            settingsStore: AppSettingsStore(userDefaults: defaults),
+            smartScanStore: SmartScanStore(engine: engine, authenticator: StubLocalAuthenticator()),
+            workspaceActions: StubWorkspaceActionsProvider(),
+            presentation: .inline,
+            maxContentHeight: 200,
+            onClose: {},
+            onQuit: {}
+        )
+        let height = NSHostingView(rootView: view).fittingSize.height
+
+        // 200pt of content plus the pinned footer.
+        #expect(height > 200)
+        #expect(height < 290)
+    }
+
     @Test("AppSettingsStore defaults to simple mode and persists expert selection")
     func testAppSettingsStorePersistence() {
         let suiteName = "local.macsweep.settings.\(UUID().uuidString)"

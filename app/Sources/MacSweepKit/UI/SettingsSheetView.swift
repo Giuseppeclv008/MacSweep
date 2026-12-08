@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// Where Settings is shown, which fixes its width.
@@ -27,6 +28,7 @@ public struct SettingsSheetView: View {
     private let updateStore: AppUpdateStore?
     private let workspaceActions: any WorkspaceActionsProvider
     private let presentation: SettingsPresentation
+    private let maxContentHeight: CGFloat
     private let onClose: () -> Void
     private let onQuit: (() -> Void)?
 
@@ -37,6 +39,7 @@ public struct SettingsSheetView: View {
         updateStore: AppUpdateStore? = nil,
         workspaceActions: any WorkspaceActionsProvider,
         presentation: SettingsPresentation = .sheet,
+        maxContentHeight: CGFloat? = nil,
         onClose: @escaping () -> Void,
         onQuit: (() -> Void)? = nil
     ) {
@@ -46,6 +49,8 @@ public struct SettingsSheetView: View {
         self.updateStore = updateStore
         self.workspaceActions = workspaceActions
         self.presentation = presentation
+        // Leaves room on screen for the menu bar, window chrome and the pinned footer.
+        self.maxContentHeight = maxContentHeight ?? (NSScreen.main?.visibleFrame.height ?? 800) - 140
         self.onClose = onClose
         self.onQuit = onQuit
     }
@@ -128,13 +133,15 @@ public struct SettingsSheetView: View {
 
     public var body: some View {
         VStack(spacing: 0) {
-            // The popover sizes itself to its content, so only scroll when content does not fit.
+            // Popover and sheet size themselves to their content, so the height limit below is what
+            // makes the scrolling variant apply on short screens.
             ViewThatFits(in: .vertical) {
                 content
                 ScrollView {
                     content
                 }
             }
+            .frame(maxHeight: maxContentHeight)
 
             Divider()
 
