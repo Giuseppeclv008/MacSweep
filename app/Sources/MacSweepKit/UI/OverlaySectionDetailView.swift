@@ -26,7 +26,7 @@ struct OverlaySectionDetailView: View {
                         .foregroundStyle(.white.opacity(0.45))
                 }
                 .buttonStyle(.plain)
-                .help("Chiudi dettagli")
+                .help(L10n.tr("detail.close"))
             }
 
             ScrollView(.vertical, showsIndicators: false) {
@@ -65,11 +65,11 @@ struct OverlaySectionDetailView: View {
     private var sectionTitle: String {
         switch section {
         case .storage: return "Macintosh HD"
-        case .memory: return "Memoria"
-        case .battery: return "Batteria"
+        case .memory: return L10n.tr("common.memory")
+        case .battery: return L10n.tr("common.battery")
         case .cpu: return "CPU"
-        case .network: return "Network"
-        case .devices: return "Dispositivi connessi"
+        case .network: return L10n.tr("detail.network.title")
+        case .devices: return L10n.tr("common.connectedDevices")
         }
     }
 
@@ -106,7 +106,7 @@ struct OverlaySectionDetailView: View {
                             .monospacedDigit()
                             .minimumScaleFactor(0.75)
                             .lineLimit(1)
-                        Text("di \(MacSweepFormatters.fileBytes(total))\ndisponibili")
+                        Text(L10n.tr("detail.disk.ofTotalAvailable", "\(MacSweepFormatters.fileBytes(total))"))
                             .font(.caption2)
                             .foregroundStyle(.white.opacity(0.72))
                             .multilineTextAlignment(.center)
@@ -117,7 +117,7 @@ struct OverlaySectionDetailView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     if !smartScanStore.fdaGranted {
                         Text(
-                            "Consenti l'accesso completo al disco per una panoramica dettagliata dei contenuti dell'archivio."
+                            L10n.tr("detail.disk.fdaHint")
                         )
                         .font(.caption)
                         .foregroundStyle(.white.opacity(0.84))
@@ -126,7 +126,7 @@ struct OverlaySectionDetailView: View {
                         Button {
                             workspaceActions.openFullDiskAccessSettings()
                         } label: {
-                            Text("Consenti l'accesso")
+                            Text(L10n.tr("common.allowAccess"))
                                 .font(.caption)
                                 .fontWeight(.semibold)
                                 .padding(.horizontal, 12)
@@ -140,7 +140,7 @@ struct OverlaySectionDetailView: View {
                         .buttonStyle(.plain)
                     } else {
                         Text(
-                            "Accesso completo al disco attivo. Puoi eseguire subito una scansione sicura verso il Cestino."
+                            L10n.tr("detail.disk.fdaActive")
                         )
                         .font(.caption)
                         .foregroundStyle(.white.opacity(0.84))
@@ -149,7 +149,7 @@ struct OverlaySectionDetailView: View {
                         Button {
                             onOpenMainWindowAndScan()
                         } label: {
-                            Text("Scansione Rapida")
+                            Text(L10n.tr("common.quickScan"))
                                 .font(.caption)
                                 .fontWeight(.semibold)
                                 .padding(.horizontal, 12)
@@ -168,27 +168,27 @@ struct OverlaySectionDetailView: View {
             HStack(spacing: 10) {
                 DetailInfoCard(
                     symbol: "sparkles",
-                    title: "Purgabile",
+                    title: L10n.tr("detail.disk.purgeable"),
                     valueText: MacSweepFormatters.fileBytes(purgeable?.purgeableBytes ?? 0),
                     valueColor: .white,
-                    description: "Spazio temporaneo che macOS può recuperare su richiesta.",
-                    ctaTitle: "Libera spazio ↗",
+                    description: L10n.tr("detail.disk.purgeableHint"),
+                    ctaTitle: L10n.tr("detail.disk.freeUp"),
                     onCta: onOpenMainWindowAndScan
                 )
 
                 DetailInfoCard(
                     symbol: "internaldrive.fill",
-                    title: "Disponibile",
+                    title: L10n.tr("common.available"),
                     valueText: "\(freePct)%",
                     valueColor: lowSpace ? MacSweepPalette.amberWarning : MacSweepPalette.mintGood,
                     description: lowSpace
-                        ? "Spazio libero ridotto: considera una pulizia dei file non necessari."
-                        : "Lo spazio libero rientra nell'intervallo ottimale per macOS."
+                        ? L10n.tr("detail.disk.low")
+                        : L10n.tr("detail.disk.ok")
                 )
             }
 
             VStack(alignment: .leading, spacing: 8) {
-                Text("Componenti")
+                Text(L10n.tr("detail.disk.components"))
                     .font(.subheadline)
                     .fontWeight(.semibold)
                     .foregroundStyle(.white)
@@ -198,21 +198,21 @@ struct OverlaySectionDetailView: View {
                         HStack(spacing: 8) {
                             Image(systemName: "trash.fill")
                                 .foregroundStyle(.white.opacity(0.85))
-                            Text("Cestino")
+                            Text(L10n.tr("common.trash"))
                                 .font(.subheadline)
                                 .fontWeight(.semibold)
                                 .foregroundStyle(.white)
                         }
 
                         if !smartScanStore.fdaGranted {
-                            Text("Consenti l'Accesso completo al disco per analizzare i contenuti del Cestino.")
+                            Text(L10n.tr("detail.disk.trashNeedsFDA"))
                                 .font(.caption)
                                 .foregroundStyle(.white.opacity(0.76))
                                 .fixedSize(horizontal: false, vertical: true)
 
                             HStack {
                                 Spacer()
-                                Button("Consenti accesso") {
+                                Button(L10n.tr("detail.disk.allowShort")) {
                                     workspaceActions.openFullDiskAccessSettings()
                                 }
                                 .buttonStyle(.plain)
@@ -221,14 +221,14 @@ struct OverlaySectionDetailView: View {
                                 .foregroundStyle(MacSweepPalette.actionCyan)
                             }
                         } else {
-                            Text("Pronto per la verifica sicura dei file nel Cestino utente e delle cache.")
+                            Text(L10n.tr("detail.disk.trashReady"))
                                 .font(.caption)
                                 .foregroundStyle(.white.opacity(0.76))
                                 .fixedSize(horizontal: false, vertical: true)
 
                             HStack {
                                 Spacer()
-                                Button("Apri pulizia") {
+                                Button(L10n.tr("detail.disk.openCleanup")) {
                                     onOpenMainWindowAndScan()
                                 }
                                 .buttonStyle(.plain)
@@ -295,7 +295,7 @@ struct OverlaySectionDetailView: View {
                             .monospacedDigit()
                             .minimumScaleFactor(0.75)
                             .lineLimit(1)
-                        Text("di \(MacSweepFormatters.memoryBytes(total))\ndisponibili")
+                        Text(L10n.tr("detail.memory.ofTotalAvailable", "\(MacSweepFormatters.memoryBytes(total))"))
                             .font(.caption2)
                             .foregroundStyle(.white.opacity(0.72))
                             .multilineTextAlignment(.center)
@@ -304,23 +304,28 @@ struct OverlaySectionDetailView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 10) {
-                    legendRow(color: activeColor, label: "Attiva", value: MacSweepFormatters.memoryBytes(active))
-                    legendRow(color: wiredColor, label: "Collegata", value: MacSweepFormatters.memoryBytes(wired))
                     legendRow(
-                        color: compressedColor, label: "Compressa", value: MacSweepFormatters.memoryBytes(compressed))
+                        color: activeColor, label: L10n.tr("detail.memory.active"),
+                        value: MacSweepFormatters.memoryBytes(active))
+                    legendRow(
+                        color: wiredColor, label: L10n.tr("detail.memory.wired"),
+                        value: MacSweepFormatters.memoryBytes(wired))
+                    legendRow(
+                        color: compressedColor, label: L10n.tr("detail.memory.compressed"),
+                        value: MacSweepFormatters.memoryBytes(compressed))
                 }
             }
 
             HStack(spacing: 10) {
                 DetailInfoCard(
                     symbol: "gauge.with.dots.needle.33percent",
-                    title: "Pressione",
+                    title: L10n.tr("detail.memory.pressure"),
                     valueText: pressurePct.map { "\($0)%" } ?? "—",
                     valueColor: pressureColor,
                     description: pressurePct ?? 0 >= 75
-                        ? "Considera di chiudere applicazioni non essenziali per ridurre lo stress della RAM."
-                        : "La memoria del Mac sta gestendo i processi correnti in modo fluido.",
-                    ctaTitle: "Aggiorna ↗",
+                        ? L10n.tr("detail.memory.pressureHigh")
+                        : L10n.tr("detail.memory.pressureOk"),
+                    ctaTitle: L10n.tr("detail.refresh"),
                     onCta: {
                         Task { @MainActor in
                             await telemetryStore.refreshNow()
@@ -330,11 +335,11 @@ struct OverlaySectionDetailView: View {
 
                 DetailInfoCard(
                     symbol: "arrow.left.arrow.right.square",
-                    title: "File di swap",
+                    title: L10n.tr("detail.memory.swap"),
                     valueText: MacSweepFormatters.memoryBytes(swapUsed),
                     valueColor: .white,
-                    description: "Area su disco usata da macOS quando la memoria fisica è sotto carico.",
-                    ctaTitle: "Apri MacSweep ↗",
+                    description: L10n.tr("detail.memory.swapHint"),
+                    ctaTitle: L10n.tr("detail.openMacSweepLink"),
                     onCta: onOpenMainWindow
                 )
             }
@@ -360,7 +365,7 @@ struct OverlaySectionDetailView: View {
         let tempText =
             extra.temperatureC.map { "\(Int($0.rounded()))°C" }
             ?? battery?.powerWatts.map { MacSweepFormatters.watts($0) }
-            ?? "N/D"
+            ?? L10n.tr("common.notAvailable")
 
         return VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 16) {
@@ -400,7 +405,7 @@ struct OverlaySectionDetailView: View {
                                 .fontWeight(.bold)
                                 .foregroundStyle(.white)
                                 .monospacedDigit()
-                            Text("cicli di carica")
+                            Text(L10n.tr("detail.battery.cycles"))
                                 .font(.caption2)
                                 .foregroundStyle(.white.opacity(0.70))
                         }
@@ -409,28 +414,28 @@ struct OverlaySectionDetailView: View {
             }
 
             HStack(spacing: 10) {
-                let healthValue = battery?.healthPct.map { "\(Int($0.rounded()))%" } ?? "N/D"
+                let healthValue = battery?.healthPct.map { "\(Int($0.rounded()))%" } ?? L10n.tr("common.notAvailable")
                 DetailInfoCard(
                     symbol: "heart.fill",
-                    title: "Stato",
+                    title: L10n.tr("common.status"),
                     valueText: healthValue,
                     valueColor: .white,
                     description: battery?.healthPct.map {
                         $0 >= 80
-                            ? "La capacità massima della batteria è in buone condizioni."
-                            : "La capacità della batteria mostra usura rispetto al valore di fabbrica."
-                    } ?? "Stato della batteria disponibile solo su Mac con batteria interna."
+                            ? L10n.tr("detail.battery.healthGood")
+                            : L10n.tr("detail.battery.healthWorn")
+                    } ?? L10n.tr("detail.battery.noBattery")
                 )
 
                 let isHot = (extra.temperatureC ?? 0) >= 40.0
                 DetailInfoCard(
                     symbol: "thermometer.medium",
-                    title: extra.temperatureC != nil ? "Temperatura" : "Potenza",
+                    title: extra.temperatureC != nil ? L10n.tr("common.temperature") : L10n.tr("detail.battery.power"),
                     valueText: tempText,
                     valueColor: isHot ? MacSweepPalette.amberWarning : MacSweepPalette.mintGood,
                     description: isHot
-                        ? "Temperatura batteria elevata: evita superfici che trattengono calore."
-                        : "La temperatura rientra nell'intervallo operativo normale."
+                        ? L10n.tr("detail.battery.hot")
+                        : L10n.tr("detail.battery.tempOk")
                 )
             }
 
@@ -471,7 +476,7 @@ struct OverlaySectionDetailView: View {
                             .font(.system(size: 20, weight: .bold))
                             .foregroundStyle(.white)
                             .monospacedDigit()
-                        Text("Utilizzo CPU")
+                        Text(L10n.tr("detail.cpu.usage"))
                             .font(.caption2)
                             .foregroundStyle(.white.opacity(0.72))
                     }
@@ -479,10 +484,13 @@ struct OverlaySectionDetailView: View {
 
                 VStack(alignment: .leading, spacing: 10) {
                     legendRow(
-                        color: userColor, label: "Utente", value: MacSweepFormatters.percent(userPct, decimals: 1))
-                    legendRow(color: sysColor, label: "Sistema", value: MacSweepFormatters.percent(sysPct, decimals: 1))
+                        color: userColor, label: L10n.tr("detail.cpu.user"),
+                        value: MacSweepFormatters.percent(userPct, decimals: 1))
                     legendRow(
-                        color: .white.opacity(0.35), label: "Inattiva",
+                        color: sysColor, label: L10n.tr("detail.cpu.system"),
+                        value: MacSweepFormatters.percent(sysPct, decimals: 1))
+                    legendRow(
+                        color: .white.opacity(0.35), label: L10n.tr("detail.cpu.idle"),
                         value: MacSweepFormatters.percent(idlePct, decimals: 1))
                 }
             }
@@ -495,14 +503,14 @@ struct OverlaySectionDetailView: View {
                 }()
                 DetailInfoCard(
                     symbol: "thermometer.high",
-                    title: "Temperatura",
-                    valueText: temp.map { "\(Int($0.rounded()))°C" } ?? "N/D",
+                    title: L10n.tr("common.temperature"),
+                    valueText: temp.map { "\(Int($0.rounded()))°C" } ?? L10n.tr("common.notAvailable"),
                     valueColor: tempColor,
                     description: temp.map {
                         $0 >= 75
-                            ? "Carico termico elevato rilevato sui sensori Apple Silicon."
-                            : "Temperatura dei core nella norma (\(cpu?.tempSensorCount ?? 0) sensori)."
-                    } ?? "Sensori termici non esposti su questa configurazione."
+                            ? L10n.tr("detail.cpu.hot")
+                            : L10n.tr("detail.cpu.tempOk", "\(cpu?.tempSensorCount ?? 0)")
+                    } ?? L10n.tr("detail.cpu.noSensors")
                 )
 
                 DetailGlassCard(minHeight: 112) {
@@ -511,7 +519,7 @@ struct OverlaySectionDetailView: View {
                             Image(systemName: "waveform.path.ecg")
                                 .font(.caption)
                                 .foregroundStyle(.white.opacity(0.8))
-                            Text("Andamento")
+                            Text(L10n.tr("detail.cpu.trend"))
                                 .font(.caption)
                                 .fontWeight(.semibold)
                                 .foregroundStyle(.white)
@@ -575,7 +583,7 @@ struct OverlaySectionDetailView: View {
 
                     if !isAuthorized {
                         Text(
-                            "Consenti i servizi di localizzazione per visualizzare il nome della rete Wi-Fi (SSID) nell'overlay."
+                            L10n.tr("detail.wifi.locationHint")
                         )
                         .font(.caption)
                         .foregroundStyle(.white.opacity(0.76))
@@ -583,7 +591,7 @@ struct OverlaySectionDetailView: View {
 
                         HStack {
                             Spacer()
-                            Button("Consenti l'accesso") {
+                            Button(L10n.tr("common.allowAccess")) {
                                 telemetryStore.requestWiFiSSIDPermission()
                             }
                             .buttonStyle(.plain)
@@ -597,7 +605,7 @@ struct OverlaySectionDetailView: View {
 
             HStack(spacing: 10) {
                 LiveSparklineCard(
-                    title: "Scaricamento",
+                    title: L10n.tr("detail.network.download"),
                     sessionTotal: MacSweepFormatters.fileBytes(telemetryStore.sessionRxBytes),
                     liveRate: "\(MacSweepFormatters.fileBytes(net?.rxBytesPerSec ?? 0))/sec",
                     values: telemetryStore.networkRxHistory.map(Double.init),
@@ -605,7 +613,7 @@ struct OverlaySectionDetailView: View {
                 )
 
                 LiveSparklineCard(
-                    title: "Caricamento",
+                    title: L10n.tr("detail.network.upload"),
                     sessionTotal: MacSweepFormatters.fileBytes(telemetryStore.sessionTxBytes),
                     liveRate: "\(MacSweepFormatters.fileBytes(net?.txBytesPerSec ?? 0))/sec",
                     values: telemetryStore.networkTxHistory.map(Double.init),
@@ -614,7 +622,7 @@ struct OverlaySectionDetailView: View {
             }
 
             VStack(alignment: .leading, spacing: 10) {
-                Text("Test connessione")
+                Text(L10n.tr("detail.network.test"))
                     .font(.subheadline)
                     .fontWeight(.semibold)
                     .foregroundStyle(.white)
@@ -642,15 +650,15 @@ struct OverlaySectionDetailView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         switch speedState {
                         case .idle:
-                            Text("Pronto per il test")
+                            Text(L10n.tr("detail.network.ready"))
                                 .font(.subheadline)
                                 .fontWeight(.bold)
                                 .foregroundStyle(.white)
-                            Text("Usa networkQuality nativo macOS per misurare download, upload e ping reale.")
+                            Text(L10n.tr("detail.network.explain"))
                                 .font(.caption)
                                 .foregroundStyle(.white.opacity(0.75))
                                 .fixedSize(horizontal: false, vertical: true)
-                            Button("Avvia Test di velocità") {
+                            Button(L10n.tr("detail.network.start")) {
                                 telemetryStore.startSpeedTest()
                             }
                             .buttonStyle(.plain)
@@ -659,15 +667,15 @@ struct OverlaySectionDetailView: View {
                             .foregroundStyle(MacSweepPalette.actionCyan)
 
                         case .running:
-                            Text("Misurazione...")
+                            Text(L10n.tr("detail.network.measuring"))
                                 .font(.subheadline)
                                 .fontWeight(.bold)
                                 .foregroundStyle(MacSweepPalette.actionCyan)
-                            Text("Test di banda e reattività in corso con Apple networkQuality.")
+                            Text(L10n.tr("detail.network.running"))
                                 .font(.caption)
                                 .foregroundStyle(.white.opacity(0.75))
                                 .fixedSize(horizontal: false, vertical: true)
-                            Button("Annulla") {
+                            Button(L10n.tr("common.cancel")) {
                                 telemetryStore.cancelSpeedTest()
                             }
                             .buttonStyle(.plain)
@@ -689,7 +697,7 @@ struct OverlaySectionDetailView: View {
                                 .foregroundStyle(MacSweepPalette.actionCyan)
                                 .monospacedDigit()
 
-                            Text("Adatto per:")
+                            Text(L10n.tr("detail.network.suitableFor"))
                                 .font(.caption2)
                                 .foregroundStyle(.white.opacity(0.75))
 
@@ -706,7 +714,7 @@ struct OverlaySectionDetailView: View {
                             }
 
                         case .failed(let message):
-                            Text("Test fallito")
+                            Text(L10n.tr("detail.network.failed"))
                                 .font(.subheadline)
                                 .fontWeight(.bold)
                                 .foregroundStyle(MacSweepPalette.amberWarning)
@@ -714,7 +722,7 @@ struct OverlaySectionDetailView: View {
                                 .font(.caption)
                                 .foregroundStyle(.white.opacity(0.75))
                                 .lineLimit(3)
-                            Button("Riprova") {
+                            Button(L10n.tr("common.retry")) {
                                 telemetryStore.startSpeedTest()
                             }
                             .buttonStyle(.plain)
@@ -738,7 +746,7 @@ struct OverlaySectionDetailView: View {
         return VStack(alignment: .leading, spacing: 14) {
             if bluetooth.isEmpty && usb.isEmpty {
                 DetailGlassCard {
-                    Text("Nessun dispositivo Bluetooth o USB esterno rilevato al momento.")
+                    Text(L10n.tr("detail.devices.none"))
                         .font(.caption)
                         .foregroundStyle(.white.opacity(0.70))
                 }
@@ -784,7 +792,7 @@ struct OverlaySectionDetailView: View {
                                                     .font(.system(size: 11, weight: .semibold))
                                                     .foregroundStyle(.white)
                                             )
-                                        Text("Batteria: nessun dato")
+                                        Text(L10n.tr("detail.devices.noBatteryData"))
                                             .font(.caption2)
                                             .foregroundStyle(.white.opacity(0.68))
                                             .lineLimit(2)
@@ -837,13 +845,13 @@ struct OverlaySectionDetailView: View {
             }
 
             VStack(alignment: .leading, spacing: 8) {
-                Text("Unità esterne")
+                Text(L10n.tr("detail.devices.externalDrives"))
                     .font(.subheadline)
                     .fontWeight(.semibold)
                     .foregroundStyle(.white)
 
                 if volumes.isEmpty {
-                    Text("Quando sono collegati, i dispositivi di archiviazione esterni appaiono qui.")
+                    Text(L10n.tr("detail.devices.externalDrivesHint"))
                         .font(.caption)
                         .foregroundStyle(.white.opacity(0.65))
                         .multilineTextAlignment(.center)
@@ -861,7 +869,7 @@ struct OverlaySectionDetailView: View {
                                         .fontWeight(.semibold)
                                         .foregroundStyle(.white)
                                     Spacer()
-                                    Button("Espelli") {
+                                    Button(L10n.tr("detail.devices.eject")) {
                                         telemetryStore.ejectVolume(mountPath: vol.mountPath)
                                     }
                                     .buttonStyle(.plain)
@@ -883,7 +891,9 @@ struct OverlaySectionDetailView: View {
                                 .frame(height: 5)
 
                                 Text(
-                                    "Disponibili \(MacSweepFormatters.fileBytes(vol.freeBytes)) di \(MacSweepFormatters.fileBytes(vol.totalBytes))"
+                                    L10n.tr(
+                                        "detail.devices.volumeSpace", "\(MacSweepFormatters.fileBytes(vol.freeBytes))",
+                                        "\(MacSweepFormatters.fileBytes(vol.totalBytes))")
                                 )
                                 .font(.caption2)
                                 .foregroundStyle(.white.opacity(0.70))
@@ -918,27 +928,27 @@ struct OverlaySectionDetailView: View {
 
     /// Returns the Italian battery status heading for the Battery detail view.
     private func batteryHeadlineText(_ battery: BatteryMetrics?) -> String {
-        guard let battery else { return "Stato batteria: —" }
-        guard battery.present else { return "Mac desktop / AC" }
-        if battery.state == .charged { return "Completamente carica" }
+        guard let battery else { return L10n.tr("popover.battery.unknown") }
+        guard battery.present else { return L10n.tr("detail.battery.desktop") }
+        if battery.state == .charged { return L10n.tr("common.fullyCharged") }
         return MacSweepFormatters.batteryStateLabel(battery.state)
     }
 
     /// Returns a contextual subtitle explaining current AC adapter or battery runtime state.
     private func batterySourceSubtitle(_ battery: BatteryMetrics?) -> String {
         guard let battery, battery.present else {
-            return "Alimentazione esterna"
+            return L10n.tr("detail.battery.externalPower")
         }
         switch battery.state {
         case .discharging:
             if let eta = MacSweepFormatters.durationMinutes(battery.timeRemainingMins) {
-                return "Uso batteria (\(eta) stimati)"
+                return L10n.tr("detail.battery.onBatteryEta", "\(eta)")
             }
-            return "Alimentazione a batteria"
+            return L10n.tr("detail.battery.onBattery")
         case .charging, .charged, .acPower:
-            return "Stai utilizzando un alimentatore"
+            return L10n.tr("detail.battery.onAdapter")
         case .unknown:
-            return "Monitoraggio alimentazione"
+            return L10n.tr("detail.battery.monitoring")
         }
     }
 
@@ -955,7 +965,7 @@ struct OverlaySectionDetailView: View {
             parts.append("\(Int(tx.rounded())) Mbps link")
         }
         if parts.isEmpty {
-            return (wifi?.isConnected ?? true) ? "Connessione Wi-Fi" : "Rete locale"
+            return (wifi?.isConnected ?? true) ? L10n.tr("detail.wifi.connection") : L10n.tr("detail.wifi.lan")
         }
         return parts.joined(separator: " · ")
     }
@@ -966,7 +976,7 @@ struct OverlaySectionDetailView: View {
         if mbps >= 100 {
             return "\(Int(mbps.rounded()))"
         }
-        return String(format: "%.1f", mbps)
+        return String(format: "%.1f", locale: L10n.locale, mbps)
     }
 
     /// Maps the speed test lifecycle state to a normalized gauge progress fraction.
@@ -987,7 +997,7 @@ struct OverlaySectionDetailView: View {
                 Image(systemName: "play.fill")
                     .font(.system(size: 16))
                     .foregroundStyle(MacSweepPalette.actionCyan)
-                Text("Inizia")
+                Text(L10n.tr("detail.speed.start"))
                     .font(.caption2)
                     .fontWeight(.semibold)
                     .foregroundStyle(.white)
@@ -997,7 +1007,7 @@ struct OverlaySectionDetailView: View {
                 ProgressView()
                     .controlSize(.small)
                     .tint(MacSweepPalette.actionCyan)
-                Text("Test...")
+                Text(L10n.tr("detail.speed.testing"))
                     .font(.caption2)
                     .foregroundStyle(.white.opacity(0.8))
             }
@@ -1006,7 +1016,7 @@ struct OverlaySectionDetailView: View {
                 Image(systemName: "checkmark.circle")
                     .font(.system(size: 20))
                     .foregroundStyle(MacSweepPalette.mintGood)
-                Text("Fine")
+                Text(L10n.tr("common.done"))
                     .font(.caption2)
                     .fontWeight(.semibold)
                     .foregroundStyle(.white)
@@ -1016,7 +1026,7 @@ struct OverlaySectionDetailView: View {
                 Image(systemName: "arrow.clockwise")
                     .font(.system(size: 16))
                     .foregroundStyle(MacSweepPalette.amberWarning)
-                Text("Riprova")
+                Text(L10n.tr("common.retry"))
                     .font(.caption2)
                     .foregroundStyle(.white)
             }
@@ -1252,22 +1262,22 @@ private struct TopResourceAppsList: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Maggiori consumatori di risorse")
+            Text(L10n.tr("detail.processes.title"))
                 .font(.subheadline)
                 .fontWeight(.semibold)
                 .foregroundStyle(.white)
 
             HStack {
-                Text("Nome processo")
+                Text(L10n.tr("detail.processes.name"))
                 Spacer()
-                Text("Utilizzo")
+                Text(L10n.tr("detail.processes.usage"))
                     .padding(.trailing, 34)
             }
             .font(.caption2)
             .foregroundStyle(.white.opacity(0.60))
 
             if apps.isEmpty {
-                Text("Campionamento applicazioni in corso...")
+                Text(L10n.tr("detail.processes.sampling"))
                     .font(.caption)
                     .foregroundStyle(.white.opacity(0.65))
                     .padding(.vertical, 8)
@@ -1286,7 +1296,7 @@ private struct TopResourceAppsList: View {
                                 .foregroundStyle(metricColor(app))
                                 .monospacedDigit()
                             if app.canTerminate {
-                                Button("Esci") {
+                                Button(L10n.tr("detail.processes.quit")) {
                                     onTerminate(app.pid)
                                 }
                                 .buttonStyle(.plain)
@@ -1327,7 +1337,7 @@ private struct TopResourceAppsList: View {
         case .memory:
             return MacSweepFormatters.memoryBytes(app.memoryBytes)
         case .cpu:
-            return String(format: "%.1f%%", app.cpuPercent)
+            return String(format: "%.1f%%", locale: L10n.locale, app.cpuPercent)
         }
     }
 

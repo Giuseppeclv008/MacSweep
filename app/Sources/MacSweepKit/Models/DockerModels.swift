@@ -14,15 +14,15 @@ public enum DockerResourceKind: String, CaseIterable, Identifiable, Sendable, Ha
     public var title: String {
         switch self {
         case .stoppedContainers:
-            return "Container inattivi"
+            return L10n.tr("docker.cat.containers.title")
         case .unusedImages:
-            return "Immagini inutilizzate"
+            return L10n.tr("docker.cat.images.title")
         case .buildCache:
-            return "Build cache"
+            return L10n.tr("docker.cat.buildCache.title")
         case .unusedNetworks:
-            return "Reti inutilizzate"
+            return L10n.tr("docker.cat.networks.title")
         case .unusedVolumes:
-            return "Volumi inutilizzati"
+            return L10n.tr("docker.cat.volumes.title")
         }
     }
 
@@ -30,15 +30,15 @@ public enum DockerResourceKind: String, CaseIterable, Identifiable, Sendable, Ha
     public var subtitle: String {
         switch self {
         case .stoppedContainers:
-            return "Container arrestati o usciti che occupano spazio su disco."
+            return L10n.tr("docker.cat.containers.body")
         case .unusedImages:
-            return "Immagini dangling e immagini non usate da alcun container esistente."
+            return L10n.tr("docker.cat.images.body")
         case .buildCache:
-            return "Cache dei layer di compilazione BuildKit non più necessaria."
+            return L10n.tr("docker.cat.buildCache.body")
         case .unusedNetworks:
-            return "Reti bridge/overlay personalizzate non collegate ad alcun container."
+            return L10n.tr("docker.cat.networks.body")
         case .unusedVolumes:
-            return "Volumi locali scollegati (attenzione: possono contenere dati persistenti di database o app)."
+            return L10n.tr("docker.cat.volumes.body")
         }
     }
 

@@ -10,6 +10,42 @@ file only covers **what is currently in flight, what is verified, and what is st
 
 ---
 
+## 0. In Flight (2026-12-08)
+
+| Work | Branch | State |
+| --- | --- | --- |
+| Update relaunch blocked by an open sheet | `fix/update-relaunch-sheet` | PR #35, merged |
+| Settings layout and button styles (#18) | `fix/settings-sheet-layout` | PR #36 |
+| i18n and agent rules (#29) | `feat/i18n` (stacked on #36) | this branch |
+| Redesign (#19) | not started | plan in `docs/superpowers/plans/2026-12-08-3-redesign.md` |
+
+A development build from `scripts/build-app.sh` reports version `0.1.0`, so the in-app updater offers
+the latest release; installing it replaces the development build.
+
+### Deferred review findings (to fix later)
+
+Settings and buttons (#18):
+- The width test builds Settings without `updateStore`, so the update section and long messages are untested.
+- A long update status is squeezed into a narrow column next to the check button.
+- `Kind`, `MacSweepButtonStyle.init` and `SettingsPresentation.width` lack `///` comments.
+- `ViewThatFits` builds the Settings content twice; adding `@State` inside it would reset on switch.
+
+i18n (#29):
+- English plurals are wrong for a count of 1 ("1 items"); Italian too. Needs one/other keys or `.stringsdict`.
+- English wording: `security.loginItems.help`, `detail.devices.volumeSpace`, `update.notInstalled`, `popover.tip.fast.body`, inconsistent title case.
+- Inline Settings scrolls back to the top after a language change.
+- An open detail panel would not rebuild on a language change (`OverlayDetailPanelController.sync` keys on section only).
+- Stored messages keep the old language until refreshed; "System" is resolved only at launch or on change.
+- Stale "Italian" / "N/D" wording in `MacSweepFormatters.swift` doc comments.
+- Tests asserting Italian rely on the default instead of `L10n.$languageOverride`.
+- `local-llm.py translate` does not flag English values whose Italian source changed.
+- Not localized: "Bluetooth Device" fallback, severity labels, Rust finding titles and warnings, `item.status.rawValue`.
+
+Updates:
+- If quitting fails for another reason, the install helper times out silently and the button just reappears.
+
+---
+
 ## 1. What This Branch Delivers
 
 Hybrid post-quantum release signing, plus the Sonar coverage pipeline added on top of it.

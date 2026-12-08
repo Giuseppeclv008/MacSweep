@@ -330,12 +330,12 @@ public struct GitHubAppUpdateProvider: AppUpdateProvider, Sendable {
         let normalized = bundleURL.standardizedFileURL
         guard normalized.pathExtension.lowercased() == "app" else {
             throw AppUpdateError.unwritableInstallLocation(
-                "MacSweep non è in esecuzione da un pacchetto .app sostituibile. Scarica l'aggiornamento da GitHub."
+                L10n.tr("update.install.notBundle")
             )
         }
         guard !normalized.path.contains("/AppTranslocation/") else {
             throw AppUpdateError.unwritableInstallLocation(
-                "App in esecuzione con App Translocation (sola lettura). Sposta MacSweep.app in Applicazioni o scarica da GitHub."
+                L10n.tr("update.install.translocated")
             )
         }
 
@@ -345,14 +345,14 @@ public struct GitHubAppUpdateProvider: AppUpdateProvider, Sendable {
             volValues.volumeIsReadOnly == true
         {
             throw AppUpdateError.unwritableInstallLocation(
-                "Il volume di installazione è in sola lettura. Scarica l'aggiornamento da GitHub."
+                L10n.tr("update.install.readOnlyVolume")
             )
         }
         if let parentValues = try? parentDir.resourceValues(forKeys: [.volumeIsReadOnlyKey]),
             parentValues.volumeIsReadOnly == true
         {
             throw AppUpdateError.unwritableInstallLocation(
-                "La cartella di destinazione è su un volume in sola lettura. Scarica da GitHub."
+                L10n.tr("update.install.readOnlyFolder")
             )
         }
 
@@ -361,7 +361,7 @@ public struct GitHubAppUpdateProvider: AppUpdateProvider, Sendable {
             fm.isWritableFile(atPath: parentDir.path)
         else {
             throw AppUpdateError.unwritableInstallLocation(
-                "Permessi di scrittura insufficienti su \(parentDir.path). Scarica manualmente l'aggiornamento da GitHub."
+                L10n.tr("update.install.noPermission", "\(parentDir.path)")
             )
         }
     }
@@ -458,7 +458,7 @@ public struct GitHubAppUpdateProvider: AppUpdateProvider, Sendable {
         }
 
         guard verification.valid else {
-            let reason = verification.reason ?? "firma ibrida Ed25519 + ML-DSA-65 non valida"
+            let reason = verification.reason ?? L10n.tr("update.error.hybridInvalid")
             throw AppUpdateError.signatureVerificationFailed(reason)
         }
 
@@ -545,7 +545,7 @@ public struct GitHubAppUpdateProvider: AppUpdateProvider, Sendable {
             )
             guard status.exitCode == 0 else {
                 throw AppUpdateError.extractionFailed(
-                    status.stderr.isEmpty ? "ditto ha restituito codice \(status.exitCode)" : status.stderr
+                    status.stderr.isEmpty ? L10n.tr("update.error.ditto", "\(status.exitCode)") : status.stderr
                 )
             }
         } else if ext == "dmg" {
@@ -557,7 +557,7 @@ public struct GitHubAppUpdateProvider: AppUpdateProvider, Sendable {
             )
             guard attach.exitCode == 0 else {
                 throw AppUpdateError.extractionFailed(
-                    attach.stderr.isEmpty ? "hdiutil attach fallito (\(attach.exitCode))" : attach.stderr
+                    attach.stderr.isEmpty ? L10n.tr("update.error.hdiutil", "\(attach.exitCode)") : attach.stderr
                 )
             }
             defer {
@@ -575,7 +575,7 @@ public struct GitHubAppUpdateProvider: AppUpdateProvider, Sendable {
             )
             guard copyResult.exitCode == 0 else {
                 throw AppUpdateError.extractionFailed(
-                    copyResult.stderr.isEmpty ? "copia dal DMG fallita" : copyResult.stderr
+                    copyResult.stderr.isEmpty ? L10n.tr("update.error.dmgCopy") : copyResult.stderr
                 )
             }
         } else {
@@ -605,7 +605,7 @@ public struct GitHubAppUpdateProvider: AppUpdateProvider, Sendable {
                 return app
             }
         }
-        throw AppUpdateError.invalidBundle("MacSweep.app non trovata nell'archivio")
+        throw AppUpdateError.invalidBundle(L10n.tr("update.error.appNotFound"))
     }
 
     /// Validates `Info.plist` metadata, optional bundle identifier equality, and `codesign --verify`.
@@ -621,20 +621,20 @@ public struct GitHubAppUpdateProvider: AppUpdateProvider, Sendable {
             let plistData = try? Data(contentsOf: infoPlistURL),
             let plist = try? PropertyListSerialization.propertyList(from: plistData, format: nil) as? [String: Any]
         else {
-            throw AppUpdateError.invalidBundle("Info.plist mancante o corrotto")
+            throw AppUpdateError.invalidBundle(L10n.tr("update.error.plist"))
         }
 
         if let expectedBundleIdentifier, !expectedBundleIdentifier.isEmpty {
             let actualID = plist["CFBundleIdentifier"] as? String
             guard actualID == expectedBundleIdentifier else {
-                throw AppUpdateError.invalidBundle("Bundle identifier non corrispondente")
+                throw AppUpdateError.invalidBundle(L10n.tr("update.error.bundleID"))
             }
         }
 
         guard let versionString = plist["CFBundleShortVersionString"] as? String,
             SemanticVersion(parsing: versionString) != nil
         else {
-            throw AppUpdateError.invalidBundle("CFBundleShortVersionString mancante o non valido")
+            throw AppUpdateError.invalidBundle(L10n.tr("update.error.version"))
         }
 
         let codesign = try runProcess(
@@ -643,7 +643,7 @@ public struct GitHubAppUpdateProvider: AppUpdateProvider, Sendable {
         )
         guard codesign.exitCode == 0 else {
             throw AppUpdateError.invalidBundle(
-                codesign.stderr.isEmpty ? "verifica firma digitale fallita" : codesign.stderr
+                codesign.stderr.isEmpty ? L10n.tr("update.error.codesign") : codesign.stderr
             )
         }
     }

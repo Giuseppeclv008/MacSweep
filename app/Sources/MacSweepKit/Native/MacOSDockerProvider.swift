@@ -252,7 +252,7 @@ public struct MacOSDockerProvider: DockerCleanupProvider, Sendable {
             let trimmedError = dfResult.stderr.trimmingCharacters(in: .whitespacesAndNewlines)
             let detail =
                 trimmedError.isEmpty
-                ? "Il demone Docker non ha risposto (codice \(dfResult.exitCode))."
+                ? L10n.tr("docker.error.noResponse", "\(dfResult.exitCode)")
                 : trimmedError
             return DockerDiskUsageSnapshot(
                 availability: .daemonNotRunning(detail: detail),
@@ -286,7 +286,7 @@ public struct MacOSDockerProvider: DockerCleanupProvider, Sendable {
                 kind: kind,
                 succeeded: false,
                 reclaimedBytes: 0,
-                error: "Docker CLI non trovata."
+                error: L10n.tr("docker.error.noCli")
             )
         }
 
@@ -299,7 +299,7 @@ public struct MacOSDockerProvider: DockerCleanupProvider, Sendable {
             let trimmedError = result.stderr.trimmingCharacters(in: .whitespacesAndNewlines)
             let message =
                 trimmedError.isEmpty
-                ? "Comando Docker terminato con errore (\(result.exitCode))."
+                ? L10n.tr("docker.error.command", "\(result.exitCode)")
                 : trimmedError
             return DockerPruneItemResult(
                 kind: kind,

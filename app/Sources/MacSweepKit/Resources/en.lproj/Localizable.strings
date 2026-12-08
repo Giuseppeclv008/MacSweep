@@ -1,0 +1,1214 @@
+/* Title of the Settings panel and tooltip of the gear button */
+"settings.title" = "Settings";
+
+/* Subtitle under the Settings title */
+"settings.subtitle" = "Customize the interface and macOS permissions";
+
+/* Section header: simple or expert interface */
+"settings.mode.section" = "Interface Mode";
+
+/* Section header: macOS privacy permissions */
+"settings.privacy.section" = "Privacy & macOS Permissions";
+
+/* macOS permission "Full Disk Access" */
+"settings.fda.title" = "Full Disk Access";
+
+/* Status of Full Disk Access: granted */
+"settings.fda.active" = "Active";
+
+/* Status of Full Disk Access: not granted */
+"settings.fda.inactive" = "Inactive";
+
+/* Button opening macOS System Settings */
+"settings.fda.open" = "Open System Settings...";
+
+/* Permission row: Wi-Fi network name */
+"settings.wifi.title" = "Wi-Fi Network Name (SSID)";
+
+/* Status: network name is shown */
+"settings.wifi.visible" = "Visible";
+
+/* Status: network name is hidden */
+"settings.wifi.hidden" = "Hidden";
+
+/* Button to grant permission and show the Wi-Fi name */
+"settings.wifi.show" = "Show Wi-Fi name";
+
+/* Button quitting the app */
+"settings.quit" = "Quit MacSweep";
+
+/* Button closing a panel */
+"common.done" = "Done";
+
+/* Section header: app updates */
+"settings.updates.section" = "Updates";
+
+/* Button: check for a new version */
+"settings.updates.check" = "Check for updates";
+
+/* Button: install the update and restart the app */
+"update.installAndRelaunch" = "Install and restart";
+
+/* Button opening the GitHub download page */
+"update.downloadFromGitHub" = "Download from GitHub";
+
+/* Status: periodic update check is on */
+"settings.updates.idle" = "Periodic update check via GitHub Releases is active";
+
+/* Status: checking for updates now */
+"settings.updates.checking" = "Checking for updates on GitHub...";
+
+/* Status: app is current; argument is the time of the check */
+"settings.updates.upToDate" = "MacSweep is up to date (checked at %@)";
+
+/* Status: new version available; argument is the version */
+"settings.updates.available" = "%@ is available on GitHub";
+
+/* Status: downloading version %@ and verifying signature */
+"settings.updates.downloadingSigned" = "Downloading %@ and verifying PQC + SHA-256...";
+
+/* Status: downloading version %@ and verifying checksum */
+"settings.updates.downloading" = "Downloading %@ and verifying SHA-256...";
+
+/* Status: installing version %@ and restarting */
+"settings.updates.installing" = "Installing %@ and restarting...";
+
+/* Name of the simple interface mode */
+"mode.simple.title" = "Simple Mode";
+
+/* Name of the expert interface mode */
+"mode.expert.title" = "Expert Mode";
+
+/* Short label of simple mode in a switch */
+"mode.simple.short" = "Simple";
+
+/* Short label of expert mode in a switch */
+"mode.expert.short" = "Expert";
+
+/* Description of simple mode */
+"mode.simple.subtitle" = "Clear and guided interface for daily use, without technical terms.";
+
+/* Description of expert mode */
+"mode.expert.subtitle" = "Detailed metrics, file paths, dry-run, Docker cleanup, digital signatures, SHA-256, and Login Items.";
+
+/* Overall Mac health: very good */
+"health.good" = "Excellent";
+
+/* Overall Mac health: acceptable */
+"health.fair" = "Fair";
+
+/* Overall Mac health: needs attention */
+"health.attention" = "Attention";
+
+/* Section header: UI language */
+"settings.language.section" = "Language";
+
+/* Language option following macOS */
+"settings.language.system" = "System";
+
+/* Header followed by a health word, e.g. "Mac status: Excellent" */
+"popover.health.title" = "Mac Status:";
+
+/* Free disk space; argument is a size */
+"popover.disk.available" = "Available: %@";
+
+/* Free disk space not yet known */
+"popover.disk.availableUnknown" = "Available: —";
+
+/* macOS purgeable space and used disk space; arguments are sizes */
+"popover.disk.purgeableUsed" = "Purgeable: %1$@ · Used %2$@";
+
+/* Button: free up space (verb) */
+"common.freeUpDisk" = "Free Up";
+
+/* Card title: RAM */
+"common.memory" = "Memory";
+
+/* Memory pressure percentage */
+"popover.memory.pressure" = "Pressure: %@%%";
+
+/* Memory pressure not yet known */
+"popover.memory.pressureUnknown" = "Pressure: —";
+
+/* RAM used / total and swap used */
+"popover.memory.summary" = "%1$@ / %2$@ · Swap %3$@";
+
+/* Card title */
+"common.battery" = "Battery";
+
+/* Number of battery charge cycles */
+"popover.battery.cycles" = "%@ cycles";
+
+/* Battery health, cycle count and watts */
+"popover.battery.summary" = "Health %1$@ · %2$@ · %3$@";
+
+/* CPU usage percentage */
+"popover.cpu.usage" = "Usage: %@";
+
+/* CPU usage not yet known */
+"popover.cpu.usageUnknown" = "Usage: —";
+
+/* CPU time share: user and system */
+"popover.cpu.split" = "User %1$@ · Sys %2$@";
+
+/* Button starting a network speed test */
+"common.speedTest" = "Speed test";
+
+/* Status while the speed test runs */
+"popover.speedTest.running" = "Testing...";
+
+/* Button cancelling an operation */
+"common.cancel" = "Cancel";
+
+/* Network latency in milliseconds */
+"popover.speedTest.ping" = "Ping %@ ms";
+
+/* Latency text and responsiveness in RPM */
+"popover.speedTest.pingRpm" = "%1$@ · %2$@ RPM";
+
+/* Button running the speed test again */
+"popover.speedTest.repeat" = "Repeat test";
+
+/* Button: try again */
+"common.retry" = "Retry";
+
+/* Card title: Bluetooth and USB devices */
+"common.connectedDevices" = "Connected devices";
+
+/* No connected devices */
+"popover.devices.none" = "No devices";
+
+/* Tooltip ejecting an external drive; argument is its name */
+"popover.devices.eject" = "Eject %@";
+
+/* Header of the tip-of-the-day card */
+"popover.tip.title" = "Today's tip";
+
+/* Tip title asking to grant Full Disk Access */
+"popover.tip.fda.title" = "Allow Full Disk Access";
+
+/* Tip text explaining why to grant Full Disk Access */
+"popover.tip.fda.body" = "Let MacSweep find much more junk on your Mac by allowing Full Disk Access in System Settings.";
+
+/* Button of that tip */
+"popover.tip.fda.action" = "Grant access...";
+
+/* Tip title; argument is the number of security warnings */
+"popover.tip.security.title" = "Check %@ security warnings";
+
+/* Tip text about suspicious startup items or files */
+"popover.tip.security.body" = "MacSweep has detected suspicious startup items or files that merit a review.";
+
+/* Button: review now */
+"popover.tip.security.action" = "Review now...";
+
+/* Tip title: keep your Mac fast */
+"popover.tip.fast.title" = "Keep your Mac fast";
+
+/* Tip text: run a quick scan, files go to the Trash */
+"popover.tip.fast.body" = "Run a quick scan without a password to safely free up space into the Trash.";
+
+/* Button starting a quick scan */
+"common.quickScan" = "Quick Scan";
+
+/* Button opening the main window */
+"common.openMacSweep" = "Open MacSweep";
+
+/* Tooltip: settings and interface mode */
+"popover.settings.help" = "Settings and interface mode";
+
+/* Battery state not yet known */
+"popover.battery.unknown" = "Battery State: —";
+
+/* Powered by the AC adapter */
+"common.acPower" = "AC Power";
+
+/* Battery fully charged */
+"common.fullyCharged" = "Fully Charged";
+
+/* Tooltip closing the side detail panel */
+"detail.close" = "Close Details";
+
+/* Panel title: network */
+"detail.network.title" = "Network";
+
+/* Inside a donut chart: "of 500 GB / available" on two lines */
+"detail.disk.ofTotalAvailable" = "of %@\navailable";
+
+/* Text asking to grant Full Disk Access for storage details */
+"detail.disk.fdaHint" = "Allow Full Disk Access for a detailed overview of storage contents.";
+
+/* Button granting Full Disk Access */
+"common.allowAccess" = "Allow Access";
+
+/* Text: access granted, a safe scan moving files to Trash can run */
+"detail.disk.fdaActive" = "Full Disk Access is on. You can run a safe scan to the Trash right away.";
+
+/* Label: space macOS can reclaim */
+"detail.disk.purgeable" = "Purgeable";
+
+/* Explanation of purgeable space */
+"detail.disk.purgeableHint" = "Temporary space macOS can reclaim on request.";
+
+/* Link: free up space */
+"detail.disk.freeUp" = "Free up space ↗";
+
+/* Label: free space */
+"common.available" = "Available";
+
+/* Advice when disk space is low */
+"detail.disk.low" = "Low disk space: consider cleaning up unnecessary files.";
+
+/* Text when free space is in the optimal range */
+"detail.disk.ok" = "Free space is within the optimal range for macOS.";
+
+/* Section header: parts of disk usage */
+"detail.disk.components" = "Components";
+
+/* The macOS Trash */
+"common.trash" = "Trash";
+
+/* Text asking Full Disk Access to analyze the Trash */
+"detail.disk.trashNeedsFDA" = "Allow full disk access to analyze Trash contents.";
+
+/* Button: allow access */
+"detail.disk.allowShort" = "Allow";
+
+/* Text: ready to check Trash files and caches safely */
+"detail.disk.trashReady" = "Ready to safely check user Trash and caches.";
+
+/* Button opening the cleanup screen */
+"detail.disk.openCleanup" = "Open Cleanup";
+
+/* Inside a donut chart: "of 16 GB / available" on two lines */
+"detail.memory.ofTotalAvailable" = "of %@\navailable";
+
+/* macOS memory category "Active" */
+"detail.memory.active" = "Active";
+
+/* macOS memory category "Wired" memory */
+"detail.memory.wired" = "Wired";
+
+/* macOS memory category "Compressed" */
+"detail.memory.compressed" = "Compressed";
+
+/* macOS "Memory Pressure", short label */
+"detail.memory.pressure" = "Pressure";
+
+/* Advice: close apps to reduce RAM pressure */
+"detail.memory.pressureHigh" = "Consider closing non-essential apps to reduce RAM stress.";
+
+/* Text: memory is handling processes smoothly */
+"detail.memory.pressureOk" = "Mac's memory is handling current processes smoothly.";
+
+/* Link: refresh */
+"detail.refresh" = "Refresh ↗";
+
+/* macOS swap file */
+"detail.memory.swap" = "Swap File";
+
+/* Explanation of the swap file */
+"detail.memory.swapHint" = "Disk space used by macOS when physical memory is under load.";
+
+/* Link opening the main window */
+"detail.openMacSweepLink" = "Open MacSweep ↗";
+
+/* Label after a number: charge cycles */
+"detail.battery.cycles" = "charge cycles";
+
+/* Label: condition */
+"common.status" = "Status";
+
+/* Battery maximum capacity is in good condition */
+"detail.battery.healthGood" = "Battery maximum capacity is in good condition.";
+
+/* Battery capacity shows wear compared to factory value */
+"detail.battery.healthWorn" = "Battery capacity shows wear compared to factory value.";
+
+/* Only Macs with a built-in battery report battery health */
+"detail.battery.noBattery" = "Battery health available only on Macs with a built-in battery.";
+
+/* Label: temperature */
+"common.temperature" = "Temperature";
+
+/* Label: electrical power in watts */
+"detail.battery.power" = "Power";
+
+/* Warning: battery temperature high */
+"detail.battery.hot" = "High battery temperature: avoid surfaces that retain heat.";
+
+/* Temperature is within normal operating range */
+"detail.battery.tempOk" = "Temperature is within normal operating range.";
+
+/* Title: CPU usage */
+"detail.cpu.usage" = "CPU Usage";
+
+/* CPU share used by user processes */
+"detail.cpu.user" = "User";
+
+/* CPU share used by the system */
+"detail.cpu.system" = "System";
+
+/* CPU idle share */
+"detail.cpu.idle" = "Idle";
+
+/* Warning: high thermal load on Apple Silicon sensors */
+"detail.cpu.hot" = "High thermal load detected on Apple Silicon sensors.";
+
+/* Core temperature normal; argument is number of sensors */
+"detail.cpu.tempOk" = "Core temperature normal (%@ sensors).";
+
+/* Thermal sensors not exposed on this Mac */
+"detail.cpu.noSensors" = "Thermal sensors not exposed on this configuration.";
+
+/* Header of a history chart: trend */
+"detail.cpu.trend" = "Trend";
+
+/* Text asking location permission to show the Wi-Fi name */
+"detail.wifi.locationHint" = "Allow location services to show the Wi-Fi network name (SSID) in the overlay.";
+
+/* Label: download speed */
+"detail.network.download" = "Download";
+
+/* Label: upload speed */
+"detail.network.upload" = "Upload";
+
+/* Section header: connection test */
+"detail.network.test" = "Connection test";
+
+/* Status: ready to test */
+"detail.network.ready" = "Ready to test";
+
+/* Explanation: uses the native macOS networkQuality tool */
+"detail.network.explain" = "Use the native macOS networkQuality tool to measure real download, upload, and ping speeds.";
+
+/* Button starting the speed test */
+"detail.network.start" = "Start Speed Test";
+
+/* Status: measuring */
+"detail.network.measuring" = "Measuring...";
+
+/* Status text while bandwidth and responsiveness are tested */
+"detail.network.running" = "Bandwidth and responsiveness test in progress with Apple's networkQuality.";
+
+/* Header: this connection is suitable for */
+"detail.network.suitableFor" = "Suitable for:";
+
+/* Status: test failed */
+"detail.network.failed" = "Test failed";
+
+/* No Bluetooth or external USB devices detected */
+"detail.devices.none" = "No Bluetooth or external USB devices detected at the moment.";
+
+/* Device reports no battery level */
+"detail.devices.noBatteryData" = "Battery: no data";
+
+/* Section header: external drives */
+"detail.devices.externalDrives" = "External Drives";
+
+/* Explanation: external storage appears here when connected */
+"detail.devices.externalDrivesHint" = "When connected, external storage devices appear here.";
+
+/* Button ejecting a drive */
+"detail.devices.eject" = "Eject";
+
+/* Free space of total space on a drive */
+"detail.devices.volumeSpace" = "%1$@ available of %2$@";
+
+/* Desktop Mac on AC power */
+"detail.battery.desktop" = "Desktop Mac / AC";
+
+/* Powered externally */
+"detail.battery.externalPower" = "External power";
+
+/* Running on battery; argument is the estimated time left */
+"detail.battery.onBatteryEta" = "On battery (%@ estimated)";
+
+/* Running on battery */
+"detail.battery.onBattery" = "On battery";
+
+/* You are using a power adapter */
+"detail.battery.onAdapter" = "You are using a power adapter";
+
+/* Power monitoring */
+"detail.battery.monitoring" = "Power monitoring";
+
+/* Wi-Fi connection */
+"detail.wifi.connection" = "Wi-Fi connection";
+
+/* Local network */
+"detail.wifi.lan" = "Local network";
+
+/* Short button: start */
+"detail.speed.start" = "Start";
+
+/* Short status: testing */
+"detail.speed.testing" = "Testing...";
+
+/* Header: apps using most resources */
+"detail.processes.title" = "Top resource consumers";
+
+/* Table column: process name */
+"detail.processes.name" = "Process name";
+
+/* Table column: usage */
+"detail.processes.usage" = "Usage";
+
+/* Status: sampling running apps */
+"detail.processes.sampling" = "Sampling running apps...";
+
+/* Button quitting an application */
+"detail.processes.quit" = "Quit";
+
+/* Tab: file cleanup */
+"tab.junk" = "File Cleanup";
+
+/* Tab: security check */
+"tab.security" = "Security Check";
+
+/* Tab: temperatures */
+"tab.temperatures" = "Temperatures";
+
+/* Thermal telemetry not configured */
+"main.thermal.unavailable.title" = "Thermal Telemetry Not Configured";
+
+/* Developer message about TelemetryStore for temperatures */
+"main.thermal.unavailable.body" = "Connect TelemetryStore to view component temperatures.";
+
+/* Docker cleanup not configured */
+"main.docker.unavailable.title" = "Docker Cleanup Not Configured";
+
+/* Developer message about DockerCleanupStore */
+"main.docker.unavailable.body" = "Initialize DockerCleanupStore to analyze local Docker resources.";
+
+/* Subtitle: junk file scan and local security check */
+"main.header.expert" = "Junk file scan and local security check";
+
+/* Subtitle: guided cleanup and protection for your Mac */
+"main.header.simple" = "Guided cleanup and protection for your Mac";
+
+/* Number of protected paths skipped */
+"main.header.protectedSkipped" = "%@ Protected Paths Skipped";
+
+/* Tooltip: switch between simple and expert mode */
+"main.header.modeHelp" = "Switch between Simple and Expert Mode";
+
+/* Button: scan the system */
+"main.scanSystem" = "Scan System";
+
+/* Headline: keep your Mac clean and fast */
+"simple.idle.title" = "Keep Your Mac Clean and Fast";
+
+/* Explanation: finds junk, checks security, cleaning moves to Trash protected by Touch ID */
+"simple.idle.body" = "MacSweep finds unneeded temporary files and checks security without asking for a password. Every cleanup moves files to the Trash and is protected by Touch ID.";
+
+/* Button: scan the Mac */
+"simple.idle.scan" = "Scan Mac";
+
+/* Status: safe cleanup running */
+"simple.progress.cleaning" = "Safe Cleanup in Progress...";
+
+/* Status: scanning the Mac */
+"simple.progress.scanning" = "Scanning your Mac...";
+
+/* Items checked and bytes found */
+"simple.progress.counts" = "%1$@ items checked · %2$@ found";
+
+/* Title: scan completed */
+"scan.completed" = "Scan Completed";
+
+/* Here is the summary for your Mac */
+"simple.review.subtitle" = "Here is the summary for your Mac";
+
+/* Card title: space to free */
+"simple.review.space" = "Space to free";
+
+/* Number of safe items selected */
+"simple.review.selected" = "%@ safe items selected";
+
+/* Card title: Mac security */
+"simple.review.security" = "Mac Security";
+
+/* Number of warnings */
+"simple.review.warnings" = "%@ warnings";
+
+/* Everything is safe */
+"simple.review.allSafe" = "Everything is safe";
+
+/* Suspicious items to check */
+"simple.review.suspicious" = "Suspicious items to check";
+
+/* Number of checks performed */
+"simple.review.checks" = "%@ checks performed";
+
+/* Card title: file protection */
+"simple.review.protection" = "File Protection";
+
+/* Value: files go to Trash, plus a confirmation */
+"simple.review.trashAndConfirm" = "Trash + Confirm";
+
+/* Value: files are moved to the Trash */
+"simple.review.inTrash" = "In Trash";
+
+/* Requires Touch ID or password */
+"simple.review.needsAuth" = "Requires Touch ID or password";
+
+/* Button: clean safely; argument is a size */
+"simple.review.clean" = "Clean safely (%@)";
+
+/* Button: switch to Expert Mode for details */
+"simple.review.details" = "Switch to Expert Mode for details";
+
+/* Cleanup completed, argument freed size */
+"clean.completedFreed" = "Cleanup completed: %@ freed";
+
+/* Number of items moved safely */
+"simple.summary.moved" = "%@ items moved safely.";
+
+/* Button: new scan */
+"simple.summary.newScan" = "New scan";
+
+/* Button: switch to Expert Mode */
+"simple.summary.expert" = "Switch to Expert Mode";
+
+/* Operation not completed */
+"simple.error.title" = "Operation not completed";
+
+/* Button: retry the scan */
+"simple.error.retry" = "Retry scan";
+
+/* Full Disk Access not enabled */
+"main.fda.title" = "Full Disk Access not enabled";
+
+/* Some files protected by macOS will be skipped without Full Disk Access */
+"main.fda.body" = "MacSweep can scan accessible paths, but some macOS-protected files (such as the Trash or protected preferences) will be ignored.";
+
+/* Button: open System Settings */
+"main.fda.open" = "Open System Settings";
+
+/* Number of non-blocking warnings during the scan */
+"main.warnings.count" = "%@ non-blocking warnings during the scan";
+
+/* Cleanup in progress */
+"main.progress.cleaning" = "Cleaning in progress...";
+
+/* Items analyzed and bytes found */
+"main.progress.counts" = "%1$@ items analyzed • %2$@ found";
+
+/* Number of items processed successfully */
+"clean.succeeded" = "%@ items processed successfully.";
+
+/* Number succeeded and number not processed */
+"clean.succeededFailed" = "%1$@ succeeded • %2$@ not processed.";
+
+/* Button: open the cleanup log */
+"clean.openLog" = "Open Cleanup Log";
+
+/* Disclosure: details of unprocessed items (count) */
+"clean.failedDetails" = "Unprocessed item details (%@)";
+
+/* Startup item disabled; argument is file name */
+"main.disable.done" = "Item disabled: %@";
+
+/* launchctl bootout result and whether moved to Trash */
+"main.disable.result" = "Launchctl bootout: %1$@ • Moved to Trash: %2$@";
+
+/* Accessibility label of the tab picker */
+"main.section" = "Section";
+
+/* Number of items and total size */
+"main.junk.totals" = "%1$@ items • %2$@ total";
+
+/* Number of items detected */
+"main.security.totals" = "%@ items detected";
+
+/* CPU temperature and number of sensors */
+"main.thermal.summary" = "%1$@ • %2$@ sensors";
+
+/* Reclaimable space; argument is a size */
+"docker.reclaimable" = "Reclaimable: %@";
+
+/* Ready to scan */
+"junk.empty.ready.title" = "Ready to scan";
+
+/* Run System Scan to find caches, logs, app leftovers and security risks */
+"junk.empty.ready.body" = "Run \"Scan System\" to find caches, logs, app leftovers and possible security risks.";
+
+/* Scan in progress */
+"junk.empty.scanning.title" = "Scan in progress";
+
+/* Searching for junk files */
+"junk.empty.scanning.body" = "Looking for junk files...";
+
+/* No junk files found */
+"junk.empty.none.title" = "No junk files found";
+
+/* No cleanable items in the selected categories */
+"junk.empty.none.body" = "No cleanable items in the selected categories.";
+
+/* Tooltip: deselect the category */
+"junk.category.deselect" = "Deselect category";
+
+/* Tooltip: select the whole category */
+"junk.category.selectAll" = "Select the whole category";
+
+/* Badge: permanent deletion */
+"junk.permanentDelete" = "Permanent deletion";
+
+/* Badge: ambiguous item */
+"junk.ambiguous" = "Ambiguous";
+
+/* Button: reveal in Finder */
+"common.showInFinder" = "Show in Finder";
+
+/* Preview: reclaimable size from N items */
+"dryRun.summary" = "Preview (Dry Run): %1$@ reclaimable from %2$@ items";
+
+/* Number of items rejected by safety checks */
+"dryRun.rejected" = "%@ items rejected by safety checks.";
+
+/* Disclosure: details of rejected items (count) */
+"dryRun.rejectedDetails" = "Details of rejected items (%@)";
+
+/* One High severity security item detected */
+"security.highAlert.one" = "1 High severity security item detected.";
+
+/* N High severity security items detected */
+"security.highAlert.many" = "%@ High severity security items detected.";
+
+/* Button: go to Security Check */
+"security.goToTab" = "Go to Security Check";
+
+/* Number of selected items */
+"junk.bar.selected" = "%@ selected items";
+
+/* Estimated space to free */
+"junk.bar.estimated" = "Estimated space to free: %@";
+
+/* Button: dry run preview */
+"junk.bar.dryRun" = "Dry Run (Preview)";
+
+/* Button: clean selected */
+"junk.bar.clean" = "Clean Selected";
+
+/* Login Items checked */
+"security.loginItems.checked" = "Login Items checked";
+
+/* Button: scan Login Items, requires macOS password */
+"security.loginItems.scan" = "Scan Login Items (requires macOS password)";
+
+/* Runs sfltool dumpbtm, macOS asks the administrator password */
+"security.loginItems.help" = "Runs sfltool dumpbtm: macOS asks the administrator password.";
+
+/* Filter: all (count) */
+"security.filter.all" = "All (%@)";
+
+/* Security check in progress */
+"security.empty.scanning.title" = "Security check in progress";
+
+/* Checking LaunchAgents, LaunchDaemons, quarantine and IOC hashes */
+"security.empty.scanning.body" = "Checking LaunchAgents, LaunchDaemons, quarantine and IOC hashes...";
+
+/* Security check ready */
+"security.empty.ready.title" = "Security check ready";
+
+/* Run System Scan to analyze startup items, quarantined files and hashes, or scan Login Items */
+"security.empty.ready.body" = "Run \"Scan System\" to analyze LaunchAgents, LaunchDaemons, quarantined files and IOC hashes, or use \"Scan Login Items (requires macOS password)\".";
+
+/* No security results */
+"security.empty.none.title" = "No security results";
+
+/* No items match the selected filter */
+"security.empty.none.body" = "No items found for the selected filter.";
+
+/* Local IOC match; argument is malware family */
+"security.finding.ioc" = "Local IOC match: %@";
+
+/* Label: file path */
+"security.finding.path" = "Path";
+
+/* Label: executable file */
+"security.finding.executable" = "Executable";
+
+/* Label: code signature */
+"security.finding.signature" = "Signature";
+
+/* Copied */
+"common.copied" = "Copied";
+
+/* Button: copy path */
+"security.finding.copyPath" = "Copy Path";
+
+/* SHA-256 copied */
+"security.finding.shaCopied" = "SHA-256 Copied";
+
+/* Button: copy SHA-256 */
+"security.finding.copySha" = "Copy SHA-256";
+
+/* Button: disable item */
+"security.finding.disable" = "Disable Item";
+
+/* Confirm permanent deletion of the Trash */
+"confirm.trash.title" = "Confirm permanent deletion from the Trash";
+
+/* Permanent deletion warning */
+"confirm.trash.body" = "You selected %1$@ items from your user Trash (%2$@). These files will be permanently deleted and cannot be recovered. The other selected categories will be moved to the Trash.";
+
+/* macOS will require authentication */
+"confirm.trash.auth" = "After you confirm, macOS will ask for Touch ID or your user password.";
+
+/* Button: delete permanently */
+"confirm.trash.delete" = "Delete Permanently";
+
+/* Disable the startup item? */
+"confirm.disable.title" = "Disable this startup item?";
+
+/* Explains launchctl bootout and moving the plist to Trash */
+"confirm.disable.body" = "MacSweep will run \"launchctl bootout\" to unload the user LaunchAgent and move its plist file to the macOS Trash:";
+
+/* Requires Touch ID or password */
+"confirm.disable.auth" = "This action requires confirmation with Touch ID or your macOS password.";
+
+/* launchctl step ran */
+"main.disable.executed" = "done";
+
+/* launchctl: service was not loaded */
+"main.disable.notActive" = "not loaded";
+
+/* Yes */
+"common.yes" = "yes";
+
+/* No */
+"common.no" = "no";
+
+/* Docker command line tool not found */
+"docker.noCli.title" = "Docker CLI not found";
+
+/* Install a Docker runtime to analyze and clean containers, images and build cache */
+"docker.noCli.body" = "Install Docker Desktop, OrbStack or Rancher Desktop to analyze and clean containers, images and build cache from MacSweep.";
+
+/* Docker daemon not running */
+"docker.daemonDown.title" = "Docker daemon not running";
+
+/* Start your Docker runtime and press Retry; argument is the error detail */
+"docker.daemonDown.body" = "Start Docker Desktop or your local Docker runtime and press Retry.\n\nDetail: %@";
+
+/* Status: analyzing Docker resources */
+"docker.analyzing" = "Analyzing Docker resources...";
+
+/* Used space and reclaimable space */
+"docker.usage" = "Used space: %1$@ • Reclaimable: %2$@";
+
+/* Path of the Docker CLI */
+"docker.cliPath" = "CLI: %@";
+
+/* Button: refresh */
+"common.refresh" = "Refresh";
+
+/* Badge: persistent data */
+"docker.persistentData" = "Persistent data";
+
+/* "of" followed by a total size */
+"docker.ofTotal" = "of %@";
+
+/* Button: select recommended */
+"docker.selectRecommended" = "Select Recommended";
+
+/* Button: deselect all */
+"docker.deselectAll" = "Deselect All";
+
+/* Cleaning status; argument is the resource category */
+"docker.cleaning" = "Cleaning: %@...";
+
+/* Selected size */
+"docker.selected" = "Selected: %@";
+
+/* Button: clean Docker */
+"docker.clean" = "Clean Docker";
+
+/* Docker cleanup finished with reclaimed size */
+"docker.report.title" = "Docker Cleanup Completed: %@ recovered";
+
+/* Number of categories processed successfully */
+"docker.report.allOk" = "%@ Docker categories processed successfully.";
+
+/* Number succeeded and number with errors */
+"docker.report.partial" = "%1$@ succeeded • %2$@ with errors.";
+
+/* Disclosure: error details (count) */
+"docker.report.errors" = "Error Details (%@)";
+
+/* Confirm Docker cleanup */
+"docker.confirm.title" = "Confirm Docker cleanup";
+
+/* Unused resources will be permanently removed */
+"docker.confirm.body" = "Unused Docker resources in %@ selected categories will be permanently removed:";
+
+/* Warning about deleting unused volumes */
+"docker.confirm.volumesWarning" = "Warning: you selected unused volumes. Any persistent data that is not mounted will be deleted irreversibly.";
+
+/* Button: clean including volumes */
+"docker.confirm.withVolumes" = "Clean including volumes";
+
+/* Button: confirm and clean */
+"docker.confirm.clean" = "Confirm and Clean";
+
+/* Number of custom networks found */
+"docker.detail.networks" = "%@ custom networks found";
+
+/* Number of cache entries and active ones */
+"docker.detail.buildCache" = "%1$@ cache entries (%2$@ active)";
+
+/* Unused of total, with active count */
+"docker.detail.unused" = "%1$@ unused of %2$@ total (%3$@ active)";
+
+/* Number of networks */
+"docker.detail.networkCount" = "%@ networks";
+
+/* CPU temperature */
+"thermal.cpu" = "CPU: %@";
+
+/* CPU temperature unavailable */
+"thermal.cpuUnknown" = "CPU: N/A";
+
+/* Average over N CPU core sensors */
+"thermal.cpu.average" = "Average of %@ CPU core sensors";
+
+/* No CPU core sensor detected */
+"thermal.cpu.none" = "No CPU core sensor detected";
+
+/* Peak temperature */
+"thermal.peak" = "Peak: %@";
+
+/* Number of active sensors */
+"thermal.activeSensors" = "%@ active sensors";
+
+/* Filter: all sensors (count) */
+"thermal.filter.all" = "All (%@)";
+
+/* Column label: average */
+"thermal.average" = "Average";
+
+/* No thermal sensor detected */
+"thermal.empty.title" = "No thermal sensor detected";
+
+/* Refresh telemetry to read hardware temperatures */
+"thermal.empty.body" = "Refresh telemetry to read hardware temperatures.";
+
+/* Tooltip: hide the update notification */
+"update.hide" = "Hide update notification";
+
+/* Update available; argument is the version */
+"update.available" = "Update available: %@";
+
+/* Downloading version */
+"update.downloading" = "Downloading MacSweep %@...";
+
+/* Installing version and restarting */
+"update.installing" = "Installing MacSweep %@ and restarting...";
+
+/* Version was not installed automatically */
+"update.notInstalled" = "Automatic installation of version %@ failed";
+
+/* Update check failed */
+"update.checkFailed" = "Update check failed";
+
+/* Current version; verified install with signature and checksum, automatic restart */
+"update.detail.signed" = "Current version %@. Verified install with PQC + SHA-256 signature, automatic restart.";
+
+/* Current version; verified install with checksum, automatic restart */
+"update.detail.checksum" = "Current version %@. SHA-256 verified install with automatic restart.";
+
+/* Current version; open GitHub to download */
+"update.detail.manual" = "Current version %@. Open GitHub to download the release.";
+
+/* Replacing the verified bundle and reopening the app */
+"update.detail.replacing" = "Replacing the verified bundle and reopening the app automatically.";
+
+/* Battery state: charging */
+"battery.charging" = "Charging";
+
+/* Battery state: on battery */
+"battery.discharging" = "On Battery";
+
+/* Battery state: fully charged */
+"battery.charged" = "Fully Charged";
+
+/* Battery state unknown */
+"battery.unknownState" = "Unknown State";
+
+/* Memory pressure level: normal */
+"pressure.normal" = "Normal";
+
+/* Memory pressure level: warning */
+"pressure.warning" = "Warning";
+
+/* Memory pressure level: critical */
+"pressure.critical" = "Critical";
+
+/* Category: developer files */
+"junk.devJunk.title" = "Development Files";
+
+/* Category: user and app caches */
+"junk.userCaches.title" = "User and App Caches";
+
+/* Category: user logs and diagnostics */
+"junk.userLogs.title" = "User Logs and Diagnostics";
+
+/* Category: leftovers of removed apps */
+"junk.appLeftovers.title" = "Removed App Leftovers";
+
+/* Category: large and old files */
+"junk.largeOld.title" = "Large and Old Files";
+
+/* Category: user Trash */
+"junk.userTrash.title" = "User Trash";
+
+/* DerivedData, simulators, package caches and Xcode archives */
+"junk.devJunk.subtitle" = "DerivedData, simulators, package caches, and Xcode archives";
+
+/* App caches that are rebuilt automatically */
+"junk.userCaches.subtitle" = "Automatically rebuilt app caches";
+
+/* App logs and diagnostic reports */
+"junk.userLogs.subtitle" = "App logs and diagnostic reports";
+
+/* Orphaned support folders and preferences */
+"junk.appLeftovers.subtitle" = "Support folders and orphaned preferences";
+
+/* Files over 100 MB not modified for more than 90 days */
+"junk.largeOld.subtitle" = "Files over 100 MB not modified for more than 90 days";
+
+/* Contents of the Trash, permanently deleted */
+"junk.userTrash.subtitle" = "Contents of ~/.Trash (permanent deletion)";
+
+/* Finding kind: quarantined file */
+"finding.quarantined" = "Quarantined File";
+
+/* Finding kind: indicator-of-compromise match */
+"finding.iocMatch" = "IOC Match";
+
+/* Code signature valid */
+"signature.valid" = "Valid signature";
+
+/* Ad-hoc code signature */
+"signature.adHoc" = "Ad-hoc signature";
+
+/* Not signed */
+"signature.unsigned" = "Unsigned";
+
+/* Invalid code signature */
+"signature.invalid" = "Invalid signature";
+
+/* Executable missing */
+"signature.missing" = "Executable missing";
+
+/* Preparing the scan */
+"scan.preparing" = "Preparing scan...";
+
+/* Scan cancelled */
+"scan.cancelled" = "Scan cancelled";
+
+/* Scan failed */
+"scan.failed" = "Scan failed";
+
+/* Scanning: subject */
+"scan.scanning" = "Scanning: %@";
+
+/* Security check: subject */
+"scan.auditing" = "Security check: %@";
+
+/* Thermal group: storage and SSD */
+"sensor.storage" = "Storage / SSD";
+
+/* Thermal group: Wi-Fi and network */
+"sensor.network" = "Wi-Fi / Network";
+
+/* Thermal group: logic board and chassis */
+"sensor.chassis" = "Motherboard and Chassis";
+
+/* Network workload: online gaming */
+"workload.gaming" = "Online Gaming";
+
+/* Network workload: video streaming */
+"workload.video" = "Video Streaming";
+
+/* Network workload: video calls */
+"workload.videoCalls" = "Video Calls";
+
+/* Network workload: music streaming */
+"workload.music" = "Music Streaming";
+
+/* Network workload: audio calls */
+"workload.audioCalls" = "Audio Calls";
+
+/* Network workload: messaging */
+"workload.messaging" = "Messaging";
+
+/* Docker resource: stopped containers */
+"docker.cat.containers.title" = "Stopped Containers";
+
+/* Docker resource: unused images */
+"docker.cat.images.title" = "Unused Images";
+
+/* Docker resource: build cache */
+"docker.cat.buildCache.title" = "Build Cache";
+
+/* Docker resource: unused networks */
+"docker.cat.networks.title" = "Unused Networks";
+
+/* Docker resource: unused volumes */
+"docker.cat.volumes.title" = "Unused Volumes";
+
+/* Stopped or exited containers using disk space */
+"docker.cat.containers.body" = "Stopped or exited containers using disk space.";
+
+/* Dangling images and images not used by any container */
+"docker.cat.images.body" = "Dangling images and images not used by any existing container.";
+
+/* BuildKit layer cache no longer needed */
+"docker.cat.buildCache.body" = "BuildKit layer cache no longer needed.";
+
+/* Custom bridge or overlay networks not attached to containers */
+"docker.cat.networks.body" = "Custom bridge or overlay networks not attached to containers.";
+
+/* Detached local volumes that may contain persistent data */
+"docker.cat.volumes.body" = "Detached local volumes (warning: they may contain persistent database or app data).";
+
+/* GitHub connection unavailable, retry or download manually */
+"update.error.offline" = "GitHub connection unavailable. Retry or download manually.";
+
+/* Cannot contact GitHub: detail */
+"update.error.unreachable" = "Cannot contact GitHub: %@";
+
+/* GitHub API rate limit reached */
+"update.error.rateLimited" = "GitHub API rate limit reached. Try again in a few minutes or download from GitHub.";
+
+/* Invalid response from GitHub Releases */
+"update.error.invalidResponse" = "Invalid response from GitHub Releases.";
+
+/* No compatible arm64 package in the release */
+"update.error.noAsset" = "No compatible arm64 package found in the release.";
+
+/* SHA-256 checksum not available */
+"update.error.noChecksum" = "SHA-256 checksum not available to verify the package.";
+
+/* Hybrid post-quantum signature missing in the release */
+"update.error.noSignature" = "Hybrid post-quantum signature missing from the release (SHA256SUMS.txt.pqc.sig.json).";
+
+/* Signature verification failed: detail */
+"update.error.badSignature" = "Hybrid post-quantum signature verification failed: %@";
+
+/* SHA-256 integrity check failed, file damaged */
+"update.error.badChecksum" = "SHA-256 integrity check failed: file damaged or invalid.";
+
+/* Downloaded bundle invalid: detail */
+"update.error.badBundle" = "Downloaded bundle is invalid: %@";
+
+/* Extracting the update failed: detail */
+"update.error.extraction" = "Extracting the update failed: %@";
+
+/* Cannot start replacing the app: detail */
+"update.error.relaunch" = "Failed to start replacing the app: %@";
+
+/* Downloading and verifying checksum */
+"update.status.downloading" = "Downloading and verifying SHA-256...";
+
+/* Docker unavailable, start the daemon */
+"docker.error.unavailable" = "Docker is not available. Start the Docker daemon and try again.";
+
+/* Touch ID prompt: confirm Docker cleanup */
+"auth.docker.reason" = "Confirm cleaning unused Docker resources with MacSweep.";
+
+/* Authentication cancelled, nothing removed */
+"docker.error.authCancelled" = "Authentication cancelled. No Docker resource was removed.";
+
+/* Cannot start the scan */
+"scan.error.start" = "Failed to start the scan.";
+
+/* Cancelling */
+"scan.cancelling" = "Cancelling...";
+
+/* Confirm permanent deletion of Trash first */
+"scan.error.confirmTrash" = "Confirm the permanent deletion from the Trash first.";
+
+/* Touch ID prompt: authorize cleaning selected files */
+"auth.clean.reason" = "Authorize cleaning the selected files";
+
+/* Only user LaunchAgents can be disabled */
+"security.error.userAgentsOnly" = "Only the user's LaunchAgent items can be disabled.";
+
+/* Touch ID prompt: authorize disabling a startup item */
+"auth.disable.reason" = "Authorize disabling the startup item";
+
+/* Scan failed */
+"scan.error.failed" = "Scan failed.";
+
+/* App not running from a replaceable .app bundle */
+"update.install.notBundle" = "MacSweep is not running from a replaceable .app bundle. Download the update from GitHub.";
+
+/* App Translocation, read only */
+"update.install.translocated" = "App running with App Translocation (read only). Move MacSweep.app to Applications or download from GitHub.";
+
+/* Installation volume is read only */
+"update.install.readOnlyVolume" = "The installation volume is read-only. Download the update from GitHub.";
+
+/* Destination folder is on a read only volume */
+"update.install.readOnlyFolder" = "The destination folder is on a read-only volume. Download from GitHub.";
+
+/* No write permission on folder */
+"update.install.noPermission" = "Insufficient write permissions on %@. Download the update manually from GitHub.";
+
+/* Hybrid signature invalid */
+"update.error.hybridInvalid" = "Hybrid Ed25519 + ML-DSA-65 signature is invalid";
+
+/* ditto returned an error code */
+"update.error.ditto" = "ditto returned code %@";
+
+/* hdiutil attach failed with code */
+"update.error.hdiutil" = "hdiutil attach failed with code %@";
+
+/* Copy from disk image failed */
+"update.error.dmgCopy" = "DMG copy failed";
+
+/* App not found in the archive */
+"update.error.appNotFound" = "MacSweep.app not found in the archive";
+
+/* Info.plist missing or corrupt */
+"update.error.plist" = "Info.plist missing or corrupt";
+
+/* Bundle identifier mismatch */
+"update.error.bundleID" = "Bundle identifier does not match";
+
+/* Version string missing or invalid */
+"update.error.version" = "CFBundleShortVersionString is missing or invalid";
+
+/* Digital signature check failed */
+"update.error.codesign" = "Digital signature check failed";
+
+/* Docker daemon did not respond (code) */
+"docker.error.noResponse" = "The Docker daemon did not respond (code %@).";
+
+/* Docker CLI not found */
+"docker.error.noCli" = "Docker CLI not found.";
+
+/* Docker command ended with error (code) */
+"docker.error.command" = "Docker command failed (%@).";
+
+/* macOS networkQuality tool unavailable */
+"speed.error.unavailable" = "The macOS networkQuality tool is not available.";
+
+/* Speed test failed, check the connection */
+"speed.error.generic" = "Speed test failed. Check your connection.";
+
+/* Speed test failed: detail */
+"speed.error.detail" = "Speed test failed: %@";
+
+/* Speed test result invalid */
+"speed.error.invalid" = "Invalid speed test result.";
+
+/* Value not available */
+"common.notAvailable" = "N/A";
+
+/* Fallback when an operation reports no error message */
+"common.unknownError" = "Unknown error";

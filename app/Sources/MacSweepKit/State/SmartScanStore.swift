@@ -146,7 +146,7 @@ public final class SmartScanStore {
         }
 
         guard scanId > 0 else {
-            errorMessage = "Impossibile avviare la scansione."
+            errorMessage = L10n.tr("scan.error.start")
             phase = .error
             return
         }
@@ -166,7 +166,7 @@ public final class SmartScanStore {
     public func cancelSmartScan() async {
         guard phase == .scanning else { return }
         isCancellationRequested = true
-        progressPhase = "Annullamento..."
+        progressPhase = L10n.tr("scan.cancelling")
         if let scanId = activeScanId {
             await sendCancelOnceIfNeeded(scanId: scanId)
         }
@@ -192,7 +192,7 @@ public final class SmartScanStore {
     public func executeClean(confirmPermanentTrash: Bool) async {
         guard phase != .scanning, phase != .cleaning, !isExecutingClean, !isAuthenticating else { return }
         if hasSelectedUserTrash && !confirmPermanentTrash {
-            errorMessage = "Conferma prima l'eliminazione definitiva del Cestino."
+            errorMessage = L10n.tr("scan.error.confirmTrash")
             return
         }
 
@@ -206,7 +206,7 @@ public final class SmartScanStore {
         }
 
         let authenticated = await authenticator.authenticate(
-            reason: "Autorizza la pulizia dei file selezionati"
+            reason: L10n.tr("auth.clean.reason")
         )
         isAuthenticating = false
         guard authenticated, scanGeneration == capturedGeneration, phase != .scanning else { return }
@@ -236,7 +236,7 @@ public final class SmartScanStore {
         guard phase != .cleaning, !isExecutingClean, !isAuthenticating else { return }
         guard !disablingFindingIDs.contains(finding.id) else { return }
         guard finding.canDisableUserAgent else {
-            errorMessage = "Solo gli elementi LaunchAgent dell'utente possono essere disabilitati."
+            errorMessage = L10n.tr("security.error.userAgentsOnly")
             return
         }
 
@@ -249,7 +249,7 @@ public final class SmartScanStore {
         }
 
         let authenticated = await authenticator.authenticate(
-            reason: "Autorizza la disabilitazione dell'elemento di avvio"
+            reason: L10n.tr("auth.disable.reason")
         )
         isAuthenticating = false
         guard authenticated, scanGeneration == capturedGeneration, phase != .scanning else { return }
@@ -334,7 +334,7 @@ public final class SmartScanStore {
                     return
                 case .failed:
                     await dropActiveScanIfNeeded(scanId: scanId)
-                    errorMessage = poll.warnings.first ?? "Scansione non riuscita."
+                    errorMessage = poll.warnings.first ?? L10n.tr("scan.error.failed")
                     phase = .error
                     return
                 }

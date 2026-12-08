@@ -74,6 +74,27 @@ chmod 755 "$MACOS_DIR/MacSweep"
 cp "$IOC_HASHES_SRC" "$RESOURCES_DIR/ioc-hashes.json"
 cp "$APP_ICON_SRC" "$RESOURCES_DIR/AppIcon.icns"
 
+# UI string tables (SwiftPM resource bundle) read by L10n at runtime.
+L10N_BUNDLE="$BIN_DIR/MacSweep_MacSweepKit.bundle"
+if [[ ! -d "$L10N_BUNDLE" ]]; then
+    echo "error: expected localization bundle not found at $L10N_BUNDLE" >&2
+    exit 1
+fi
+cp -R "$L10N_BUNDLE" "$RESOURCES_DIR/"
+
+# macOS permission prompts follow the system language.
+mkdir -p "$RESOURCES_DIR/it.lproj" "$RESOURCES_DIR/en.lproj"
+cat > "$RESOURCES_DIR/it.lproj/InfoPlist.strings" <<'EOF'
+"NSLocationWhenInUseUsageDescription" = "MacSweep usa la posizione solo se scegli di mostrare il nome della rete Wi-Fi (SSID) nell'overlay.";
+"NSLocationUsageDescription" = "MacSweep usa la posizione solo se scegli di mostrare il nome della rete Wi-Fi (SSID) nell'overlay.";
+"NSBluetoothAlwaysUsageDescription" = "MacSweep usa il Bluetooth solo per mostrare i dispositivi collegati e il loro livello batteria nell'overlay della barra dei menu.";
+EOF
+cat > "$RESOURCES_DIR/en.lproj/InfoPlist.strings" <<'EOF'
+"NSLocationWhenInUseUsageDescription" = "MacSweep uses your location only if you choose to show the Wi-Fi network name (SSID) in the overlay.";
+"NSLocationUsageDescription" = "MacSweep uses your location only if you choose to show the Wi-Fi network name (SSID) in the overlay.";
+"NSBluetoothAlwaysUsageDescription" = "MacSweep uses Bluetooth only to show connected devices and their battery level in the menu bar overlay.";
+EOF
+
 cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -83,6 +104,11 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<EOF
     <string>en</string>
     <key>CFBundleExecutable</key>
     <string>MacSweep</string>
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>it</string>
+        <string>en</string>
+    </array>
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
     <key>CFBundleIdentifier</key>

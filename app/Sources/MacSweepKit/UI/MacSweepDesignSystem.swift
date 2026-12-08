@@ -42,11 +42,11 @@ public enum MacHealthStatus: String, Equatable, Sendable {
     public var label: String {
         switch self {
         case .good:
-            return "Ottimo"
+            return L10n.tr("health.good")
         case .fair:
-            return "Sufficiente"
+            return L10n.tr("health.fair")
         case .attention:
-            return "Attenzione"
+            return L10n.tr("health.attention")
         }
     }
 

@@ -599,14 +599,14 @@ public enum NetworkSpeedTestError: Error, LocalizedError, Sendable, Equatable {
     public var errorDescription: String? {
         switch self {
         case .toolUnavailable:
-            return "Strumento networkQuality di macOS non disponibile."
+            return L10n.tr("speed.error.unavailable")
         case .executionFailed(let detail):
             if detail.isEmpty {
-                return "Test di velocità non riuscito. Verifica la connessione."
+                return L10n.tr("speed.error.generic")
             }
-            return "Test di velocità non riuscito: \(detail)"
+            return L10n.tr("speed.error.detail", "\(detail)")
         case .invalidOutput:
-            return "Risultato del test di velocità non valido."
+            return L10n.tr("speed.error.invalid")
         }
     }
 }

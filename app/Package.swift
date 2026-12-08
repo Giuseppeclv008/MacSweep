@@ -10,6 +10,7 @@ let rustIncludeDir = repoRoot.appendingPathComponent("core/crates/macsweep-ffi/i
 
 let package = Package(
     name: "MacSweep",
+    defaultLocalization: "it",
     platforms: [
         .macOS(.v14)
     ],
@@ -36,6 +37,9 @@ let package = Package(
             name: "MacSweepKit",
             dependencies: ["CMacSweepCore"],
             path: "Sources/MacSweepKit",
+            resources: [
+                .process("Resources")
+            ],
             linkerSettings: [
                 .unsafeFlags(["-L\(rustReleaseDir)", "-lmacsweep_core"]),
                 .linkedFramework("Security"),

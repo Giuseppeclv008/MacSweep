@@ -192,31 +192,31 @@ public enum AppUpdateError: Error, LocalizedError, Sendable, Equatable {
         switch self {
         case .networkUnavailable(let detail):
             if detail.isEmpty {
-                return "Connessione a GitHub non disponibile. Riprova o scarica manualmente."
+                return L10n.tr("update.error.offline")
             }
-            return "Impossibile contattare GitHub: \(detail)"
+            return L10n.tr("update.error.unreachable", "\(detail)")
         case .rateLimited:
-            return "Limite richieste API GitHub raggiunto. Riprova tra qualche minuto o scarica da GitHub."
+            return L10n.tr("update.error.rateLimited")
         case .invalidResponse:
-            return "Risposta non valida dalle GitHub Releases."
+            return L10n.tr("update.error.invalidResponse")
         case .missingAsset:
-            return "Nessun pacchetto arm64 compatibile trovato nella release."
+            return L10n.tr("update.error.noAsset")
         case .missingChecksum:
-            return "Checksum SHA-256 non disponibile per verificare il pacchetto."
+            return L10n.tr("update.error.noChecksum")
         case .missingSignature:
-            return "Firma post-quantum ibrida mancante nella release (SHA256SUMS.txt.pqc.sig.json)."
+            return L10n.tr("update.error.noSignature")
         case .signatureVerificationFailed(let detail):
-            return "Verifica firma post-quantum ibrida non riuscita: \(detail)"
+            return L10n.tr("update.error.badSignature", "\(detail)")
         case .checksumMismatch:
-            return "Verifica integrità SHA-256 non riuscita: file danneggiato o non valido."
+            return L10n.tr("update.error.badChecksum")
         case .unwritableInstallLocation(let detail):
             return detail
         case .invalidBundle(let detail):
-            return "Bundle scaricato non valido: \(detail)"
+            return L10n.tr("update.error.badBundle", "\(detail)")
         case .extractionFailed(let detail):
-            return "Estrazione dell'aggiornamento non riuscita: \(detail)"
+            return L10n.tr("update.error.extraction", "\(detail)")
         case .relaunchFailed(let detail):
-            return "Impossibile avviare la sostituzione dell'app: \(detail)"
+            return L10n.tr("update.error.relaunch", "\(detail)")
         }
     }
 }

@@ -44,6 +44,7 @@ This file provides complete repository context, architectural invariants, safety
 - **`CMacSweepCore`** (`app/Sources/CMacSweepCore/`): C header & modulemap exposing `macsweep_ffi` functions to Swift.
 - **`MacSweepApp`** (`app/Sources/MacSweepApp/MacSweepApp.swift`): `@main` entry point, `AppContainer` composition root, `MenuBarExtra(.window)` + main `Window("MacSweep", id: "main")`, `AppDelegate`, and `WindowPolicyCoordinator` (`.accessory` Dock hiding when no normal window is open).
 - **`MacSweepKit`** (`app/Sources/MacSweepKit/`):
+  - `L10n/` (`L10n.swift`, `AppLanguage.swift`) and `Resources/{it,en}.lproj/Localizable.strings`: localization lookup and string tables.
   - `Bridge/RustBridge.swift`: Async Swift actor/client wrapping C FFI JSON calls (`decodeAndFree` always frees Rust pointers).
   - `Models/UpdateModels.swift`: Update-check DTOs (`UpdateCheckOutcome`, release asset/manifest models, hybrid signature verification results).
   - `Models/CoreModels.swift`: `Sendable`, `Codable` (`snake_case` Rust DTOs + UI domain models such as `NetworkSuitabilityItem`, `RunningAppUsage`, `OverlayDetailSection`).
@@ -66,8 +67,9 @@ This file provides complete repository context, architectural invariants, safety
 - [`scripts/lcov-to-sonar-generic.py`](scripts/lcov-to-sonar-generic.py): Converts an LCOV tracefile into SonarQube's generic coverage XML (used for Swift, which has no native SwiftPM LCOV importer).
 - [`scripts/fuzz.sh`](scripts/fuzz.sh): Runs seedable Rust + Swift fuzz campaigns (`--iters`, `--seed`, `--rust-only`, `--swift-only`).
 - [`scripts/next-version.py`](scripts/next-version.py): Resolves the next `vMAJOR.MINOR.PATCH` release tag from Conventional Commits (`--self-test` runs its unit checks).
+- [`scripts/local-llm.py`](scripts/local-llm.py): Drafts translations, doc comments and summaries with the local Ollama model and validates translation keys and placeholders (`--self-test`).
 - [`scripts/generate-app-icon.swift`](scripts/generate-app-icon.swift): Generates the vector squircle iconset compiled into `resources/AppIcon.icns`.
-- [`scripts/ollama-commit-msg.py`](scripts/ollama-commit-msg.py): Generates Conventional Commit suggestions via local Ollama if running.
+- [`scripts/ollama-commit-msg.py`](scripts/ollama-commit-msg.py): Builds a rule-checked Conventional Commit line with a subject from local Ollama, falling back to file names (`--self-test`).
 
 ---
 
@@ -97,7 +99,7 @@ This file provides complete repository context, architectural invariants, safety
 5. **macOS SwiftUI & `MenuBarExtra` Constraints**:
    - **Fixed `MenuBarExtra(.window)` width**: macOS locks the horizontal width of a `MenuBarExtra(.window)` scene to its initial layout width (`396pt`). Keep `MenuBarPopoverView` fixed at `.frame(width: 396)` and present side-by-side detail panels in a separate detached borderless, non-activating `NSPanel` (`OverlayDetailPanelController`, `canBecomeKey = false`, `acceptsFirstMouse = true`) rather than resizing `MenuBarPopoverView` with a wide `HStack`.
    - **CLT macro workaround**: Preserve the `typealias PopoverState = SwiftUI.State` / `AppState = SwiftUI.State` pattern where used so builds succeed with Apple Command Line Tools (`SwiftUIMacros` plugin constraints).
-   - **UI localization vs code language**: Keep all user-facing UI strings, labels, and tooltips in natural **Italian**, and write all code identifiers, doc comments, and commit messages in **English**. Preserve both **Simple** (`Semplice`) and **Expert** (`Esperto`) modes driven by `AppSettingsStore`.
+   - **UI localization vs code language**: never hardcode user-facing copy. Every string, tooltip, status label, error and auth reason goes through `L10n.tr("area.element")` (see §4.6). Write code identifiers, doc comments, and commit messages in **English**. Preserve both **Simple** (`Semplice`) and **Expert** (`Esperto`) modes driven by `AppSettingsStore`.
 
 ---
 
@@ -131,6 +133,25 @@ This file provides complete repository context, architectural invariants, safety
 5. **Always Update `README.md` & Feature Documentation**:
    - Whenever adding a new feature or changing user-visible behavior, ALWAYS update [`README.md`](README.md) (and any relevant docs) in the same PR.
    - Explicitly indicate **where** each feature is located both in the app UI (e.g. `Menu Bar Overlay`, `Main Window -> Modalità Semplice`, `Main Window -> Modalità Esperto -> <Tab>`) and in the codebase (key Swift/Rust file paths).
+
+6. **Internationalization (mandatory for every change)**:
+   - A new or changed feature MUST update **every** locale in `app/Sources/MacSweepKit/Resources/*.lproj/Localizable.strings` in the same change. Italian (`it`) is the source and fallback; each `it` entry carries a `/* context */` comment that tells a translator what the string means.
+   - The agent making the change writes the translations itself (see §4.7).
+   - Never build copy in `static let` or other cached values: it would not follow a language change. Format numbers and dates with `L10n.locale`.
+   - In tests, scope a language with `L10n.$languageOverride.withValue("en")`; never call `L10n.setLanguage` (suites run in parallel).
+   - `LocalizationTests` fails on differing key sets, differing format specifiers, or hardcoded copy.
+
+7. **Local model (`qwen2.5-coder:3b` via Ollama): commit subjects only**:
+   - Every agent commit takes its message from the local model, used **without manual review** (an accepted trade-off: some subjects will be vague or inaccurate; the code is unaffected):
+
+     ```bash
+     git commit -m "$(python3 scripts/ollama-commit-msg.py --stdout --type fix --scope ui)"
+     ```
+
+   - The agent chooses `--type` (it drives release versioning) and `--scope`. The type is derived from the files only for docs-, test- or CI-only changes. The script validates the subject and falls back to the changed file names when the model's answer fails or Ollama is unavailable.
+   - Everything else (code, translations, doc comments, Pull Request text, summaries, review) is written by the agent: the model's output there cannot be verified automatically. `scripts/local-llm.py` remains available when the owner asks for local drafts, which must then be reviewed.
+
+8. **No AI attribution**: commit messages and Pull Request text carry no AI co-author or session trailers and no reference to an AI assistant or its vendor.
 
 ---
 

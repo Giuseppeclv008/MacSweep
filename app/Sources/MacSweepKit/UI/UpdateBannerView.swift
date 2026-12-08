@@ -61,7 +61,7 @@ public struct UpdateBannerView: View {
                             .foregroundStyle(.white.opacity(0.65))
                     }
                     .buttonStyle(.plain)
-                    .help("Nascondi notifica aggiornamento")
+                    .help(L10n.tr("update.hide"))
                 }
             }
 
@@ -73,7 +73,7 @@ public struct UpdateBannerView: View {
                                 await updateStore.installAvailableUpdate()
                             }
                         } label: {
-                            Label("Aggiorna e riavvia", systemImage: "arrow.down.circle.fill")
+                            Label(L10n.tr("update.installAndRelaunch"), systemImage: "arrow.down.circle.fill")
                                 .font(.caption2)
                                 .fontWeight(.semibold)
                         }
@@ -84,7 +84,7 @@ public struct UpdateBannerView: View {
                     Button {
                         updateStore.openReleasePage()
                     } label: {
-                        Text("Scarica da GitHub")
+                        Text(L10n.tr("update.downloadFromGitHub"))
                             .font(.caption2)
                             .fontWeight(.medium)
                     }
@@ -136,14 +136,14 @@ public struct UpdateBannerView: View {
                             await updateStore.installAvailableUpdate()
                         }
                     } label: {
-                        Label("Aggiorna e riavvia", systemImage: "arrow.down.circle.fill")
+                        Label(L10n.tr("update.installAndRelaunch"), systemImage: "arrow.down.circle.fill")
                             .font(.caption)
                     }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.small)
                 }
 
-                Button("Scarica da GitHub") {
+                Button(L10n.tr("update.downloadFromGitHub")) {
                     updateStore.openReleasePage()
                 }
                 .buttonStyle(.bordered)
@@ -157,7 +157,7 @@ public struct UpdateBannerView: View {
                         .foregroundStyle(.secondary)
                 }
                 .buttonStyle(.plain)
-                .help("Nascondi notifica aggiornamento")
+                .help(L10n.tr("update.hide"))
             }
         }
         .padding(.horizontal, 18)
@@ -197,16 +197,16 @@ public struct UpdateBannerView: View {
     private var headlineText: String {
         switch updateStore.status {
         case .available(let release):
-            return "Aggiornamento disponibile: \(release.version.tagString)"
+            return L10n.tr("update.available", "\(release.version.tagString)")
         case .downloading(let release, _):
-            return "Download di MacSweep \(release.version.tagString)..."
+            return L10n.tr("update.downloading", "\(release.version.tagString)")
         case .installing(let release):
-            return "Installazione di MacSweep \(release.version.tagString) e riavvio..."
+            return L10n.tr("update.installing", "\(release.version.tagString)")
         case .failed(_, let fallback):
             if let fallback {
-                return "Aggiornamento \(fallback.version.tagString) non installato automaticamente"
+                return L10n.tr("update.notInstalled", "\(fallback.version.tagString)")
             }
-            return "Controllo aggiornamenti non riuscito"
+            return L10n.tr("update.checkFailed")
         case .idle, .checking, .upToDate:
             return ""
         }
@@ -218,16 +218,16 @@ public struct UpdateBannerView: View {
             if release.supportsAutomaticInstall {
                 if release.signatureAsset != nil {
                     return
-                        "Versione attuale \(updateStore.currentVersion.tagString). Installazione verificata PQC + SHA-256 con riavvio automatico."
+                        L10n.tr("update.detail.signed", "\(updateStore.currentVersion.tagString)")
                 }
                 return
-                    "Versione attuale \(updateStore.currentVersion.tagString). Installazione verificata SHA-256 con riavvio automatico."
+                    L10n.tr("update.detail.checksum", "\(updateStore.currentVersion.tagString)")
             }
-            return "Versione attuale \(updateStore.currentVersion.tagString). Apri GitHub per scaricare la release."
+            return L10n.tr("update.detail.manual", "\(updateStore.currentVersion.tagString)")
         case .downloading(_, let message):
             return message
         case .installing:
-            return "Sostituzione del pacchetto verificato e riapertura automatica dell'app."
+            return L10n.tr("update.detail.replacing")
         case .failed(let message, _):
             return message
         case .idle, .checking, .upToDate:

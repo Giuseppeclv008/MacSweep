@@ -18,11 +18,11 @@ public enum MainWindowTab: String, CaseIterable, Identifiable, Sendable {
     var title: String {
         switch self {
         case .junk:
-            return "Pulizia File"
+            return L10n.tr("tab.junk")
         case .security:
-            return "Controllo Sicurezza"
+            return L10n.tr("tab.security")
         case .temperatures:
-            return "Temperature"
+            return L10n.tr("tab.temperatures")
         case .docker:
             return "Docker"
         }
@@ -140,10 +140,10 @@ public struct MainWindowView: View {
                             ThermalSensorsView(telemetryStore: telemetryStore)
                         } else {
                             ContentUnavailableView(
-                                "Telemetria termica non configurata",
+                                L10n.tr("main.thermal.unavailable.title"),
                                 systemImage: "thermometer.slash",
                                 description: Text(
-                                    "Collega TelemetryStore per visualizzare le temperature dei componenti.")
+                                    L10n.tr("main.thermal.unavailable.body"))
                             )
                         }
                     case .docker:
@@ -151,10 +151,10 @@ public struct MainWindowView: View {
                             DockerCleanupView(dockerStore: dockerStore)
                         } else {
                             ContentUnavailableView(
-                                "Pulizia Docker non configurata",
+                                L10n.tr("main.docker.unavailable.title"),
                                 systemImage: "shippingbox",
                                 description: Text(
-                                    "Inizializza DockerCleanupStore per analizzare le risorse Docker locali.")
+                                    L10n.tr("main.docker.unavailable.body"))
                             )
                         }
                     }
@@ -165,6 +165,9 @@ public struct MainWindowView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        // Rebuild the content when the language changes; selection state lives on this view.
+        .id(settingsStore.language)
+        .environment(\.locale, L10n.locale)
         .frame(minWidth: 780, minHeight: 560)
         .onAppear {
             onWindowAppear()
@@ -194,6 +197,8 @@ public struct MainWindowView: View {
                     showSettingsSheet = false
                 }
             )
+            .id(settingsStore.language)
+            .environment(\.locale, L10n.locale)
         }
         .sheet(item: $pendingDisableFinding) { finding in
             disableAgentConfirmationSheet(for: finding)
@@ -212,8 +217,8 @@ public struct MainWindowView: View {
                     .fontWeight(.semibold)
                 Text(
                     settingsStore.isExpert
-                        ? "Scansione file superflui e controllo sicurezza locale"
-                        : "Pulizia guidata e protezione per il tuo Mac"
+                        ? L10n.tr("main.header.expert")
+                        : L10n.tr("main.header.simple")
                 )
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -223,7 +228,7 @@ public struct MainWindowView: View {
 
             if settingsStore.isExpert && smartScanStore.permissionDeniedCount > 0 {
                 Label(
-                    "\(smartScanStore.permissionDeniedCount) percorsi protetti ignorati",
+                    L10n.tr("main.header.protectedSkipped", "\(smartScanStore.permissionDeniedCount)"),
                     systemImage: "lock.shield"
                 )
                 .font(.caption)
@@ -237,7 +242,7 @@ public struct MainWindowView: View {
                     .font(.caption)
             }
             .buttonStyle(.bordered)
-            .help("Cambia tra Modalità Semplice e Modalità Esperto")
+            .help(L10n.tr("main.header.modeHelp"))
 
             Button {
                 showSettingsSheet = true
@@ -245,14 +250,14 @@ public struct MainWindowView: View {
                 Image(systemName: "gearshape.fill")
             }
             .buttonStyle(.bordered)
-            .help("Impostazioni")
+            .help(L10n.tr("settings.title"))
 
             Button {
                 Task { @MainActor in
                     await smartScanStore.startSmartScan()
                 }
             } label: {
-                Label("Scansione Sistema", systemImage: "magnifyingglass")
+                Label(L10n.tr("main.scanSystem"), systemImage: "magnifyingglass")
             }
             .buttonStyle(.borderedProminent)
             .disabled(isBusy)
@@ -296,12 +301,12 @@ public struct MainWindowView: View {
             MacSweepBrandIcon(size: 84)
 
             VStack(spacing: 8) {
-                Text("Mantieni il tuo Mac pulito e veloce")
+                Text(L10n.tr("simple.idle.title"))
                     .font(.title2)
                     .fontWeight(.bold)
 
                 Text(
-                    "MacSweep trova file temporanei superflui e controlla la sicurezza senza chiedere password. Ogni pulizia sposta i file nel Cestino ed è protetta da Touch ID."
+                    L10n.tr("simple.idle.body")
                 )
                 .font(.callout)
                 .foregroundStyle(.secondary)
@@ -314,7 +319,7 @@ public struct MainWindowView: View {
                     await smartScanStore.startSmartScan()
                 }
             } label: {
-                Label("Scansiona il Mac", systemImage: "sparkles")
+                Label(L10n.tr("simple.idle.scan"), systemImage: "sparkles")
                     .font(.headline)
                     .padding(.horizontal, 18)
                     .padding(.vertical, 8)
@@ -331,21 +336,23 @@ public struct MainWindowView: View {
 
             Text(
                 smartScanStore.phase == .cleaning
-                    ? "Pulizia sicura in corso..."
-                    : "Scansione del Mac in corso..."
+                    ? L10n.tr("simple.progress.cleaning")
+                    : L10n.tr("simple.progress.scanning")
             )
             .font(.title3)
             .fontWeight(.semibold)
 
             if smartScanStore.phase == .scanning {
                 Text(
-                    "\(smartScanStore.itemsScanned) elementi controllati · \(MacSweepFormatters.fileBytes(smartScanStore.bytesFound)) trovati"
+                    L10n.tr(
+                        "simple.progress.counts", "\(smartScanStore.itemsScanned)",
+                        "\(MacSweepFormatters.fileBytes(smartScanStore.bytesFound))")
                 )
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
 
-                Button("Annulla") {
+                Button(L10n.tr("common.cancel")) {
                     Task { @MainActor in
                         await smartScanStore.cancelSmartScan()
                     }
@@ -372,37 +379,39 @@ public struct MainWindowView: View {
 
         return VStack(spacing: 20) {
             VStack(spacing: 6) {
-                Text("Scansione completata")
+                Text(L10n.tr("scan.completed"))
                     .font(.title2)
                     .fontWeight(.bold)
-                Text("Ecco il riepilogo pronto per il tuo Mac")
+                Text(L10n.tr("simple.review.subtitle"))
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
 
             HStack(spacing: 14) {
                 simpleSummaryStatCard(
-                    title: "Spazio da liberare",
+                    title: L10n.tr("simple.review.space"),
                     value: MacSweepFormatters.fileBytes(selectedBytes),
-                    subtitle: "\(selectedCount) elementi sicuri selezionati",
+                    subtitle: L10n.tr("simple.review.selected", "\(selectedCount)"),
                     symbol: "trash.slash.fill",
                     accent: MacSweepPalette.actionCyan
                 )
 
                 simpleSummaryStatCard(
-                    title: "Sicurezza del Mac",
-                    value: highCount > 0 ? "\(highCount) avvisi" : "Tutto sicuro",
+                    title: L10n.tr("simple.review.security"),
+                    value: highCount > 0
+                        ? L10n.tr("simple.review.warnings", "\(highCount)") : L10n.tr("simple.review.allSafe"),
                     subtitle: highCount > 0
-                        ? "Elementi sospetti da verificare"
-                        : "\(smartScanStore.securityFindings.count) controlli eseguiti",
+                        ? L10n.tr("simple.review.suspicious")
+                        : L10n.tr("simple.review.checks", "\(smartScanStore.securityFindings.count)"),
                     symbol: highCount > 0 ? "exclamationmark.triangle.fill" : "checkmark.shield.fill",
                     accent: highCount > 0 ? MacSweepPalette.amberWarning : MacSweepPalette.mintGood
                 )
 
                 simpleSummaryStatCard(
-                    title: "Protezione file",
-                    value: smartScanStore.hasSelectedUserTrash ? "Cestino + Conferma" : "Nel Cestino",
-                    subtitle: "Richiede Touch ID o password",
+                    title: L10n.tr("simple.review.protection"),
+                    value: smartScanStore.hasSelectedUserTrash
+                        ? L10n.tr("simple.review.trashAndConfirm") : L10n.tr("simple.review.inTrash"),
+                    subtitle: L10n.tr("simple.review.needsAuth"),
                     symbol: "lock.fill",
                     accent: MacSweepPalette.magentaAccent
                 )
@@ -420,7 +429,7 @@ public struct MainWindowView: View {
                     }
                 } label: {
                     Label(
-                        "Pulisci in sicurezza (\(MacSweepFormatters.fileBytes(selectedBytes)))",
+                        L10n.tr("simple.review.clean", "\(MacSweepFormatters.fileBytes(selectedBytes))"),
                         systemImage: "sparkles"
                     )
                     .font(.headline)
@@ -431,7 +440,7 @@ public struct MainWindowView: View {
                 .controlSize(.large)
                 .disabled(selectedCount == 0 || isBusy)
 
-                Button("Passa a Modalità Esperto per i dettagli") {
+                Button(L10n.tr("simple.review.details")) {
                     settingsStore.mode = .expert
                 }
                 .buttonStyle(.bordered)
@@ -449,23 +458,23 @@ public struct MainWindowView: View {
                 .font(.system(size: 52))
                 .foregroundStyle(MacSweepPalette.mintGood)
 
-            Text("Pulizia completata: \(MacSweepFormatters.fileBytes(freed)) liberati")
+            Text(L10n.tr("clean.completedFreed", "\(MacSweepFormatters.fileBytes(freed))"))
                 .font(.title2)
                 .fontWeight(.bold)
 
-            Text("\(count) elementi spostati in sicurezza.")
+            Text(L10n.tr("simple.summary.moved", "\(count)"))
                 .font(.callout)
                 .foregroundStyle(.secondary)
 
             HStack(spacing: 12) {
-                Button("Nuova scansione") {
+                Button(L10n.tr("simple.summary.newScan")) {
                     Task { @MainActor in
                         await smartScanStore.startSmartScan()
                     }
                 }
                 .buttonStyle(.borderedProminent)
 
-                Button("Passa a Modalità Esperto") {
+                Button(L10n.tr("simple.summary.expert")) {
                     settingsStore.mode = .expert
                 }
                 .buttonStyle(.bordered)
@@ -488,7 +497,7 @@ public struct MainWindowView: View {
             Image(systemName: "exclamationmark.triangle.fill")
                 .font(.system(size: 42))
                 .foregroundStyle(MacSweepPalette.amberWarning)
-            Text("Operazione non completata")
+            Text(L10n.tr("simple.error.title"))
                 .font(.title3)
                 .fontWeight(.semibold)
             if let message = smartScanStore.errorMessage {
@@ -498,7 +507,7 @@ public struct MainWindowView: View {
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: 440)
             }
-            Button("Riprova scansione") {
+            Button(L10n.tr("simple.error.retry")) {
                 Task { @MainActor in
                     await smartScanStore.startSmartScan()
                 }
@@ -554,11 +563,11 @@ public struct MainWindowView: View {
                 .font(.title3)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text("Accesso Completo al Disco non attivo")
+                Text(L10n.tr("main.fda.title"))
                     .font(.subheadline)
                     .fontWeight(.semibold)
                 Text(
-                    "MacSweep può scansionare i percorsi accessibili, ma alcuni file protetti da macOS (es. Cestino o preferenze protette) verranno ignorati."
+                    L10n.tr("main.fda.body")
                 )
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -566,7 +575,7 @@ public struct MainWindowView: View {
 
             Spacer()
 
-            Button("Apri Impostazioni Sistema") {
+            Button(L10n.tr("main.fda.open")) {
                 workspaceActions.openFullDiskAccessSettings()
             }
             .buttonStyle(.bordered)
@@ -607,7 +616,7 @@ public struct MainWindowView: View {
             .padding(.top, 4)
         } label: {
             Label(
-                "\(warnings.count) avvisi non bloccanti durante la scansione",
+                L10n.tr("main.warnings.count", "\(warnings.count)"),
                 systemImage: "info.circle.fill"
             )
             .font(.caption)
@@ -626,7 +635,7 @@ public struct MainWindowView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(
                     smartScanStore.phase == .cleaning
-                        ? "Pulizia in corso..."
+                        ? L10n.tr("main.progress.cleaning")
                         : MacSweepFormatters.scanPhaseLabel(smartScanStore.progressPhase)
                 )
                 .font(.subheadline)
@@ -634,7 +643,9 @@ public struct MainWindowView: View {
 
                 if smartScanStore.phase == .scanning {
                     Text(
-                        "\(smartScanStore.itemsScanned) elementi analizzati • \(MacSweepFormatters.fileBytes(smartScanStore.bytesFound)) individuati"
+                        L10n.tr(
+                            "main.progress.counts", "\(smartScanStore.itemsScanned)",
+                            "\(MacSweepFormatters.fileBytes(smartScanStore.bytesFound))")
                     )
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -645,7 +656,7 @@ public struct MainWindowView: View {
             Spacer()
 
             if smartScanStore.phase == .scanning {
-                Button("Annulla") {
+                Button(L10n.tr("common.cancel")) {
                     Task { @MainActor in
                         await smartScanStore.cancelSmartScan()
                     }
@@ -670,13 +681,13 @@ public struct MainWindowView: View {
                     .font(.title3)
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Pulizia completata: \(MacSweepFormatters.fileBytes(report.bytesFreed)) liberati")
+                    Text(L10n.tr("clean.completedFreed", "\(MacSweepFormatters.fileBytes(report.bytesFreed))"))
                         .font(.subheadline)
                         .fontWeight(.semibold)
                     Text(
                         report.failedCount == 0
-                            ? "\(report.succeededCount) elementi elaborati con successo."
-                            : "\(report.succeededCount) riusciti • \(report.failedCount) non elaborati."
+                            ? L10n.tr("clean.succeeded", "\(report.succeededCount)")
+                            : L10n.tr("clean.succeededFailed", "\(report.succeededCount)", "\(report.failedCount)")
                     )
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -688,7 +699,7 @@ public struct MainWindowView: View {
                     Button {
                         openLogFile(report.logPath)
                     } label: {
-                        Label("Apri Log Pulizia", systemImage: "doc.text.magnifyingglass")
+                        Label(L10n.tr("clean.openLog"), systemImage: "doc.text.magnifyingglass")
                     }
                     .buttonStyle(.link)
                 }
@@ -696,7 +707,7 @@ public struct MainWindowView: View {
 
             if !failedResults.isEmpty {
                 failedResultsDisclosure(
-                    title: "Dettagli elementi non elaborati (\(failedResults.count))",
+                    title: L10n.tr("clean.failedDetails", "\(failedResults.count)"),
                     results: failedResults
                 )
             }
@@ -713,11 +724,14 @@ public struct MainWindowView: View {
                 .foregroundStyle(.green)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text("Elemento disabilitato: \(URL(fileURLWithPath: report.plistPath).lastPathComponent)")
+                Text(L10n.tr("main.disable.done", "\(URL(fileURLWithPath: report.plistPath).lastPathComponent)"))
                     .font(.caption)
                     .fontWeight(.semibold)
                 Text(
-                    "Launchctl bootout: \(report.bootedOut ? "eseguito" : "non attivo") • Spostato nel Cestino: \(report.movedToTrash ? "sì" : "no")"
+                    L10n.tr(
+                        "main.disable.result",
+                        "\(report.bootedOut ? L10n.tr("main.disable.executed") : L10n.tr("main.disable.notActive"))",
+                        "\(report.movedToTrash ? L10n.tr("common.yes") : L10n.tr("common.no"))")
                 )
                 .font(.caption2)
                 .foregroundStyle(.secondary)
@@ -726,7 +740,7 @@ public struct MainWindowView: View {
             Spacer()
 
             if !report.logPath.isEmpty {
-                Button("Apri Log Pulizia") {
+                Button(L10n.tr("clean.openLog")) {
                     openLogFile(report.logPath)
                 }
                 .buttonStyle(.link)
@@ -742,7 +756,7 @@ public struct MainWindowView: View {
 
     private var tabSelectorBar: some View {
         HStack {
-            Picker("Sezione", selection: $selectedTab) {
+            Picker(L10n.tr("main.section"), selection: $selectedTab) {
                 ForEach(MainWindowTab.allCases) { tab in
                     Text(tabLabel(for: tab)).tag(tab)
                 }
@@ -755,21 +769,25 @@ public struct MainWindowView: View {
 
             if selectedTab == .junk && !smartScanStore.junkGroups.isEmpty {
                 Text(
-                    "\(smartScanStore.junkGroups.reduce(0) { $0 + $1.items.count }) elementi • \(MacSweepFormatters.fileBytes(smartScanStore.bytesFound)) totali"
+                    L10n.tr(
+                        "main.junk.totals", "\(smartScanStore.junkGroups.reduce(0) { $0 + $1.items.count })",
+                        "\(MacSweepFormatters.fileBytes(smartScanStore.bytesFound))")
                 )
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
             } else if selectedTab == .security && !smartScanStore.securityFindings.isEmpty {
-                Text("\(smartScanStore.securityFindings.count) elementi rilevati")
+                Text(L10n.tr("main.security.totals", "\(smartScanStore.securityFindings.count)"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
             } else if selectedTab == .temperatures,
                 let snapshot = telemetryStore?.metrics?.snapshot
             {
-                let cpuPart = snapshot.cpu.temperatureC.map { "CPU \(MacSweepFormatters.temperature($0))" } ?? "CPU N/D"
-                Text("\(cpuPart) • \(snapshot.thermalSensors.count) sensori")
+                let cpuPart =
+                    snapshot.cpu.temperatureC.map { "CPU \(MacSweepFormatters.temperature($0))" }
+                    ?? "CPU \(L10n.tr("common.notAvailable"))"
+                Text(L10n.tr("main.thermal.summary", "\(cpuPart)", "\(snapshot.thermalSensors.count)"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
@@ -777,10 +795,13 @@ public struct MainWindowView: View {
                 let dockerSnapshot = dockerStore?.snapshot,
                 case .available = dockerSnapshot.availability
             {
-                Text("Recuperabili: \(MacSweepFormatters.fileBytes(dockerSnapshot.totalReclaimableBytes))")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
+                Text(
+                    L10n.tr(
+                        "docker.reclaimable", "\(MacSweepFormatters.fileBytes(dockerSnapshot.totalReclaimableBytes))")
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
             }
         }
         .padding(.horizontal, 18)
@@ -840,23 +861,23 @@ public struct MainWindowView: View {
     private var junkEmptyState: some View {
         if smartScanStore.phase == .idle {
             ContentUnavailableView(
-                "Pronto per la scansione",
+                L10n.tr("junk.empty.ready.title"),
                 systemImage: "sparkles",
                 description: Text(
-                    "Avvia \"Scansione Sistema\" per individuare cache, log, residui di app e possibili rischi di sicurezza."
+                    L10n.tr("junk.empty.ready.body")
                 )
             )
         } else if smartScanStore.phase == .scanning {
             ContentUnavailableView(
-                "Scansione in corso",
+                L10n.tr("junk.empty.scanning.title"),
                 systemImage: "magnifyingglass",
-                description: Text("Ricerca dei file superflui in corso...")
+                description: Text(L10n.tr("junk.empty.scanning.body"))
             )
         } else {
             ContentUnavailableView(
-                "Nessun file superfluo trovato",
+                L10n.tr("junk.empty.none.title"),
                 systemImage: "checkmark.circle",
-                description: Text("Non sono stati trovati elementi pulibili nelle categorie selezionate.")
+                description: Text(L10n.tr("junk.empty.none.body"))
             )
         }
     }
@@ -891,7 +912,7 @@ public struct MainWindowView: View {
                     .font(.body)
                 }
                 .buttonStyle(.borderless)
-                .help(allSelected ? "Deseleziona categoria" : "Seleziona tutta la categoria")
+                .help(allSelected ? L10n.tr("junk.category.deselect") : L10n.tr("junk.category.selectAll"))
 
                 Image(systemName: MacSweepFormatters.junkCategorySymbol(group.category))
                     .foregroundStyle(.tint)
@@ -904,7 +925,7 @@ public struct MainWindowView: View {
                             .fontWeight(.semibold)
 
                         if group.category == .userTrash {
-                            Text("Eliminazione definitiva")
+                            Text(L10n.tr("junk.permanentDelete"))
                                 .font(.caption2)
                                 .fontWeight(.semibold)
                                 .padding(.horizontal, 6)
@@ -983,7 +1004,7 @@ public struct MainWindowView: View {
                         .lineLimit(1)
 
                     if item.confidence == .ambiguous {
-                        Text("Ambiguo")
+                        Text(L10n.tr("junk.ambiguous"))
                             .font(.caption2)
                             .padding(.horizontal, 5)
                             .padding(.vertical, 1)
@@ -1022,7 +1043,7 @@ public struct MainWindowView: View {
                     .font(.caption)
             }
             .buttonStyle(.borderless)
-            .help("Mostra nel Finder")
+            .help(L10n.tr("common.showInFinder"))
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 7)
@@ -1038,19 +1059,21 @@ public struct MainWindowView: View {
                     .foregroundStyle(.blue)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(
-                        "Anteprima (Dry Run): \(MacSweepFormatters.fileBytes(report.bytesFreed)) recuperabili da \(report.succeededCount) elementi"
+                        L10n.tr(
+                            "dryRun.summary", "\(MacSweepFormatters.fileBytes(report.bytesFreed))",
+                            "\(report.succeededCount)")
                     )
                     .font(.caption)
                     .fontWeight(.semibold)
                     if report.failedCount > 0 {
-                        Text("\(report.failedCount) elementi rifiutati dalle verifiche di sicurezza.")
+                        Text(L10n.tr("dryRun.rejected", "\(report.failedCount)"))
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                     }
                 }
                 Spacer()
                 if !report.logPath.isEmpty {
-                    Button("Apri Log Pulizia") {
+                    Button(L10n.tr("clean.openLog")) {
                         openLogFile(report.logPath)
                     }
                     .buttonStyle(.link)
@@ -1060,7 +1083,7 @@ public struct MainWindowView: View {
 
             if !failedResults.isEmpty {
                 failedResultsDisclosure(
-                    title: "Dettagli elementi rifiutati (\(failedResults.count))",
+                    title: L10n.tr("dryRun.rejectedDetails", "\(failedResults.count)"),
                     results: failedResults
                 )
             }
@@ -1093,13 +1116,13 @@ public struct MainWindowView: View {
                 .foregroundStyle(.red)
             Text(
                 count == 1
-                    ? "Rilevato 1 elemento di sicurezza con severità High."
-                    : "Rilevati \(count) elementi di sicurezza con severità High."
+                    ? L10n.tr("security.highAlert.one")
+                    : L10n.tr("security.highAlert.many", "\(count)")
             )
             .font(.caption)
             .fontWeight(.medium)
             Spacer()
-            Button("Vai a Controllo Sicurezza") {
+            Button(L10n.tr("security.goToTab")) {
                 selectedTab = .security
                 selectedSeverityFilter = .high
             }
@@ -1118,10 +1141,10 @@ public struct MainWindowView: View {
 
         return HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Selezionati: \(selectedCount) elementi")
+                Text(L10n.tr("junk.bar.selected", "\(selectedCount)"))
                     .font(.subheadline)
                     .fontWeight(.medium)
-                Text("Spazio stimato da liberare: \(MacSweepFormatters.fileBytes(selectedBytes))")
+                Text(L10n.tr("junk.bar.estimated", "\(MacSweepFormatters.fileBytes(selectedBytes))"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
@@ -1129,7 +1152,7 @@ public struct MainWindowView: View {
 
             Spacer()
 
-            Button("Anteprima (Dry Run)") {
+            Button(L10n.tr("junk.bar.dryRun")) {
                 Task { @MainActor in
                     await smartScanStore.previewDryRun()
                 }
@@ -1137,7 +1160,7 @@ public struct MainWindowView: View {
             .buttonStyle(.bordered)
             .disabled(selectedCount == 0 || isBusy)
 
-            Button("Pulisci Selezionati") {
+            Button(L10n.tr("junk.bar.clean")) {
                 if smartScanStore.hasSelectedUserTrash {
                     showPermanentTrashSheet = true
                 } else {
@@ -1199,7 +1222,7 @@ public struct MainWindowView: View {
                 ProgressView()
                     .controlSize(.small)
             } else if smartScanStore.loginItemsScanned {
-                Label("Login Items verificati", systemImage: "checkmark.circle.fill")
+                Label(L10n.tr("security.loginItems.checked"), systemImage: "checkmark.circle.fill")
                     .font(.caption)
                     .foregroundStyle(.green)
             }
@@ -1209,11 +1232,11 @@ public struct MainWindowView: View {
                     await smartScanStore.scanLoginItems()
                 }
             } label: {
-                Label("Scansiona Login Items (richiede password macOS)", systemImage: "key.fill")
+                Label(L10n.tr("security.loginItems.scan"), systemImage: "key.fill")
             }
             .buttonStyle(.bordered)
             .disabled(smartScanStore.isScanningLoginItems || isBusy)
-            .help("Avvia sfltool dumpbtm: macOS richiederà la password di amministratore.")
+            .help(L10n.tr("security.loginItems.help"))
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 10)
@@ -1221,7 +1244,7 @@ public struct MainWindowView: View {
 
     private var severityFilterButtons: some View {
         HStack(spacing: 6) {
-            filterChip(title: "Tutte (\(smartScanStore.securityFindings.count))", severity: nil)
+            filterChip(title: L10n.tr("security.filter.all", "\(smartScanStore.securityFindings.count)"), severity: nil)
             filterChip(
                 title: "High (\(smartScanStore.securityFindings.filter { $0.severity == .high }.count))",
                 severity: .high
@@ -1252,23 +1275,23 @@ public struct MainWindowView: View {
     private var securityEmptyState: some View {
         if smartScanStore.phase == .scanning {
             ContentUnavailableView(
-                "Controllo sicurezza in corso",
+                L10n.tr("security.empty.scanning.title"),
                 systemImage: "lock.shield",
-                description: Text("Verifica di LaunchAgents, LaunchDaemons, quarantena e hash IOC...")
+                description: Text(L10n.tr("security.empty.scanning.body"))
             )
         } else if smartScanStore.phase == .idle && !smartScanStore.loginItemsScanned {
             ContentUnavailableView(
-                "Controllo sicurezza pronto",
+                L10n.tr("security.empty.ready.title"),
                 systemImage: "lock.shield",
                 description: Text(
-                    "Avvia \"Scansione Sistema\" per analizzare LaunchAgents, LaunchDaemons, file in quarantena e hash IOC, oppure usa \"Scansiona Login Items (richiede password macOS)\"."
+                    L10n.tr("security.empty.ready.body")
                 )
             )
         } else {
             ContentUnavailableView(
-                "Nessun risultato di sicurezza",
+                L10n.tr("security.empty.none.title"),
                 systemImage: "checkmark.shield",
-                description: Text("Nessun elemento trovato per il filtro selezionato.")
+                description: Text(L10n.tr("security.empty.none.body"))
             )
         }
     }
@@ -1311,7 +1334,7 @@ public struct MainWindowView: View {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .foregroundStyle(.red)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("Corrispondenza IOC locale: \(ioc.family)")
+                        Text(L10n.tr("security.finding.ioc", "\(ioc.family)"))
                             .font(.caption)
                             .fontWeight(.semibold)
                             .foregroundStyle(.red)
@@ -1328,9 +1351,9 @@ public struct MainWindowView: View {
             }
 
             VStack(alignment: .leading, spacing: 3) {
-                metadataRow(label: "Percorso", value: finding.itemPath)
+                metadataRow(label: L10n.tr("security.finding.path"), value: finding.itemPath)
                 if let exec = finding.executablePath {
-                    metadataRow(label: "Eseguibile", value: exec)
+                    metadataRow(label: L10n.tr("security.finding.executable"), value: exec)
                 }
                 if let sig = finding.signatureStatus {
                     let details = [
@@ -1340,7 +1363,7 @@ public struct MainWindowView: View {
                     ]
                     .compactMap { $0 }
                     .joined(separator: " • ")
-                    metadataRow(label: "Firma", value: details)
+                    metadataRow(label: L10n.tr("security.finding.signature"), value: details)
                 }
                 if let sha = finding.sha256 {
                     metadataRow(label: "SHA-256", value: sha)
@@ -1348,20 +1371,24 @@ public struct MainWindowView: View {
             }
 
             HStack(spacing: 8) {
-                Button("Mostra nel Finder") {
+                Button(L10n.tr("common.showInFinder")) {
                     workspaceActions.revealInFinder(path: finding.itemPath)
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
 
-                Button(copiedFeedbackID == finding.id ? "Copiato" : "Copia percorso") {
+                Button(copiedFeedbackID == finding.id ? L10n.tr("common.copied") : L10n.tr("security.finding.copyPath"))
+                {
                     copyText(finding.itemPath, feedbackKey: finding.id)
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
 
                 if let sha = finding.sha256 {
-                    Button(copiedFeedbackID == "\(finding.id):sha" ? "SHA-256 copiato" : "Copia SHA-256") {
+                    Button(
+                        copiedFeedbackID == "\(finding.id):sha"
+                            ? L10n.tr("security.finding.shaCopied") : L10n.tr("security.finding.copySha")
+                    ) {
                         copyText(sha, feedbackKey: "\(finding.id):sha")
                     }
                     .buttonStyle(.bordered)
@@ -1371,7 +1398,7 @@ public struct MainWindowView: View {
                 Spacer()
 
                 if finding.canDisableUserAgent {
-                    Button("Disabilita elemento") {
+                    Button(L10n.tr("security.finding.disable")) {
                         pendingDisableFinding = finding
                     }
                     .buttonStyle(.bordered)
@@ -1429,28 +1456,28 @@ public struct MainWindowView: View {
                 Image(systemName: "trash.fill")
                     .font(.title2)
                     .foregroundStyle(.red)
-                Text("Conferma eliminazione definitiva del Cestino")
+                Text(L10n.tr("confirm.trash.title"))
                     .font(.headline)
             }
 
             Text(
-                "Hai selezionato \(stats.count) elementi dal Cestino Utente (\(MacSweepFormatters.fileBytes(stats.bytes))). Questi file verranno eliminati in modo permanente e non potranno essere recuperati. Le altre categorie selezionate verranno spostate nel Cestino."
+                L10n.tr("confirm.trash.body", "\(stats.count)", "\(MacSweepFormatters.fileBytes(stats.bytes))")
             )
             .font(.callout)
             .foregroundStyle(.secondary)
 
-            Text("Dopo la conferma, macOS richiederà l'autenticazione tramite Touch ID o password utente.")
+            Text(L10n.tr("confirm.trash.auth"))
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
             HStack {
                 Spacer()
-                Button("Annulla") {
+                Button(L10n.tr("common.cancel")) {
                     showPermanentTrashSheet = false
                 }
                 .keyboardShortcut(.cancelAction)
 
-                Button("Elimina Definitivamente") {
+                Button(L10n.tr("confirm.trash.delete")) {
                     showPermanentTrashSheet = false
                     Task { @MainActor in
                         await smartScanStore.executeClean(confirmPermanentTrash: true)
@@ -1471,12 +1498,12 @@ public struct MainWindowView: View {
                 Image(systemName: "exclamationmark.shield.fill")
                     .font(.title2)
                     .foregroundStyle(.red)
-                Text("Disabilitare l'elemento di avvio?")
+                Text(L10n.tr("confirm.disable.title"))
                     .font(.headline)
             }
 
             Text(
-                "MacSweep eseguirà \"launchctl bootout\" per scaricare il LaunchAgent utente e sposterà il file plist nel Cestino di macOS:"
+                L10n.tr("confirm.disable.body")
             )
             .font(.callout)
             .foregroundStyle(.secondary)
@@ -1494,18 +1521,18 @@ public struct MainWindowView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
 
-            Text("L'operazione richiede conferma tramite Touch ID o password macOS.")
+            Text(L10n.tr("confirm.disable.auth"))
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
             HStack {
                 Spacer()
-                Button("Annulla") {
+                Button(L10n.tr("common.cancel")) {
                     pendingDisableFinding = nil
                 }
                 .keyboardShortcut(.cancelAction)
 
-                Button("Disabilita elemento") {
+                Button(L10n.tr("security.finding.disable")) {
                     pendingDisableFinding = nil
                     Task { @MainActor in
                         await smartScanStore.disableUserAgent(finding)

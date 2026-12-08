@@ -64,9 +64,9 @@ public struct SettingsSheetView: View {
             HStack(spacing: 12) {
                 MacSweepBrandIcon(size: 32)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Impostazioni")
+                    Text(L10n.tr("settings.title"))
                         .font(.headline)
-                    Text("Personalizza interfaccia e permessi macOS")
+                    Text(L10n.tr("settings.subtitle"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -84,7 +84,7 @@ public struct SettingsSheetView: View {
             Divider()
 
             VStack(alignment: .leading, spacing: 10) {
-                Text("Modalità interfaccia")
+                Text(L10n.tr("settings.mode.section"))
                     .font(.subheadline)
                     .fontWeight(.semibold)
 
@@ -97,32 +97,36 @@ public struct SettingsSheetView: View {
             }
 
             VStack(alignment: .leading, spacing: 10) {
-                Text("Privacy & Permessi macOS")
+                Text(L10n.tr("settings.privacy.section"))
                     .font(.subheadline)
                     .fontWeight(.semibold)
 
                 VStack(spacing: 8) {
                     permissionRow(
-                        title: "Accesso completo al disco",
-                        statusText: smartScanStore.fdaGranted ? "Attivo" : "Non attivo",
+                        title: L10n.tr("settings.fda.title"),
+                        statusText: smartScanStore.fdaGranted
+                            ? L10n.tr("settings.fda.active") : L10n.tr("settings.fda.inactive"),
                         isActive: smartScanStore.fdaGranted,
-                        actionLabel: "Apri Impostazioni..."
+                        actionLabel: L10n.tr("settings.fda.open")
                     ) {
                         workspaceActions.openFullDiskAccessSettings()
                     }
 
                     if let telemetryStore {
                         permissionRow(
-                            title: "Nome rete Wi-Fi (SSID)",
-                            statusText: wifiAuthorized ? "Visibile" : "Nascosto",
+                            title: L10n.tr("settings.wifi.title"),
+                            statusText: wifiAuthorized
+                                ? L10n.tr("settings.wifi.visible") : L10n.tr("settings.wifi.hidden"),
                             isActive: wifiAuthorized,
-                            actionLabel: wifiAuthorized ? nil : "Mostra nome Wi-Fi"
+                            actionLabel: wifiAuthorized ? nil : L10n.tr("settings.wifi.show")
                         ) {
                             telemetryStore.requestWiFiSSIDPermission()
                         }
                     }
                 }
             }
+
+            languageSection
 
             if let updateStore {
                 updatesSection(updateStore)
@@ -154,7 +158,7 @@ public struct SettingsSheetView: View {
     private var footer: some View {
         HStack {
             if let onQuit {
-                Button("Esci da MacSweep", role: .destructive) {
+                Button(L10n.tr("settings.quit"), role: .destructive) {
                     onQuit()
                 }
                 .buttonStyle(.macSweepDestructive)
@@ -162,7 +166,7 @@ public struct SettingsSheetView: View {
 
             Spacer()
 
-            Button("Fine") {
+            Button(L10n.tr("common.done")) {
                 onClose()
             }
             .buttonStyle(.macSweepPrimary)
@@ -170,6 +174,23 @@ public struct SettingsSheetView: View {
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 12)
+    }
+
+    /// System, Italian or English. Language names are written in their own language.
+    private var languageSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(L10n.tr("settings.language.section"))
+                .font(.subheadline)
+                .fontWeight(.semibold)
+
+            Picker(L10n.tr("settings.language.section"), selection: $settingsStore.language) {
+                Text(L10n.tr("settings.language.system")).tag(AppLanguage.system)
+                Text(verbatim: "Italiano").tag(AppLanguage.it)
+                Text(verbatim: "English").tag(AppLanguage.en)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+        }
     }
 
     /// Renders a selectable card representing either Simple or Expert interface mode.
@@ -258,7 +279,7 @@ public struct SettingsSheetView: View {
         let statusInfo = updateStatusSummary(for: updateStore)
 
         return VStack(alignment: .leading, spacing: 10) {
-            Text("Aggiornamenti")
+            Text(L10n.tr("settings.updates.section"))
                 .font(.subheadline)
                 .fontWeight(.semibold)
 
@@ -284,7 +305,7 @@ public struct SettingsSheetView: View {
                         ProgressView()
                             .controlSize(.small)
                     } else {
-                        Button("Verifica aggiornamenti") {
+                        Button(L10n.tr("settings.updates.check")) {
                             Task { @MainActor in
                                 await updateStore.checkForUpdates(userInitiated: true)
                             }
@@ -301,13 +322,13 @@ public struct SettingsSheetView: View {
                                     await updateStore.installAvailableUpdate()
                                 }
                             } label: {
-                                Label("Aggiorna e riavvia", systemImage: "arrow.down.circle.fill")
+                                Label(L10n.tr("update.installAndRelaunch"), systemImage: "arrow.down.circle.fill")
                                     .font(.caption)
                             }
                             .buttonStyle(MacSweepButtonStyle(.primary, compact: true))
                         }
 
-                        Button("Scarica da GitHub") {
+                        Button(L10n.tr("update.downloadFromGitHub")) {
                             updateStore.openReleasePage()
                         }
                         .buttonStyle(MacSweepButtonStyle(.secondary, compact: true))
@@ -327,21 +348,24 @@ public struct SettingsSheetView: View {
     private func updateStatusSummary(for updateStore: AppUpdateStore) -> (text: String, color: Color) {
         switch updateStore.status {
         case .idle:
-            return ("Controllo periodico attivo tramite GitHub Releases", .secondary)
+            return (L10n.tr("settings.updates.idle"), .secondary)
         case .checking:
-            return ("Verifica aggiornamenti su GitHub in corso...", MacSweepPalette.actionCyan)
+            return (L10n.tr("settings.updates.checking"), MacSweepPalette.actionCyan)
         case .upToDate(let checkedAt):
-            let timeText = checkedAt.formatted(date: .omitted, time: .shortened)
-            return ("MacSweep è aggiornato (controllato alle \(timeText))", MacSweepPalette.mintGood)
+            let timeText = checkedAt.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale))
+            return (L10n.tr("settings.updates.upToDate", "\(timeText)"), MacSweepPalette.mintGood)
         case .available(let release):
-            return ("Disponibile \(release.version.tagString) su GitHub", MacSweepPalette.actionCyan)
+            return (L10n.tr("settings.updates.available", "\(release.version.tagString)"), MacSweepPalette.actionCyan)
         case .downloading(let release, _):
             if release.signatureAsset != nil {
-                return ("Download \(release.version.tagString) e verifica PQC + SHA-256...", MacSweepPalette.actionCyan)
+                return (
+                    L10n.tr("settings.updates.downloadingSigned", "\(release.version.tagString)"),
+                    MacSweepPalette.actionCyan
+                )
             }
-            return ("Download \(release.version.tagString) e verifica SHA-256...", MacSweepPalette.actionCyan)
+            return (L10n.tr("settings.updates.downloading", "\(release.version.tagString)"), MacSweepPalette.actionCyan)
         case .installing(let release):
-            return ("Installazione \(release.version.tagString) e riavvio...", MacSweepPalette.actionCyan)
+            return (L10n.tr("settings.updates.installing", "\(release.version.tagString)"), MacSweepPalette.actionCyan)
         case .failed(let message, _):
             return (message, MacSweepPalette.amberWarning)
         }

@@ -5,12 +5,12 @@ import SwiftUI
 enum MacSweepFormatters {
     /// Formats a byte count using decimal file-size units (e.g. MB, GB).
     static func fileBytes(_ bytes: UInt64) -> String {
-        ByteCountFormatter.string(fromByteCount: Int64(clamping: bytes), countStyle: .file)
+        Int64(clamping: bytes).formatted(.byteCount(style: .file).locale(L10n.locale))
     }
 
     /// Formats a byte count using binary memory units (e.g. MiB/GiB display style).
     static func memoryBytes(_ bytes: UInt64) -> String {
-        ByteCountFormatter.string(fromByteCount: Int64(clamping: bytes), countStyle: .memory)
+        Int64(clamping: bytes).formatted(.byteCount(style: .memory).locale(L10n.locale))
     }
 
     /// Formats network throughput in human-readable bytes per second.
@@ -23,21 +23,21 @@ enum MacSweepFormatters {
 
     /// Clamps `value` to `[0, 100]` and formats it as a percentage string.
     static func percent(_ value: Double, decimals: Int = 0) -> String {
-        guard value.isFinite else { return "N/D" }
+        guard value.isFinite else { return L10n.tr("common.notAvailable") }
         let clamped = max(0.0, min(100.0, value))
-        return String(format: "%.\(decimals)f%%", clamped)
+        return String(format: "%.\(decimals)f%%", locale: L10n.locale, clamped)
     }
 
     /// Formats an optional Celsius temperature reading, returning `"N/D"` when unavailable.
     static func temperature(_ celsius: Double?) -> String {
-        guard let celsius, celsius.isFinite else { return "N/D" }
-        return String(format: "%.1f °C", celsius)
+        guard let celsius, celsius.isFinite else { return L10n.tr("common.notAvailable") }
+        return String(format: "%.1f °C", locale: L10n.locale, celsius)
     }
 
     /// Formats an optional wattage reading in watts, returning `"N/D"` when unavailable.
     static func watts(_ watts: Double?) -> String {
-        guard let watts, watts.isFinite else { return "N/D" }
-        return String(format: "%.1f W", watts)
+        guard let watts, watts.isFinite else { return L10n.tr("common.notAvailable") }
+        return String(format: "%.1f W", locale: L10n.locale, watts)
     }
 
     /// Formats a positive minute count into `Xh Ym` or `Ym` duration text.
@@ -54,22 +54,22 @@ enum MacSweepFormatters {
     /// Formats a Unix epoch timestamp in seconds using an abbreviated local date and shortened time.
     static func epochDate(_ epochSeconds: UInt64) -> String {
         Date(timeIntervalSince1970: TimeInterval(epochSeconds))
-            .formatted(date: .abbreviated, time: .shortened)
+            .formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(L10n.locale))
     }
 
     /// Returns the Italian display label for a `BatteryState` value.
     static func batteryStateLabel(_ state: BatteryState) -> String {
         switch state {
         case .charging:
-            return "In carica"
+            return L10n.tr("battery.charging")
         case .discharging:
-            return "A batteria"
+            return L10n.tr("battery.discharging")
         case .charged:
-            return "Carica completa"
+            return L10n.tr("battery.charged")
         case .acPower:
-            return "Alimentazione AC"
+            return L10n.tr("common.acPower")
         case .unknown:
-            return "Stato sconosciuto"
+            return L10n.tr("battery.unknownState")
         }
     }
 
@@ -77,11 +77,11 @@ enum MacSweepFormatters {
     static func memoryPressureLabel(_ pressure: MemoryPressure) -> String {
         switch pressure {
         case .normal:
-            return "Normale"
+            return L10n.tr("pressure.normal")
         case .warning:
-            return "Attenzione"
+            return L10n.tr("pressure.warning")
         case .critical:
-            return "Critica"
+            return L10n.tr("pressure.critical")
         }
     }
 
@@ -101,17 +101,17 @@ enum MacSweepFormatters {
     static func junkCategoryTitle(_ category: JunkCategory) -> String {
         switch category {
         case .devJunk:
-            return "File di Sviluppo"
+            return L10n.tr("junk.devJunk.title")
         case .userCaches:
-            return "Cache Utente e App"
+            return L10n.tr("junk.userCaches.title")
         case .userLogs:
-            return "Log Utente e Diagnostica"
+            return L10n.tr("junk.userLogs.title")
         case .appLeftovers:
-            return "Residui di App Rimosse"
+            return L10n.tr("junk.appLeftovers.title")
         case .largeAndOldFiles:
-            return "File Grandi e Vecchi"
+            return L10n.tr("junk.largeOld.title")
         case .userTrash:
-            return "Cestino Utente"
+            return L10n.tr("junk.userTrash.title")
         }
     }
 
@@ -119,17 +119,17 @@ enum MacSweepFormatters {
     static func junkCategorySubtitle(_ category: JunkCategory) -> String {
         switch category {
         case .devJunk:
-            return "DerivedData, simulatori, cache pacchetti e archivi Xcode"
+            return L10n.tr("junk.devJunk.subtitle")
         case .userCaches:
-            return "Cache applicative rigenerabili automaticamente"
+            return L10n.tr("junk.userCaches.subtitle")
         case .userLogs:
-            return "Log applicativi e report diagnostici"
+            return L10n.tr("junk.userLogs.subtitle")
         case .appLeftovers:
-            return "Cartelle di supporto e preferenze orfane"
+            return L10n.tr("junk.appLeftovers.subtitle")
         case .largeAndOldFiles:
-            return "File superiori a 100 MB non modificati da oltre 90 giorni"
+            return L10n.tr("junk.largeOld.subtitle")
         case .userTrash:
-            return "Contenuto di ~/.Trash (eliminazione definitiva)"
+            return L10n.tr("junk.userTrash.subtitle")
         }
     }
 
@@ -161,9 +161,9 @@ enum MacSweepFormatters {
         case .loginItem:
             return "Login Item"
         case .quarantinedFile:
-            return "File in Quarantena"
+            return L10n.tr("finding.quarantined")
         case .iocHashMatch:
-            return "Corrispondenza IOC"
+            return L10n.tr("finding.iocMatch")
         }
     }
 
@@ -188,15 +188,15 @@ enum MacSweepFormatters {
     static func signatureStatusLabel(_ status: SignatureStatus) -> String {
         switch status {
         case .valid:
-            return "Firma valida"
+            return L10n.tr("signature.valid")
         case .adHoc:
-            return "Firma ad-hoc"
+            return L10n.tr("signature.adHoc")
         case .unsigned:
-            return "Non firmato"
+            return L10n.tr("signature.unsigned")
         case .invalid:
-            return "Firma non valida"
+            return L10n.tr("signature.invalid")
         case .missingBinary:
-            return "Eseguibile mancante"
+            return L10n.tr("signature.missing")
         }
     }
 
@@ -204,24 +204,24 @@ enum MacSweepFormatters {
     static func scanPhaseLabel(_ rawPhase: String) -> String {
         let trimmed = rawPhase.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty || trimmed == "Starting" {
-            return "Preparazione scansione..."
+            return L10n.tr("scan.preparing")
         }
         if trimmed == "Completed" {
-            return "Scansione completata"
+            return L10n.tr("scan.completed")
         }
         if trimmed == "Cancelled" {
-            return "Scansione annullata"
+            return L10n.tr("scan.cancelled")
         }
         if trimmed == "Failed" {
-            return "Scansione non riuscita"
+            return L10n.tr("scan.failed")
         }
         if trimmed.hasPrefix("Scanning ") {
             let subject = String(trimmed.dropFirst("Scanning ".count))
-            return "Scansione: \(subject)"
+            return L10n.tr("scan.scanning", "\(subject)")
         }
         if trimmed.hasPrefix("Auditing ") {
             let subject = String(trimmed.dropFirst("Auditing ".count))
-            return "Controllo sicurezza: \(subject)"
+            return L10n.tr("scan.auditing", "\(subject)")
         }
         return trimmed
     }
