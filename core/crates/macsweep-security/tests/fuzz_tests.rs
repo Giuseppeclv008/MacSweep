@@ -1,11 +1,9 @@
+use macsweep_testkit::{fuzz_config, FuzzRng};
 use std::collections::HashSet;
-use std::env;
 use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
-use std::process;
 use std::sync::Arc;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use macsweep_domain::models::{FindingKind, SecurityContext, SignatureInfo, SignatureStatus};
 use macsweep_domain::ports::{CodeSignatureVerifier, IocRepository, SecurityCheck};
@@ -14,51 +12,16 @@ use macsweep_security::{
 };
 use tempfile::TempDir;
 
-const DEFAULT_FUZZ_SEED: u64 = 0x4D41_4353_5745_4550;
-const DEFAULT_FUZZ_ITERS: usize = 500;
+/// Generators specific to this suite.
+trait SuiteRng {
+    /// Generates an arbitrary 64-char hex digest using mixed case.
+    fn random_hex_64(&mut self) -> String;
 
-/// Deterministic SplitMix64 PRNG for reproducible security parser fuzzing.
-struct FuzzRng {
-    state: u64,
+    /// Mutates `base` using bit flips, byte replacements, insertions, and truncations.
+    fn mutate_bytes(&mut self, base: &[u8], max_len: usize) -> Vec<u8>;
 }
 
-impl FuzzRng {
-    /// Creates a new PRNG initialized from `seed`.
-    fn new(seed: u64) -> Self {
-        Self { state: seed }
-    }
-
-    /// Returns the next pseudo-random `u64`.
-    fn next_u64(&mut self) -> u64 {
-        self.state = self.state.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        let mut z = self.state;
-        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-        z ^ (z >> 31)
-    }
-
-    /// Returns an integer in `0..upper`.
-    fn gen_range(&mut self, upper: usize) -> usize {
-        if upper == 0 {
-            return 0;
-        }
-        (self.next_u64() as usize) % upper
-    }
-
-    /// Picks a random element from a non-empty slice.
-    fn pick<'a, T>(&mut self, items: &'a [T]) -> &'a T {
-        &items[self.gen_range(items.len())]
-    }
-
-    /// Generates `len` random bytes.
-    fn random_bytes(&mut self, len: usize) -> Vec<u8> {
-        let mut out = Vec::with_capacity(len);
-        for _ in 0..len {
-            out.push((self.next_u64() & 0xFF) as u8);
-        }
-        out
-    }
-
+impl SuiteRng for FuzzRng {
     /// Generates an arbitrary 64-char hex digest using mixed case.
     fn random_hex_64(&mut self) -> String {
         let hex_chars = b"0123456789abcdefABCDEF";
@@ -74,23 +37,11 @@ impl FuzzRng {
         let mut buf = base.to_vec();
         let rounds = 1 + self.gen_range(6);
         for _ in 0..rounds {
-            match self.gen_range(5) {
-                0 if !buf.is_empty() => {
-                    let idx = self.gen_range(buf.len());
-                    buf[idx] ^= 1_u8 << self.gen_range(8);
-                }
-                1 if !buf.is_empty() => {
-                    let idx = self.gen_range(buf.len());
-                    buf[idx] = (self.next_u64() & 0xFF) as u8;
-                }
-                2 if buf.len() < max_len => {
-                    let idx = self.gen_range(buf.len() + 1);
-                    buf.insert(idx, (self.next_u64() & 0xFF) as u8);
-                }
-                3 if !buf.is_empty() => {
-                    let idx = self.gen_range(buf.len());
-                    buf.remove(idx);
-                }
+            let op = self.gen_range(5);
+            if self.edit_byte(op, &mut buf, max_len) {
+                continue;
+            }
+            match op {
                 _ if !buf.is_empty() => {
                     let len = self.gen_range(buf.len() + 1);
                     buf.truncate(len);
@@ -100,29 +51,6 @@ impl FuzzRng {
         }
         buf
     }
-}
-
-/// Resolves fuzz seed and iteration count from `MACSWEEP_FUZZ_SEED` and `MACSWEEP_FUZZ_ITERS`.
-fn fuzz_config() -> (u64, usize) {
-    let seed = match env::var("MACSWEEP_FUZZ_SEED") {
-        Ok(raw) if raw.eq_ignore_ascii_case("random") => {
-            let nanos = SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .map(|d| d.as_nanos() as u64)
-                .unwrap_or(DEFAULT_FUZZ_SEED);
-            nanos ^ u64::from(process::id()) ^ 0xA076_1D64_78BD_642F
-        }
-        Ok(raw) => raw.trim().parse::<u64>().unwrap_or(DEFAULT_FUZZ_SEED),
-        Err(_) => DEFAULT_FUZZ_SEED,
-    };
-
-    let iters = env::var("MACSWEEP_FUZZ_ITERS")
-        .ok()
-        .and_then(|s| s.trim().parse::<usize>().ok())
-        .filter(|&n| n > 0)
-        .unwrap_or(DEFAULT_FUZZ_ITERS);
-
-    (seed, iters)
 }
 
 /// Stub signature verifier that never touches Security.framework or external executables.

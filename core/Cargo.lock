@@ -389,6 +389,7 @@ dependencies = [
  "libc",
  "macsweep-domain",
  "macsweep-safety",
+ "macsweep-support",
  "tempfile",
  "trash",
 ]
@@ -397,6 +398,7 @@ dependencies = [
 name = "macsweep-domain"
 version = "0.1.0"
 dependencies = [
+ "macsweep-testkit",
  "serde",
  "serde_json",
 ]
@@ -411,6 +413,7 @@ dependencies = [
  "macsweep-scanner",
  "macsweep-security",
  "macsweep-telemetry",
+ "macsweep-testkit",
  "serde",
  "serde_json",
  "sha2",
@@ -423,6 +426,8 @@ name = "macsweep-safety"
 version = "0.1.0"
 dependencies = [
  "macsweep-domain",
+ "macsweep-support",
+ "macsweep-testkit",
  "serde_json",
  "tempfile",
  "time",
@@ -434,6 +439,7 @@ version = "0.1.0"
 dependencies = [
  "jwalk",
  "macsweep-domain",
+ "macsweep-support",
  "plist",
  "rayon",
  "tempfile",
@@ -447,6 +453,8 @@ dependencies = [
  "ed25519-compact",
  "fips204",
  "macsweep-domain",
+ "macsweep-support",
+ "macsweep-testkit",
  "plist",
  "serde",
  "serde_json",
@@ -454,6 +462,10 @@ dependencies = [
  "tempfile",
  "xattr",
 ]
+
+[[package]]
+name = "macsweep-support"
+version = "0.1.0"
 
 [[package]]
 name = "macsweep-telemetry"
@@ -464,6 +476,10 @@ dependencies = [
  "libc",
  "macsweep-domain",
 ]
+
+[[package]]
+name = "macsweep-testkit"
+version = "0.1.0"
 
 [[package]]
 name = "memchr"

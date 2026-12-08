@@ -1,51 +1,20 @@
-use std::env;
+use macsweep_testkit::{fuzz_config, FuzzRng};
 use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
-use std::process;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use macsweep_domain::models::{AuditLogEntry, AuditOutcome, JunkCategory};
 use macsweep_domain::ports::{AuditLogSink, SafetyGuard};
 use macsweep_safety::{JsonlAuditLogSink, MacOsSafetyGuard};
 use tempfile::TempDir;
 
-const DEFAULT_FUZZ_SEED: u64 = 0x4D41_4353_5745_4550;
-const DEFAULT_FUZZ_ITERS: usize = 500;
-
-/// Deterministic SplitMix64 PRNG for reproducible safety fuzzing.
-struct FuzzRng {
-    state: u64,
+/// Generators specific to this suite.
+trait SuiteRng {
+    /// Generates an arbitrary string containing escapes, control chars, quotes, and UTF-8.
+    fn fuzz_text(&mut self, max_segments: usize) -> String;
 }
 
-impl FuzzRng {
-    /// Creates a new PRNG from `seed`.
-    fn new(seed: u64) -> Self {
-        Self { state: seed }
-    }
-
-    /// Returns the next pseudo-random `u64`.
-    fn next_u64(&mut self) -> u64 {
-        self.state = self.state.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        let mut z = self.state;
-        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-        z ^ (z >> 31)
-    }
-
-    /// Returns an integer in `0..upper`.
-    fn gen_range(&mut self, upper: usize) -> usize {
-        if upper == 0 {
-            return 0;
-        }
-        (self.next_u64() as usize) % upper
-    }
-
-    /// Picks a random element from a non-empty slice.
-    fn pick<'a, T>(&mut self, items: &'a [T]) -> &'a T {
-        &items[self.gen_range(items.len())]
-    }
-
+impl SuiteRng for FuzzRng {
     /// Generates an arbitrary string containing escapes, control chars, quotes, and UTF-8.
     fn fuzz_text(&mut self, max_segments: usize) -> String {
         let tokens = [
@@ -79,29 +48,6 @@ impl FuzzRng {
         }
         out
     }
-}
-
-/// Resolves fuzz seed and iteration count from `MACSWEEP_FUZZ_SEED` and `MACSWEEP_FUZZ_ITERS`.
-fn fuzz_config() -> (u64, usize) {
-    let seed = match env::var("MACSWEEP_FUZZ_SEED") {
-        Ok(raw) if raw.eq_ignore_ascii_case("random") => {
-            let nanos = SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .map(|d| d.as_nanos() as u64)
-                .unwrap_or(DEFAULT_FUZZ_SEED);
-            nanos ^ u64::from(process::id()) ^ 0xA076_1D64_78BD_642F
-        }
-        Ok(raw) => raw.trim().parse::<u64>().unwrap_or(DEFAULT_FUZZ_SEED),
-        Err(_) => DEFAULT_FUZZ_SEED,
-    };
-
-    let iters = env::var("MACSWEEP_FUZZ_ITERS")
-        .ok()
-        .and_then(|s| s.trim().parse::<usize>().ok())
-        .filter(|&n| n > 0)
-        .unwrap_or(DEFAULT_FUZZ_ITERS);
-
-    (seed, iters)
 }
 
 const SYSTEM_DENIED_PREFIXES: &[&str] = &[

@@ -8,6 +8,8 @@ members = [
     "crates/macsweep-cleaner",
     "crates/macsweep-telemetry",
     "crates/macsweep-ffi",
+    "crates/macsweep-support",
+    "crates/macsweep-testkit",
 ]
 
 [workspace.package]

@@ -1,8 +1,6 @@
-use std::env;
+use macsweep_testkit::{fuzz_config, FuzzRng};
 use std::ffi::{CStr, CString};
 use std::os::raw::c_char;
-use std::process;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use macsweep_core::{
     macsweep_clean_execute, macsweep_disable_user_agent, macsweep_free_string, macsweep_init,
@@ -11,42 +9,16 @@ use macsweep_core::{
 };
 use serde_json::Value;
 
-const DEFAULT_FUZZ_SEED: u64 = 0x4D41_4353_5745_4550;
-const DEFAULT_FUZZ_ITERS: usize = 500;
+/// Generators specific to this suite.
+trait SuiteRng {
+    /// Generates `len` non-NUL bytes suitable for constructing C strings (including invalid UTF-8).
+    fn random_c_bytes(&mut self, len: usize) -> Vec<u8>;
 
-/// Deterministic SplitMix64 PRNG for reproducible C-ABI fuzzing.
-struct FuzzRng {
-    state: u64,
+    /// Mutates a base slice while keeping it NUL-free until the trailing terminator.
+    fn mutate_c_bytes(&mut self, base: &[u8], max_len: usize) -> Vec<u8>;
 }
 
-impl FuzzRng {
-    /// Creates a new PRNG initialized from `seed`.
-    fn new(seed: u64) -> Self {
-        Self { state: seed }
-    }
-
-    /// Returns the next pseudo-random `u64`.
-    fn next_u64(&mut self) -> u64 {
-        self.state = self.state.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        let mut z = self.state;
-        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-        z ^ (z >> 31)
-    }
-
-    /// Returns an integer in `0..upper`.
-    fn gen_range(&mut self, upper: usize) -> usize {
-        if upper == 0 {
-            return 0;
-        }
-        (self.next_u64() as usize) % upper
-    }
-
-    /// Picks a random element from a non-empty slice.
-    fn pick<'a, T>(&mut self, items: &'a [T]) -> &'a T {
-        &items[self.gen_range(items.len())]
-    }
-
+impl SuiteRng for FuzzRng {
     /// Generates `len` non-NUL bytes suitable for constructing C strings (including invalid UTF-8).
     fn random_c_bytes(&mut self, len: usize) -> Vec<u8> {
         let mut out = Vec::with_capacity(len + 1);
@@ -88,29 +60,6 @@ impl FuzzRng {
         buf.push(0);
         buf
     }
-}
-
-/// Resolves fuzz seed and iteration count from `MACSWEEP_FUZZ_SEED` and `MACSWEEP_FUZZ_ITERS`.
-fn fuzz_config() -> (u64, usize) {
-    let seed = match env::var("MACSWEEP_FUZZ_SEED") {
-        Ok(raw) if raw.eq_ignore_ascii_case("random") => {
-            let nanos = SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .map(|d| d.as_nanos() as u64)
-                .unwrap_or(DEFAULT_FUZZ_SEED);
-            nanos ^ u64::from(process::id()) ^ 0xA076_1D64_78BD_642F
-        }
-        Ok(raw) => raw.trim().parse::<u64>().unwrap_or(DEFAULT_FUZZ_SEED),
-        Err(_) => DEFAULT_FUZZ_SEED,
-    };
-
-    let iters = env::var("MACSWEEP_FUZZ_ITERS")
-        .ok()
-        .and_then(|s| s.trim().parse::<usize>().ok())
-        .filter(|&n| n > 0)
-        .unwrap_or(DEFAULT_FUZZ_ITERS);
-
-    (seed, iters)
 }
 
 /// Decodes a raw JSON C-string pointer returned by `macsweep_*` and always frees it.

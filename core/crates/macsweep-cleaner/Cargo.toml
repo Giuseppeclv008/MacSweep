@@ -6,6 +6,7 @@ publish = false
 license.workspace = true
 
 [dependencies]
+macsweep-support = { path = "../macsweep-support" }
 macsweep-domain = { path = "../macsweep-domain" }
 libc = "0.2"
 trash = "5"

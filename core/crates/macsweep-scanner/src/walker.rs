@@ -1,8 +1,9 @@
 //! Bounded `rayon` thread pool and `jwalk`-based parallel filesystem sizing utilities.
 
+use macsweep_support::paths::normalize_lexical;
 use std::fs::{self, Metadata};
 use std::io;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, UNIX_EPOCH};
@@ -116,25 +117,6 @@ pub(crate) fn is_escaping_symlink(entry_path: &Path, root_dir: &Path) -> bool {
     };
     let raw_root_norm = normalize_lexical(root_dir);
     !resolved_lexical.starts_with(&root_canon) && !resolved_lexical.starts_with(&raw_root_norm)
-}
-
-/// Resolves `.` and `..` path components lexically without accessing the filesystem.
-fn normalize_lexical(path: &Path) -> PathBuf {
-    let mut out = PathBuf::new();
-    for comp in path.components() {
-        match comp {
-            Component::Prefix(p) => out.push(p.as_os_str()),
-            Component::RootDir => out.push(Component::RootDir.as_os_str()),
-            Component::CurDir => {}
-            Component::ParentDir => {
-                if matches!(out.components().next_back(), Some(Component::Normal(_))) {
-                    out.pop();
-                }
-            }
-            Component::Normal(seg) => out.push(seg),
-        }
-    }
-    out
 }
 
 pub(crate) struct CandidateEntry {
