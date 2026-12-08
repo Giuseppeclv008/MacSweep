@@ -1,2 +1,107 @@
 /* Title of the Settings panel and tooltip of the gear button */
 "settings.title" = "Settings";
+
+/* Subtitle under the Settings title */
+"settings.subtitle" = "Customize the interface and macOS permissions";
+
+/* Section header: simple or expert interface */
+"settings.mode.section" = "Interface Mode";
+
+/* Section header: macOS privacy permissions */
+"settings.privacy.section" = "Privacy & macOS Permissions";
+
+/* macOS permission "Full Disk Access" */
+"settings.fda.title" = "Full Disk Access";
+
+/* Status of Full Disk Access: granted */
+"settings.fda.active" = "Active";
+
+/* Status of Full Disk Access: not granted */
+"settings.fda.inactive" = "Inactive";
+
+/* Button opening macOS System Settings */
+"settings.fda.open" = "Open System Settings...";
+
+/* Permission row: Wi-Fi network name */
+"settings.wifi.title" = "Wi-Fi Network Name (SSID)";
+
+/* Status: network name is shown */
+"settings.wifi.visible" = "Visible";
+
+/* Status: network name is hidden */
+"settings.wifi.hidden" = "Hidden";
+
+/* Button to grant permission and show the Wi-Fi name */
+"settings.wifi.show" = "Show Wi-Fi name";
+
+/* Button quitting the app */
+"settings.quit" = "Quit MacSweep";
+
+/* Button closing a panel */
+"common.done" = "Done";
+
+/* Section header: app updates */
+"settings.updates.section" = "Updates";
+
+/* Button: check for a new version */
+"settings.updates.check" = "Check for updates";
+
+/* Button: install the update and restart the app */
+"update.installAndRelaunch" = "Install and restart";
+
+/* Button opening the GitHub download page */
+"update.downloadFromGitHub" = "Download from GitHub";
+
+/* Status: periodic update check is on */
+"settings.updates.idle" = "Periodic update check via GitHub Releases is active";
+
+/* Status: checking for updates now */
+"settings.updates.checking" = "Checking for updates on GitHub...";
+
+/* Status: app is current; argument is the time of the check */
+"settings.updates.upToDate" = "MacSweep is up to date (checked at %@)";
+
+/* Status: new version available; argument is the version */
+"settings.updates.available" = "%@ is available on GitHub";
+
+/* Status: downloading version %@ and verifying signature */
+"settings.updates.downloadingSigned" = "Downloading %@ and verifying PQC + SHA-256...";
+
+/* Status: downloading version %@ and verifying checksum */
+"settings.updates.downloading" = "Downloading %@ and verifying SHA-256...";
+
+/* Status: installing version %@ and restarting */
+"settings.updates.installing" = "Installing %@ and restarting...";
+
+/* Name of the simple interface mode */
+"mode.simple.title" = "Simple Mode";
+
+/* Name of the expert interface mode */
+"mode.expert.title" = "Expert Mode";
+
+/* Short label of simple mode in a switch */
+"mode.simple.short" = "Simple";
+
+/* Short label of expert mode in a switch */
+"mode.expert.short" = "Expert";
+
+/* Description of simple mode */
+"mode.simple.subtitle" = "Clear and guided interface for daily use, without technical terms.";
+
+/* Description of expert mode */
+"mode.expert.subtitle" = "Detailed metrics, file paths, dry-run, Docker cleanup, digital signatures, SHA-256, and Login Items.";
+
+/* Overall Mac health: very good */
+"health.good" = "Excellent";
+
+/* Overall Mac health: acceptable */
+"health.fair" = "Fair";
+
+/* Overall Mac health: needs attention */
+"health.attention" = "Attention";
+
+/* Section header: UI language */
+"settings.language.section" = "Language";
+
+/* Language option following macOS */
+"settings.language.system" = "System";

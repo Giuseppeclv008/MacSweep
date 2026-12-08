@@ -11,28 +11,28 @@ public enum UIMode: String, CaseIterable, Identifiable, Sendable {
     public var title: String {
         switch self {
         case .simple:
-            return "Modalità Semplice"
+            return L10n.tr("mode.simple.title")
         case .expert:
-            return "Modalità Esperto"
+            return L10n.tr("mode.expert.title")
         }
     }
 
     public var shortTitle: String {
         switch self {
         case .simple:
-            return "Semplice"
+            return L10n.tr("mode.simple.short")
         case .expert:
-            return "Esperto"
+            return L10n.tr("mode.expert.short")
         }
     }
 
     public var subtitle: String {
         switch self {
         case .simple:
-            return "Interfaccia chiara e guidata per uso quotidiano, senza termini tecnici."
+            return L10n.tr("mode.simple.subtitle")
         case .expert:
             return
-                "Metriche dettagliate, percorsi file, dry-run, pulizia Docker, firme digitali, SHA-256 e Login Items."
+                L10n.tr("mode.expert.subtitle")
         }
     }
 

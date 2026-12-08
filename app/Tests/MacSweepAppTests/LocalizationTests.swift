@@ -59,3 +59,20 @@ struct LocalizationTests {
         return value.matches(of: pattern).map { String($0.output) }.sorted()
     }
 }
+
+@Suite("LocalizedCopyTests")
+@MainActor
+struct LocalizedCopyTests {
+    @Test("interface modes and health labels follow the language")
+    func modesAndHealth() {
+        L10n.$languageOverride.withValue("en") {
+            #expect(UIMode.simple.shortTitle == "Simple")
+            #expect(UIMode.expert.title == "Expert Mode")
+            #expect(MacHealthStatus.good.label == "Excellent")
+        }
+        L10n.$languageOverride.withValue("it") {
+            #expect(UIMode.simple.shortTitle == "Semplice")
+            #expect(MacHealthStatus.good.label == "Ottimo")
+        }
+    }
+}

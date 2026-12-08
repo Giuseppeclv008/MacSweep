@@ -77,6 +77,9 @@ public struct MenuBarPopoverView: View {
                 dashboardBody
             }
         }
+        // Rebuild the content when the language changes.
+        .id(settingsStore.language)
+        .environment(\.locale, L10n.locale)
         .frame(width: 396)
         .background(
             PopoverWindowHostBridge { window in

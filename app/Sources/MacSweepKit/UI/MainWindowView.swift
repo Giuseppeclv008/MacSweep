@@ -165,6 +165,9 @@ public struct MainWindowView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        // Rebuild the content when the language changes; selection state lives on this view.
+        .id(settingsStore.language)
+        .environment(\.locale, L10n.locale)
         .frame(minWidth: 780, minHeight: 560)
         .onAppear {
             onWindowAppear()
@@ -194,6 +197,8 @@ public struct MainWindowView: View {
                     showSettingsSheet = false
                 }
             )
+            .id(settingsStore.language)
+            .environment(\.locale, L10n.locale)
         }
         .sheet(item: $pendingDisableFinding) { finding in
             disableAgentConfirmationSheet(for: finding)

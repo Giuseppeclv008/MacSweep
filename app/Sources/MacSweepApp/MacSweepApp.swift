@@ -106,6 +106,8 @@ private final class AppContainer {
             workspaceActions: workspaceActions
         )
         let settingsStore = AppSettingsStore()
+        L10n.setLanguage(settingsStore.language.code())
+        settingsStore.onLanguageChange = { L10n.setLanguage($0.code()) }
 
         storeRef.store = telemetryStore
         self.workspaceActions = workspaceActions
