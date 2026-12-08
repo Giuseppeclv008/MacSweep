@@ -31,5 +31,6 @@ mod tests {
         let normalized = normalize_lexical(Path::new("/a/./b/../c"));
         assert_eq!(normalized, PathBuf::from("/a/c"));
         assert_eq!(normalize_lexical(Path::new("/../..")), PathBuf::from("/"));
+        assert_eq!(normalize_lexical(Path::new("./a/b/..")), PathBuf::from("a"));
     }
 }

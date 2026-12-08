@@ -42,3 +42,28 @@ impl CommandRunner for StdCommandRunner {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Output, exit status and arguments pass through without a shell, also via `Arc`.
+    #[test]
+    fn captures_stdout_and_exit_status() {
+        let runner = Arc::new(StdCommandRunner);
+
+        let echoed = runner.run("/bin/echo", &["a;b", "$HOME"]).unwrap();
+        assert!(echoed.success);
+        assert_eq!(echoed.stdout, "a;b $HOME\n");
+        assert!(echoed.stderr.is_empty());
+
+        let failed = runner.run("/usr/bin/false", &[]).unwrap();
+        assert!(!failed.success);
+    }
+
+    /// A program that cannot be started is an error, not a failed exit status.
+    #[test]
+    fn reports_unlaunchable_programs() {
+        assert!(StdCommandRunner.run("/nonexistent/binary", &[]).is_err());
+    }
+}
