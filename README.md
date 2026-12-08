@@ -80,16 +80,16 @@ MacSweep combines a real-time hardware & network system monitor overlay with a p
 - **Protected Mutations:** requires explicit confirmation plus Touch ID / macOS password (`LAContext`) before pruning selected resources.
 
 ### In-App Update Check & One-Click Update (`Menu Bar Overlay`, `Main Window`, `Settings -> Aggiornamenti`)
-- **Location:** `app/Sources/MacSweepKit/Models/UpdateModels.swift`, `app/Sources/MacSweepKit/Protocols/UpdateProtocols.swift`, `app/Sources/MacSweepKit/Native/GitHubAppUpdateProvider.swift`, `app/Sources/MacSweepKit/State/AppUpdateStore.swift`, `app/Sources/MacSweepKit/UI/UpdateBannerView.swift`, `app/Sources/MacSweepKit/UI/SettingsSheetView.swift`.
+- **Location:** `app/Sources/MacSweepKit/Models/UpdateModels.swift`, `app/Sources/MacSweepKit/Protocols/UpdateProtocols.swift`, `app/Sources/MacSweepKit/Bridge/RustBridge.swift` (`RustReleaseSignatureVerifier`), `app/Sources/MacSweepKit/Native/GitHubAppUpdateProvider.swift`, `app/Sources/MacSweepKit/State/AppUpdateStore.swift`, `app/Sources/MacSweepKit/UI/UpdateBannerView.swift`, `app/Sources/MacSweepKit/UI/SettingsSheetView.swift`, `core/crates/macsweep-security/src/release_signing.rs`, `core/crates/macsweep-ffi/src/lib.rs`, `resources/release-signing-pub.json`.
 - **Periodic & Manual Detection:** compares the running `CFBundleShortVersionString` against GitHub Releases (`releases/latest`) every 6 hours and on demand via **Verifica aggiornamenti** in Settings.
-- **SHA-256 Verified One-Click Update:** downloads the `arm64` `.zip`/`.dmg` release asset, verifies its SHA-256 checksum against `SHA256SUMS.txt` (or asset digest) and `codesign`, atomically replaces the writable `.app` bundle via a detached helper, and relaunches the app.
-- **Safe Fallback:** if the install path is read-only, translocated, or offline, preserves the notification banner and opens the GitHub Release page via **Scarica da GitHub**.
+- **Hybrid Post-Quantum + SHA-256 Verification:** when a pinned release public key is active in `resources/release-signing-pub.json`, downloads `SHA256SUMS.txt` + `SHA256SUMS.txt.pqc.sig.json` and verifies **both** `Ed25519` and NIST FIPS 204 `ML-DSA-65` signatures via `macsweep_verify_release_signature` before downloading or extracting any `arm64` archive.
+- **One-Click Install & Safe Fallback:** verifies archive SHA-256 digest and `codesign`, atomically swaps the writable `.app` bundle via a detached helper and relaunches; if read-only, translocated, offline, or signature-missing, preserves the notification banner with **Scarica da GitHub**.
 
 ---
 
 ## Architecture
 
-MacSweep follows **Clean Architecture** and **SOLID** boundaries. `macsweep-domain` has zero OS or I/O dependencies (`serde` / `serde_json` only), all adapter crates depend strictly inward on `macsweep-domain`, and `macsweep-ffi` wires the composition root exposed via an 11-function C ABI.
+MacSweep follows **Clean Architecture** and **SOLID** boundaries. `macsweep-domain` has zero OS or I/O dependencies (`serde` / `serde_json` only), all adapter crates depend strictly inward on `macsweep-domain`, and `macsweep-ffi` wires the composition root exposed via a 13-function C ABI.
 
 ```mermaid
 flowchart LR
@@ -115,7 +115,7 @@ flowchart LR
 | Domain | `core/crates/macsweep-domain` | Pure entities, DTOs, port traits, and use cases (`SmartScan`, `Clean`, `Telemetry`) |
 | Safety | `core/crates/macsweep-safety` | Component-by-component symlink containment, allow/deny policies, JSONL audit sink |
 | Scanner | `core/crates/macsweep-scanner` | Parallel junk discovery (`rayon` + `jwalk`) and priority deduplication |
-| Security | `core/crates/macsweep-security` | Launch plist parser, quarantine check, Apple code signing, IOC SHA-256 matcher, `sfltool dumpbtm` |
+| Security | `core/crates/macsweep-security` | Launch plist parser, quarantine check, Apple code signing, IOC SHA-256 matcher, `sfltool dumpbtm`, hybrid `Ed25519 + ML-DSA-65` release signing (`macsweep-release-sign`) |
 | Cleaner | `core/crates/macsweep-cleaner` | `NSFileManager` Trash backend (`trash`), guarded permanent Trash deletion, `launchctl bootout` |
 | Telemetry | `core/crates/macsweep-telemetry` | Darwin CPU/RAM, IOKit thermals/USB/battery, `statvfs`, `getifaddrs` network/volumes |
 | FFI | `core/crates/macsweep-ffi` | Panic-safe `extern "C"` C ABI (`macsweep_core.h`), async scan registry, FDA check |
@@ -129,6 +129,15 @@ flowchart LR
 Download the latest release from [GitHub Releases](https://github.com/Giuseppeclv008/MacSweep/releases):
 - **`MacSweep-vX.Y.Z-arm64.dmg`** (recommended): open the disk image and drag `MacSweep.app` into **Applications**.
 - **`MacSweep-vX.Y.Z-arm64.zip`**: portable compressed app bundle + `SHA256SUMS.txt` verification file.
+- **`SHA256SUMS.txt.pqc.sig.json`**: detached hybrid `Ed25519 + ML-DSA-65` signature manifest (published when `RELEASE_PQC_SIGNING_KEY_JSON` secret is configured).
+
+Verify downloaded release artifacts locally against the pinned public key (`resources/release-signing-pub.json`):
+```bash
+./scripts/verify-release.sh \
+  --checksums ~/Downloads/SHA256SUMS.txt \
+  --signature ~/Downloads/SHA256SUMS.txt.pqc.sig.json \
+  --artifact ~/Downloads/MacSweep-vX.Y.Z-arm64.dmg
+```
 
 ### Build from Source
 #### Requirements
@@ -202,6 +211,37 @@ MACSWEEP_FUZZ_ITERS=20000 MACSWEEP_FUZZ_SEED=5566801808239412560 \
   cargo test --locked --workspace --manifest-path core/Cargo.toml fuzz
 ```
 
+### Test Coverage
+
+[`scripts/coverage.sh`](scripts/coverage.sh) produces the two report formats SonarQube Cloud imports,
+written to `coverage/` (git-ignored):
+
+| Report | Format | Sonar parameter |
+| --- | --- | --- |
+| `coverage/rust-lcov.info` | LCOV (`cargo llvm-cov`) | `sonar.rust.lcov.reportPaths` |
+| `coverage/swift-coverage.xml` | Generic coverage XML | `sonar.coverageReportPaths` |
+
+```bash
+# Prerequisite (once): coverage instrumentation tooling
+cargo install cargo-llvm-cov --locked
+rustup component add llvm-tools-preview   # skipped on Homebrew Rust; see note below
+
+# Generate both reports (or --rust-only / --swift-only)
+./scripts/coverage.sh
+```
+
+Swift has no native SonarQube LCOV importer for SwiftPM projects, so the Swift profile is exported
+with `llvm-cov export -format=lcov` and converted by
+[`scripts/lcov-to-sonar-generic.py`](scripts/lcov-to-sonar-generic.py) into Sonar's generic coverage
+XML. Both reports are rewritten to repository-relative paths, because coverage is generated on a macOS
+runner and imported by the Linux scanner job. On Homebrew Rust installs (no `rustup`), the script
+falls back to a Homebrew LLVM whose major version matches `rustc`.
+
+> **Coverage requires CI-based Sonar analysis.** SonarCloud Automatic Analysis cannot ingest coverage
+> reports. Disable Automatic Analysis in SonarCloud project settings **first**, then set the
+> `SONAR_ANALYSIS_METHOD=ci` repository variable. Until then the `Sonar Coverage (macOS arm64)` and
+> `SonarQube Cloud` jobs intentionally self-skip.
+
 ---
 
 ## Automated CI & Security Pipeline
@@ -210,6 +250,19 @@ Every push and pull request runs automated quality and security checks for free 
 - **CI (`.github/workflows/ci.yml`):** `./scripts/format.sh --check` (`rustfmt`, `swift format`, script syntax), `clippy -D warnings`, Rust workspace tests, Swift tests, `MacSweep.app` bundle verification (`plutil`, `codesign`, `Mach-O arm64`).
 - **Supply Chain & Licenses (`core/deny.toml`):** `cargo-audit` (RustSec CVE checks), `cargo-deny` (yanked crates, license allowlist, unknown registry/git blocking), and GitHub Dependency Review on PRs.
 - **SAST & Secrets:** **CodeQL v4** (Rust, Swift, GitHub Actions), **Gitleaks**, **ShellCheck**, **OpenSSF Scorecard**, plus optional **SonarQube Cloud** (`SONAR_TOKEN`) and **Snyk Code** (`SNYK_TOKEN`).
-- **Supply-Chain Hardening & Releases:** **StepSecurity Harden-Runner** (`egress-policy: audit`), **Dependabot**, and automated semver macOS releases on code pushes to `main` (`.github/workflows/release.yml` + `scripts/next-version.py`) with SHA-256 checksums and SLSA build provenance attestations (`actions/attest`). Documentation-only merges to `main` (`*.md`, `docs/**`, `LICENSE`, issue/PR templates) automatically skip release creation.
+- **Code Coverage:** the `Sonar Coverage (macOS arm64)` job runs [`scripts/coverage.sh`](scripts/coverage.sh) and hands Rust LCOV + Swift generic-XML reports to the `SonarQube Cloud` job, so coverage is refreshed on every pull request and on every merge to `main` (requires `SONAR_ANALYSIS_METHOD=ci`).
+- **Supply-Chain Hardening & Releases:** **StepSecurity Harden-Runner** (`egress-policy: audit`), **Dependabot**, and automated semver macOS releases on code pushes to `main` (`.github/workflows/release.yml` + `scripts/next-version.py`) with SHA-256 checksums, hybrid `Ed25519 + ML-DSA-65` post-quantum manifest signatures (`macsweep-release-sign`), and SLSA build provenance attestations (`actions/attest`). Documentation-only merges to `main` (`*.md`, `docs/**`, `LICENSE`, issue/PR templates) automatically skip release creation.
+
+### Maintainer Key Setup & Rotation (`Ed25519 + ML-DSA-65`)
+1. Generate an offline keypair outside the repository:
+   ```bash
+   cargo build --locked --release --bin macsweep-release-sign -p macsweep-security --manifest-path core/Cargo.toml
+   ./core/target/release/macsweep-release-sign keygen \
+     --public-out resources/release-signing-pub.json \
+     --secret-out "$HOME/macsweep-release-signing.secret.json" \
+     --key-id-prefix macsweep-2026
+   ```
+2. Commit `resources/release-signing-pub.json` via Pull Request so both release builds and in-app updates pin the public key.
+3. Upload the contents of `$HOME/macsweep-release-signing.secret.json` to GitHub Repository Secrets as `RELEASE_PQC_SIGNING_KEY_JSON` (`gh secret set RELEASE_PQC_SIGNING_KEY_JSON < "$HOME/macsweep-release-signing.secret.json"`), then keep an encrypted offline backup and remove temporary unencrypted copies.
 
 See [SECURITY.md](SECURITY.md) for private vulnerability reporting and [LICENSE](LICENSE) for MIT license terms.

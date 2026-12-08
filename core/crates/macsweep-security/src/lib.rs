@@ -4,6 +4,7 @@
 pub mod checks;
 pub mod codesign;
 pub mod ioc;
+pub mod release_signing;
 
 use std::sync::Arc;
 

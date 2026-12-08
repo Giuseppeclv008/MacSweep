@@ -11,10 +11,11 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::Path;
 
 use macsweep_domain::models::{
-    CleanError, CleanReport, CleanRequest, DisableAgentReport, ErrorCode, FfiResponse, ScanOptions,
-    ScanPollResponse, SecurityFinding, TelemetrySnapshot,
+    CleanError, CleanReport, CleanRequest, DisableAgentReport, ErrorCode, FfiResponse,
+    ReleaseSignatureVerification, ScanOptions, ScanPollResponse, SecurityFinding,
+    TelemetrySnapshot,
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::scan_registry::global_scan_registry;
 
@@ -245,6 +246,82 @@ pub extern "C" fn macsweep_scan_login_items() -> *mut c_char {
 #[no_mangle]
 pub extern "C" fn macsweep_check_fda() -> i32 {
     catch_unwind(fda::check_fda).unwrap_or(-1)
+}
+
+/// JSON request payload for [`macsweep_verify_release_signature`].
+#[derive(Deserialize)]
+struct VerifyReleaseSignatureRequest {
+    payload: String,
+    signature_json: String,
+    #[serde(default)]
+    public_key_json: Option<String>,
+    #[serde(default)]
+    expected_context: Option<String>,
+}
+
+/// Verifies a hybrid `Ed25519 + ML-DSA-65` release signature for a `SHA256SUMS.txt` payload.
+///
+/// Caller MUST free the returned non-NULL string via [`macsweep_free_string`].
+///
+/// # Safety
+///
+/// `request_json` must point to a valid NUL-terminated JSON string containing
+/// `payload`, `signature_json`, optional `public_key_json`, and optional `expected_context`.
+#[no_mangle]
+pub unsafe extern "C" fn macsweep_verify_release_signature(
+    request_json: *const c_char,
+) -> *mut c_char {
+    let res = catch_unwind(AssertUnwindSafe(|| {
+        let req_str = match cstr_to_str(request_json, "request_json") {
+            Ok(s) => s,
+            Err(msg) => {
+                return into_c_json(&FfiResponse::<ReleaseSignatureVerification>::err(
+                    ErrorCode::InvalidInput,
+                    msg,
+                ));
+            }
+        };
+
+        let req: VerifyReleaseSignatureRequest = match serde_json::from_str(req_str) {
+            Ok(parsed) => parsed,
+            Err(err) => {
+                return into_c_json(&FfiResponse::<ReleaseSignatureVerification>::err(
+                    ErrorCode::InvalidInput,
+                    format!("invalid verify_release_signature JSON: {err}"),
+                ));
+            }
+        };
+
+        let expected_context = req.expected_context.as_deref().or(Some(
+            macsweep_security::release_signing::DEFAULT_SIGNATURE_CONTEXT,
+        ));
+
+        match macsweep_security::release_signing::verify_release_payload_json(
+            req.payload.as_bytes(),
+            &req.signature_json,
+            req.public_key_json.as_deref(),
+            expected_context,
+        ) {
+            Ok(result) => into_c_json(&FfiResponse::ok(result)),
+            Err(err) => into_c_json(&FfiResponse::<ReleaseSignatureVerification>::err(
+                ErrorCode::InvalidInput,
+                err.to_string(),
+            )),
+        }
+    }));
+
+    res.unwrap_or_else(panic_response::<ReleaseSignatureVerification>)
+}
+
+/// Checks whether the bundled hybrid `Ed25519 + ML-DSA-65` release public key is active.
+///
+/// Returns `1` = configured, `0` = unconfigured, `-1` = internal error.
+#[no_mangle]
+pub extern "C" fn macsweep_release_pqc_key_configured() -> i32 {
+    catch_unwind(|| {
+        i32::from(macsweep_security::release_signing::is_bundled_public_key_configured())
+    })
+    .unwrap_or(-1)
 }
 
 /// Frees a non-NULL string pointer previously returned by a `macsweep_*` FFI call.

@@ -7,8 +7,9 @@ use std::time::{Duration, Instant};
 
 use macsweep_core::{
     macsweep_check_fda, macsweep_clean_execute, macsweep_disable_user_agent, macsweep_free_string,
-    macsweep_init, macsweep_smart_scan_cancel, macsweep_smart_scan_drop, macsweep_smart_scan_poll,
-    macsweep_smart_scan_start, macsweep_telemetry_snapshot,
+    macsweep_init, macsweep_release_pqc_key_configured, macsweep_smart_scan_cancel,
+    macsweep_smart_scan_drop, macsweep_smart_scan_poll, macsweep_smart_scan_start,
+    macsweep_telemetry_snapshot, macsweep_verify_release_signature,
 };
 use macsweep_domain::models::{
     CleanItemStatus, CleanReport, CleanRequest, CleanTarget, DisableAgentReport, ErrorCode,
@@ -373,4 +374,66 @@ fn test_ffi_clean_dry_run_round_trip() {
 fn test_ffi_check_fda_returns_valid_tristate() {
     let fda = macsweep_check_fda();
     assert!([-1, 0, 1].contains(&fda), "unexpected FDA value: {fda}");
+}
+
+#[test]
+/// Ensures `macsweep_release_pqc_key_configured` returns a valid boolean tristate (`0` or `1`).
+fn test_ffi_release_pqc_key_configured_returns_valid_state() {
+    let configured = macsweep_release_pqc_key_configured();
+    assert!(
+        [0, 1].contains(&configured),
+        "unexpected pqc configured state: {configured}"
+    );
+}
+
+#[test]
+/// Verifies hybrid release signatures and structured rejections across the C-ABI boundary.
+fn test_ffi_verify_release_signature_roundtrip_and_tamper_rejection() {
+    use macsweep_domain::models::ReleaseSignatureVerification;
+    use macsweep_security::release_signing::{
+        generate_hybrid_keypair, sign_release_payload, DEFAULT_SIGNATURE_CONTEXT,
+        HYBRID_SIGNATURE_SCHEME,
+    };
+
+    let null_ptr = unsafe { macsweep_verify_release_signature(std::ptr::null()) };
+    let null_resp: FfiResponse<ReleaseSignatureVerification> = unsafe { read_and_free(null_ptr) };
+    assert!(!null_resp.ok);
+    assert_eq!(
+        null_resp.error.expect("null error").code,
+        ErrorCode::InvalidInput
+    );
+
+    let (pub_key, sec_key) = generate_hybrid_keypair("ffi-test").expect("keygen");
+    let payload = "deadbeef  MacSweep-v9.9.9-arm64.zip\n";
+    let sig = sign_release_payload(payload.as_bytes(), &sec_key, DEFAULT_SIGNATURE_CONTEXT)
+        .expect("sign");
+
+    let valid_req = serde_json::json!({
+        "payload": payload,
+        "signature_json": serde_json::to_string(&sig).unwrap(),
+        "public_key_json": serde_json::to_string(&pub_key).unwrap(),
+    });
+    let valid_cstr = CString::new(valid_req.to_string()).unwrap();
+    let valid_resp: FfiResponse<ReleaseSignatureVerification> =
+        unsafe { read_and_free(macsweep_verify_release_signature(valid_cstr.as_ptr())) };
+    assert!(valid_resp.ok, "unexpected error: {:?}", valid_resp.error);
+    let data = valid_resp.data.expect("verification payload");
+    assert!(data.valid);
+    assert!(data.ed25519_valid);
+    assert!(data.ml_dsa_65_valid);
+    assert_eq!(data.scheme, HYBRID_SIGNATURE_SCHEME);
+
+    let tampered_req = serde_json::json!({
+        "payload": "cafebabe  MacSweep-v9.9.9-arm64.zip\n",
+        "signature_json": serde_json::to_string(&sig).unwrap(),
+        "public_key_json": serde_json::to_string(&pub_key).unwrap(),
+    });
+    let tampered_cstr = CString::new(tampered_req.to_string()).unwrap();
+    let tampered_resp: FfiResponse<ReleaseSignatureVerification> =
+        unsafe { read_and_free(macsweep_verify_release_signature(tampered_cstr.as_ptr())) };
+    assert!(tampered_resp.ok);
+    let tampered_data = tampered_resp.data.expect("verification payload");
+    assert!(!tampered_data.valid);
+    assert!(!tampered_data.ed25519_valid);
+    assert!(!tampered_data.ml_dsa_65_valid);
 }

@@ -216,6 +216,10 @@ public struct UpdateBannerView: View {
         switch updateStore.status {
         case .available(let release):
             if release.supportsAutomaticInstall {
+                if release.signatureAsset != nil {
+                    return
+                        "Versione attuale \(updateStore.currentVersion.tagString). Installazione verificata PQC + SHA-256 con riavvio automatico."
+                }
                 return
                     "Versione attuale \(updateStore.currentVersion.tagString). Installazione verificata SHA-256 con riavvio automatico."
             }

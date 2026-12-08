@@ -673,3 +673,15 @@ impl From<SafetyError> for CleanError {
         Self::Safety(value)
     }
 }
+
+/// Result of verifying a hybrid Ed25519 + ML-DSA-65 release signature against pinned public keys.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReleaseSignatureVerification {
+    pub valid: bool,
+    pub scheme: String,
+    pub key_id: String,
+    pub ed25519_valid: bool,
+    pub ml_dsa_65_valid: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+}

@@ -116,12 +116,55 @@ jobs:
           RELEASE_TAG: ${{ needs.resolve-version.outputs.tag }}
         run: ./scripts/package-release.sh "${RELEASE_TAG}"
 
+      - name: Sign SHA256SUMS.txt with hybrid Ed25519 + ML-DSA-65 key
+        env:
+          RELEASE_PQC_SIGNING_KEY_JSON: ${{ secrets.RELEASE_PQC_SIGNING_KEY_JSON }}
+        run: |
+          if [[ -z "${RELEASE_PQC_SIGNING_KEY_JSON:-}" ]]; then
+            echo "::notice::RELEASE_PQC_SIGNING_KEY_JSON secret is not configured; skipping hybrid PQC manifest signing."
+            exit 0
+          fi
+
+          SECRET_KEY_FILE=""
+          cleanup_pqc_secret() {
+            if [[ -n "$SECRET_KEY_FILE" && -f "$SECRET_KEY_FILE" ]]; then
+              rm -f "$SECRET_KEY_FILE"
+            fi
+          }
+          trap cleanup_pqc_secret EXIT INT TERM
+
+          cargo build --locked --release --bin macsweep-release-sign -p macsweep-security --manifest-path core/Cargo.toml
+
+          OLD_UMASK="$(umask)"
+          umask 077
+          SECRET_KEY_FILE="$(mktemp)"
+          umask "$OLD_UMASK"
+          printf '%s' "$RELEASE_PQC_SIGNING_KEY_JSON" > "$SECRET_KEY_FILE"
+
+          ./core/target/release/macsweep-release-sign sign \
+            --payload dist/SHA256SUMS.txt \
+            --secret-key "$SECRET_KEY_FILE" \
+            --out dist/SHA256SUMS.txt.pqc.sig.json
+
+          ./core/target/release/macsweep-release-sign verify \
+            --payload dist/SHA256SUMS.txt \
+            --signature dist/SHA256SUMS.txt.pqc.sig.json \
+            --public-key resources/release-signing-pub.json
+
       - name: Generate build provenance attestations
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
         with:
           subject-path: |
             dist/MacSweep-${{ needs.resolve-version.outputs.tag }}-arm64.dmg
             dist/MacSweep-${{ needs.resolve-version.outputs.tag }}-arm64.zip
+
+      - name: Generate provenance attestations for release signature manifests
+        if: hashFiles('dist/SHA256SUMS.txt.pqc.sig.json') != ''
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-path: |
+            dist/SHA256SUMS.txt
+            dist/SHA256SUMS.txt.pqc.sig.json
 
       - name: Publish GitHub Release & create tag
         env:
@@ -138,13 +181,21 @@ jobs:
           1. Download **MacSweep-${RELEASE_TAG}-arm64.dmg** (recommended) and drag **MacSweep.app** into **Applications**, or extract **MacSweep-${RELEASE_TAG}-arm64.zip**.
           2. Because builds are currently ad-hoc signed, on first launch right-click **MacSweep.app** -> **Open** (or run \`xattr -dr com.apple.quarantine /Applications/MacSweep.app\`).
           3. Look for the sparkles icon in the top-right macOS menu bar.
+          4. Verify release checksums & hybrid post-quantum signature (\`Ed25519 + ML-DSA-65\`) via \`SHA256SUMS.txt\` and \`SHA256SUMS.txt.pqc.sig.json\` (\`./scripts/verify-release.sh\`).
           EOF
           )
 
+          RELEASE_ASSETS=(
+            "dist/MacSweep-${RELEASE_TAG}-arm64.dmg"
+            "dist/MacSweep-${RELEASE_TAG}-arm64.zip"
+            "dist/SHA256SUMS.txt"
+          )
+          if [[ -f dist/SHA256SUMS.txt.pqc.sig.json ]]; then
+            RELEASE_ASSETS+=("dist/SHA256SUMS.txt.pqc.sig.json")
+          fi
+
           gh release create "${RELEASE_TAG}" \
-            "dist/MacSweep-${RELEASE_TAG}-arm64.dmg" \
-            "dist/MacSweep-${RELEASE_TAG}-arm64.zip" \
-            dist/SHA256SUMS.txt \
+            "${RELEASE_ASSETS[@]}" \
             --target "${GITHUB_SHA}" \
             --title "MacSweep ${RELEASE_TAG}" \
             --generate-notes \

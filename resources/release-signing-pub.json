@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "scheme": "ed25519+ml-dsa-65",
+  "configured": false,
+  "key_id": "unconfigured",
+  "ed25519_public_key_hex": "",
+  "ml_dsa_65_public_key_hex": ""
+}
