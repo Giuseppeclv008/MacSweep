@@ -186,6 +186,7 @@ struct AppUpdateTests {
 
         let provider = GitHubAppUpdateProvider(
             httpClient: stubHTTP,
+            signatureVerifier: UnconfiguredSignatureVerifier(),
             targetBundleURL: targetApp,
             expectedBundleIdentifier: "io.macsweep.app",
             currentPID: 4242,
@@ -211,7 +212,11 @@ struct AppUpdateTests {
             }
             return (zipData, 200)
         }
-        let badChecksumProvider = GitHubAppUpdateProvider(httpClient: badSumsHTTP, targetBundleURL: targetApp)
+        let badChecksumProvider = GitHubAppUpdateProvider(
+            httpClient: badSumsHTTP,
+            signatureVerifier: UnconfiguredSignatureVerifier(),
+            targetBundleURL: targetApp
+        )
         do {
             _ = try await badChecksumProvider.downloadAndVerifyArchive(for: release)
             Issue.record("Expected checksumMismatch error")
@@ -697,5 +702,20 @@ extension AppUpdateTests {
             _ = try await tamperedProvider.downloadAndVerifyArchive(for: missingSigRelease)
         }
         #expect(tamperedDownloads.count == 0)
+    }
+}
+
+/// Pins the provider to the checksum-only path, independent of the bundled release key.
+private struct UnconfiguredSignatureVerifier: ReleaseSignatureVerifying {
+    let isBundledPublicKeyConfigured = false
+
+    /// Fails the test if signature verification is reached without a configured key.
+    func verifyReleaseSignature(
+        payload: String,
+        signatureJSON: String,
+        publicKeyJSON: String?
+    ) throws -> ReleaseSignatureVerificationResult {
+        Issue.record("Signature verification must not run without a configured key")
+        throw AppUpdateError.missingSignature
     }
 }
