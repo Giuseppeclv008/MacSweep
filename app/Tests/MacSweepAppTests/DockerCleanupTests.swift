@@ -234,25 +234,25 @@ struct DockerCleanupTests {
         )
 
         await dockerStore.refresh()
-        try renderDockerViewPNG(
+        try renderViewPNG(
             window, size: CGSize(width: 920, height: 660),
             outputURL: tmpDir.appendingPathComponent("docker-available.png"))
         await Task.yield()
 
         await dockerStore.refresh()
-        try renderDockerViewPNG(
+        try renderViewPNG(
             window, size: CGSize(width: 920, height: 660),
             outputURL: tmpDir.appendingPathComponent("docker-daemon-down.png"))
         await Task.yield()
 
         await dockerStore.refresh()
-        try renderDockerViewPNG(
+        try renderViewPNG(
             window, size: CGSize(width: 920, height: 660),
             outputURL: tmpDir.appendingPathComponent("docker-missing.png"))
         await Task.yield()
 
         settingsStore.mode = .simple
-        try renderDockerViewPNG(
+        try renderViewPNG(
             window, size: CGSize(width: 920, height: 660), outputURL: tmpDir.appendingPathComponent("simple-mode.png"))
         await Task.yield()
 
@@ -393,60 +393,4 @@ private struct StubDockerWorkspaceActions: WorkspaceActionsProvider {
     func ejectVolume(mountPath: String) throws {}
     func openFullDiskAccessSettings() {}
     func openURL(_ url: URL) {}
-}
-
-@MainActor
-private func renderDockerViewPNG<V: View>(_ view: V, size: CGSize, outputURL: URL) throws {
-    let wrapped = ZStack {
-        Color(nsColor: .windowBackgroundColor)
-        view
-    }
-    .frame(width: size.width, height: size.height)
-    .preferredColorScheme(.dark)
-
-    let rect = NSRect(origin: .zero, size: size)
-    let window = NSWindow(
-        contentRect: rect,
-        styleMask: [.borderless],
-        backing: .buffered,
-        defer: false
-    )
-    window.appearance = NSAppearance(named: .darkAqua)
-    window.backgroundColor = .windowBackgroundColor
-    window.isOpaque = true
-
-    let hosting = NSHostingView(rootView: wrapped)
-    hosting.frame = rect
-    hosting.appearance = NSAppearance(named: .darkAqua)
-    window.contentView = hosting
-
-    hosting.layoutSubtreeIfNeeded()
-    RunLoop.main.run(until: Date().addingTimeInterval(0.05))
-    hosting.layoutSubtreeIfNeeded()
-
-    let scale = 2
-    guard
-        let rep = NSBitmapImageRep(
-            bitmapDataPlanes: nil,
-            pixelsWide: Int(size.width) * scale,
-            pixelsHigh: Int(size.height) * scale,
-            bitsPerSample: 8,
-            samplesPerPixel: 4,
-            hasAlpha: true,
-            isPlanar: false,
-            colorSpaceName: .deviceRGB,
-            bytesPerRow: 0,
-            bitsPerPixel: 0
-        )
-    else {
-        throw NSError(domain: "DockerScreenshot", code: 1)
-    }
-    rep.size = size
-    hosting.cacheDisplay(in: rect, to: rep)
-
-    guard let pngData = rep.representation(using: .png, properties: [:]) else {
-        throw NSError(domain: "DockerScreenshot", code: 2)
-    }
-    try pngData.write(to: outputURL)
-    window.orderOut(nil)
 }

@@ -83,23 +83,11 @@ struct UIViewTests {
 
     @Test("MenuBarPopoverView and MainWindowView construct cleanly with stores")
     func testViewConstructionAndTabMetadata() {
-        let engine = StubCoreEngineClient()
-        let auth = StubLocalAuthenticator()
-        let workspace = StubWorkspaceActionsProvider()
-        let telemetryStore = TelemetryStore(
-            engine: engine,
-            wifiProvider: StubWiFiProvider(),
-            storagePurgeableProvider: StubStorageProvider(),
-            bluetoothProvider: StubBluetoothProvider(),
-            locationPermissionProvider: StubLocationProvider(),
-            workspaceActions: workspace,
-            startImmediately: false
-        )
-        let smartScanStore = SmartScanStore(engine: engine, authenticator: auth)
-        let suiteName = "local.macsweep.tests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suiteName)!
-        defer { defaults.removePersistentDomain(forName: suiteName) }
-        let settingsStore = AppSettingsStore(userDefaults: defaults)
+        let stores = StubStores()
+        let workspace = stores.workspace
+        let telemetryStore = stores.telemetry
+        let smartScanStore = stores.scan
+        let settingsStore = stores.settings
 
         let popover = MenuBarPopoverView(
             telemetryStore: telemetryStore,
@@ -509,23 +497,12 @@ struct UIViewTests {
         let emptyGroups = ThermalComponentGroupSummary.build(from: [])
         #expect(emptyGroups.isEmpty)
 
-        let engine = StubCoreEngineClient()
-        let auth = StubLocalAuthenticator()
-        let workspace = StubWorkspaceActionsProvider()
-        let telemetryStore = TelemetryStore(
-            engine: engine,
-            wifiProvider: StubWiFiProvider(),
-            storagePurgeableProvider: StubStorageProvider(),
-            bluetoothProvider: StubBluetoothProvider(),
-            locationPermissionProvider: StubLocationProvider(),
-            workspaceActions: workspace,
-            startImmediately: false
-        )
-        let smartScanStore = SmartScanStore(engine: engine, authenticator: auth)
-        let suiteName = "local.macsweep.tests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suiteName)!
-        defer { defaults.removePersistentDomain(forName: suiteName) }
-        let settingsStore = AppSettingsStore(userDefaults: defaults)
+        let stores = StubStores()
+        let engine = stores.engine
+        let workspace = stores.workspace
+        let telemetryStore = stores.telemetry
+        let smartScanStore = stores.scan
+        let settingsStore = stores.settings
         settingsStore.mode = .expert
 
         let thermalViewEmpty = ThermalSensorsView(telemetryStore: telemetryStore)
@@ -668,63 +645,26 @@ struct UIViewTests {
     }
 }
 
-@MainActor
-private func renderViewPNG<V: View>(_ view: V, size: CGSize, outputURL: URL) throws {
-    let wrapped = ZStack {
-        Color(nsColor: .windowBackgroundColor)
-        view
+/// Engine behaviour that does nothing, shared by the stub and demo clients.
+private protocol InertEngineClient: CoreEngineClient {}
+
+extension InertEngineClient {
+    func smartScanCancel(scanId: UInt64) async -> Bool { true }
+    func smartScanDrop(scanId: UInt64) async {}
+    func scanLoginItems() async throws -> [SecurityFinding] { [] }
+
+    /// Reports an empty, successful cleanup.
+    func cleanExecute(request: CleanRequest) async throws -> CleanReport {
+        CleanReport(dryRun: request.dryRun, succeededCount: 0, failedCount: 0, bytesFreed: 0, logPath: "", results: [])
     }
-    .frame(width: size.width, height: size.height)
-    .preferredColorScheme(.dark)
 
-    let rect = NSRect(origin: .zero, size: size)
-    let window = NSWindow(
-        contentRect: rect,
-        styleMask: [.borderless],
-        backing: .buffered,
-        defer: false
-    )
-    window.appearance = NSAppearance(named: .darkAqua)
-    window.backgroundColor = .windowBackgroundColor
-    window.isOpaque = true
-
-    let hosting = NSHostingView(rootView: wrapped)
-    hosting.frame = rect
-    hosting.appearance = NSAppearance(named: .darkAqua)
-    window.contentView = hosting
-
-    hosting.layoutSubtreeIfNeeded()
-    RunLoop.main.run(until: Date().addingTimeInterval(0.08))
-    hosting.layoutSubtreeIfNeeded()
-
-    let scale = 2
-    guard
-        let rep = NSBitmapImageRep(
-            bitmapDataPlanes: nil,
-            pixelsWide: Int(size.width) * scale,
-            pixelsHigh: Int(size.height) * scale,
-            bitsPerSample: 8,
-            samplesPerPixel: 4,
-            hasAlpha: true,
-            isPlanar: false,
-            colorSpaceName: .deviceRGB,
-            bytesPerRow: 0,
-            bitsPerPixel: 0
-        )
-    else {
-        throw NSError(domain: "ScreenshotExport", code: 1)
+    /// Reports a successful disable.
+    func disableUserAgent(plistPath: String) async throws -> DisableAgentReport {
+        DisableAgentReport(plistPath: plistPath, bootedOut: true, movedToTrash: true, logPath: "")
     }
-    rep.size = size
-    hosting.cacheDisplay(in: rect, to: rep)
-
-    guard let pngData = rep.representation(using: .png, properties: [:]) else {
-        throw NSError(domain: "ScreenshotExport", code: 2)
-    }
-    try pngData.write(to: outputURL)
-    window.orderOut(nil)
 }
 
-private actor DemoScreenshotEngineClient: CoreEngineClient {
+private actor DemoScreenshotEngineClient: InertEngineClient {
     func telemetrySnapshot(includeDevices: Bool) async throws -> TelemetrySnapshot {
         TelemetrySnapshot(
             timestampMs: 1_765_000_000_000,
@@ -924,24 +864,12 @@ private actor DemoScreenshotEngineClient: CoreEngineClient {
         )
     }
 
-    func smartScanCancel(scanId: UInt64) async -> Bool { true }
-    func smartScanDrop(scanId: UInt64) async {}
-
-    func cleanExecute(request: CleanRequest) async throws -> CleanReport {
-        CleanReport(dryRun: request.dryRun, succeededCount: 0, failedCount: 0, bytesFreed: 0, logPath: "", results: [])
-    }
-
-    func disableUserAgent(plistPath: String) async throws -> DisableAgentReport {
-        DisableAgentReport(plistPath: plistPath, bootedOut: true, movedToTrash: true, logPath: "")
-    }
-
     private var fdaGranted = false
 
     func setFDAGranted(_ granted: Bool) {
         fdaGranted = granted
     }
 
-    func scanLoginItems() async throws -> [SecurityFinding] { [] }
     func checkFDA() async -> Bool { fdaGranted }
 }
 
@@ -979,7 +907,32 @@ private struct DemoBluetoothProvider: BluetoothDeviceProvider {
     }
 }
 
-private actor StubCoreEngineClient: CoreEngineClient {
+/// Stores wired to stubs, as most view tests need them.
+@MainActor
+private struct StubStores {
+    let engine = StubCoreEngineClient()
+    let workspace = StubWorkspaceActionsProvider()
+    private let scratch = ScratchDefaults()
+    let telemetry: TelemetryStore
+    let scan: SmartScanStore
+    let settings: AppSettingsStore
+
+    init() {
+        telemetry = TelemetryStore(
+            engine: engine,
+            wifiProvider: StubWiFiProvider(),
+            storagePurgeableProvider: StubStorageProvider(),
+            bluetoothProvider: StubBluetoothProvider(),
+            locationPermissionProvider: StubLocationProvider(),
+            workspaceActions: workspace,
+            startImmediately: false
+        )
+        scan = SmartScanStore(engine: engine, authenticator: StubLocalAuthenticator())
+        settings = AppSettingsStore(userDefaults: scratch.defaults)
+    }
+}
+
+private actor StubCoreEngineClient: InertEngineClient {
     private var thermalSensors: [ThermalSensorReading] = []
 
     func setThermalSensors(_ sensors: [ThermalSensorReading]) {
@@ -1032,24 +985,12 @@ private actor StubCoreEngineClient: CoreEngineClient {
         )
     }
 
-    func smartScanCancel(scanId: UInt64) async -> Bool { true }
-    func smartScanDrop(scanId: UInt64) async {}
-
-    func cleanExecute(request: CleanRequest) async throws -> CleanReport {
-        CleanReport(dryRun: request.dryRun, succeededCount: 0, failedCount: 0, bytesFreed: 0, logPath: "", results: [])
-    }
-
-    func disableUserAgent(plistPath: String) async throws -> DisableAgentReport {
-        DisableAgentReport(plistPath: plistPath, bootedOut: true, movedToTrash: true, logPath: "")
-    }
-
     private var fdaGranted = false
 
     func setFDAGranted(_ granted: Bool) {
         fdaGranted = granted
     }
 
-    func scanLoginItems() async throws -> [SecurityFinding] { [] }
     func checkFDA() async -> Bool { fdaGranted }
 }
 

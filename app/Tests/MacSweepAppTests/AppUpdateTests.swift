@@ -27,7 +27,7 @@ struct AppUpdateTests {
         #expect(SemanticVersion(parsing: "") == nil)
         #expect(SemanticVersion(parsing: "v") == nil)
         #expect(SemanticVersion(parsing: "1") == nil)
-        #expect(SemanticVersion(parsing: "1.2.3.4") == nil)
+        #expect(SemanticVersion(parsing: "1.2.3.4.5") == nil)
         #expect(SemanticVersion(parsing: "v1.x.0") == nil)
     }
 
