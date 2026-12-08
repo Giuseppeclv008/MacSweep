@@ -1206,3 +1206,6 @@
 
 /* Fallback when an operation reports no error message */
 "common.unknownError" = "Errore sconosciuto";
+
+/* Tooltip of the button that reopens the hidden sidebar */
+"main.sidebar.show" = "Mostra la barra laterale";

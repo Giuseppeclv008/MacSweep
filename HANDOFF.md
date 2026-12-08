@@ -41,6 +41,16 @@ i18n (#29):
 - `local-llm.py translate` does not flag English values whose Italian source changed.
 - Not localized: "Bluetooth Device" fallback, severity labels, Rust finding titles and warnings, `item.status.rawValue`.
 
+Redesign (#19):
+- The selected severity filter chip uses the primary button style and lost the severity color.
+- Docker confirmation Cancel button relies on the inherited style instead of setting one.
+- The update banner can show a second primary button next to a scan button.
+- Scan is no longer offered on the Temperature and Docker sections.
+- Sidebar icons are not fixed-width, so labels do not align; long labels truncate at minimum width.
+- Custom sidebar rows have no arrow-key navigation.
+- One `swift format lint` warning at the `ExpertModeView` call (multiple trailing closures).
+- Owner check owed in a real window: sidebar hide/show, ⌘1–4, title bar area, minimum size.
+
 Updates:
 - If quitting fails for another reason, the install helper times out silently and the button just reappears.
 

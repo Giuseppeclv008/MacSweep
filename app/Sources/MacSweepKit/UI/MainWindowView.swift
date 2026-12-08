@@ -106,9 +106,16 @@ public struct MainWindowView: View {
                 expertModeContent
             } else {
                 simpleHeaderBar
-                statusBanners
-                simpleModeContent
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                BannerArea {
+                    statusBanners
+                }
+                // Scroll rather than clip the actions when banners leave too little room.
+                GeometryReader { geometry in
+                    ScrollView {
+                        simpleModeContent
+                            .frame(minHeight: geometry.size.height)
+                    }
+                }
             }
         }
         .background(MacSweepPalette.backdropGradient)
@@ -1199,30 +1206,32 @@ public struct MainWindowView: View {
     }
 
     private var securityControlsBar: some View {
-        HStack(spacing: 10) {
-            severityFilterButtons
-
-            Spacer()
-
-            if smartScanStore.isScanningLoginItems {
-                ProgressView()
-                    .controlSize(.small)
-            } else if smartScanStore.loginItemsScanned {
-                Label(L10n.tr("security.loginItems.checked"), systemImage: "checkmark.circle.fill")
-                    .font(.caption)
-                    .foregroundStyle(.green)
+        AdaptiveRow {
+            HStack(spacing: 10) {
+                severityFilterButtons
             }
-
-            Button {
-                Task { @MainActor in
-                    await smartScanStore.scanLoginItems()
+        } trailing: {
+            HStack(spacing: 10) {
+                if smartScanStore.isScanningLoginItems {
+                    ProgressView()
+                        .controlSize(.small)
+                } else if smartScanStore.loginItemsScanned {
+                    Label(L10n.tr("security.loginItems.checked"), systemImage: "checkmark.circle.fill")
+                        .font(.caption)
+                        .foregroundStyle(.green)
                 }
-            } label: {
-                Label(L10n.tr("security.loginItems.scan"), systemImage: "key.fill")
+
+                Button {
+                    Task { @MainActor in
+                        await smartScanStore.scanLoginItems()
+                    }
+                } label: {
+                    Label(L10n.tr("security.loginItems.scan"), systemImage: "key.fill")
+                }
+                .buttonStyle(MacSweepButtonStyle(.secondary))
+                .disabled(smartScanStore.isScanningLoginItems || isBusy)
+                .help(L10n.tr("security.loginItems.help"))
             }
-            .buttonStyle(MacSweepButtonStyle(.secondary))
-            .disabled(smartScanStore.isScanningLoginItems || isBusy)
-            .help(L10n.tr("security.loginItems.help"))
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 10)
