@@ -19,6 +19,10 @@ import xml.etree.ElementTree as ET
 from collections import OrderedDict
 from pathlib import Path
 
+# `python3 -I` leaves the script folder off the import path.
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+from repo_paths import inside_repo  # noqa: E402
+
 
 def parse_lcov(lcov_text: str) -> "OrderedDict[str, dict]":
     """Parses LCOV text into an ordered mapping of source file path to coverage data.
@@ -139,7 +143,11 @@ def main(argv: list[str]) -> int:
     )
     args = parser.parse_args(argv)
 
-    input_path = Path(args.input)
+    try:
+        input_path, output_path = inside_repo(args.input), inside_repo(args.output)
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
     if not input_path.is_file():
         print(f"error: LCOV input not found: {input_path}", file=sys.stderr)
         return 1
@@ -155,7 +163,6 @@ def main(argv: list[str]) -> int:
         )
         return 1
 
-    output_path = Path(args.output)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     ET.ElementTree(root).write(output_path, encoding="UTF-8", xml_declaration=True)
 

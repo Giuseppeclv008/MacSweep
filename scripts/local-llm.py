@@ -18,6 +18,10 @@ import re
 import sys
 import urllib.request
 
+# `python3 -I` leaves the script folder off the import path.
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+from repo_paths import REPO_ROOT, inside_repo  # noqa: E402
+
 DEFAULT_BASE_URL = "http://127.0.0.1:11434"
 DEFAULT_MODEL = "qwen2.5-coder:3b"
 BATCH_SIZE = 10
@@ -25,7 +29,13 @@ ATTEMPTS = 2
 MAX_INPUT_CHARS = 12_000
 
 
-ENTRY = re.compile(r'(?:/\*\s*(?P<context>(?:(?!\*/).)*?)\s*\*/\s*)?"(?P<key>(?:\\.|[^"\\])*)"\s*=\s*"(?P<value>(?:\\.|[^"\\])*)"\s*;', re.S)
+# Written so that no two quantifiers can match the same text, which keeps matching linear.
+ENTRY = re.compile(
+    r"(?:/\*(?P<context>[^*]*(?:\*(?!/)[^*]*)*)\*/\s*)?"
+    r'"(?P<key>[^"\\]*(?:\\.[^"\\]*)*)"\s*=\s*'
+    r'"(?P<value>[^"\\]*(?:\\.[^"\\]*)*)"\s*;',
+    re.S,
+)
 SPECIFIER = re.compile(r"%(?:\d+\$)?(?:\.\d+)?(?:ll|l)?[@dfus%]")
 ASK_PROMPTS = {
     "doc": "Write a one or two line Swift/Rust `///` doc comment for this code. Output only the comment.\n\n",
@@ -46,7 +56,7 @@ def escape(value: str) -> str:
 def parse_strings(text: str) -> list[tuple[str, str, str]]:
     """Return `(key, value, context)` for every entry, in file order."""
     return [
-        (unescape(m.group("key")), unescape(m.group("value")), m.group("context") or "")
+        (unescape(m.group("key")), unescape(m.group("value")), (m.group("context") or "").strip())
         for m in ENTRY.finditer(text)
     ]
 
@@ -111,6 +121,7 @@ def translate_batch(batch: list[tuple[str, str, str]]) -> dict:
 
 def run_translate(source_path: str, target_path: str) -> int:
     """Translate keys missing from the target table, writing only entries that validate."""
+    source_path, target_path = inside_repo(source_path), inside_repo(target_path)
     with open(source_path, encoding="utf-8") as handle:
         source = parse_strings(handle.read())
     translated = {}
@@ -156,6 +167,13 @@ def self_test() -> None:
     assert validate(source, {}) == ["k"], "missing key"
     assert validate(source, {"k": "Clean %@ (%d)", "x": "y"}) == ["x"], "extra key"
     assert validate({"k": "a\nb"}, {"k": "a b"}) == ["k"], "lost line break"
+    for outside in ("/etc/passwd", os.path.join(REPO_ROOT, "..", "x.strings")):
+        try:
+            inside_repo(outside)
+        except ValueError:
+            continue
+        raise AssertionError(f"accepted a path outside the repository: {outside}")
+    assert inside_repo(__file__).name == "local-llm.py"
     print("self-test passed")
 
 
@@ -180,7 +198,7 @@ def main() -> int:
         if args.command == "ask":
             print(generate(ASK_PROMPTS[args.task] + sys.stdin.read()[:MAX_INPUT_CHARS], as_json=False).strip())
             return 0
-    except OSError as exc:
+    except (OSError, ValueError) as exc:
         print(f"[local-llm] failed: {exc}", file=sys.stderr)
         return 1
     parser.print_help()
