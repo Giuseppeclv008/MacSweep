@@ -459,3 +459,324 @@
 
 /* Button quitting an application */
 "detail.processes.quit" = "Esci";
+
+/* Tab: file cleanup */
+"tab.junk" = "Pulizia File";
+
+/* Tab: security check */
+"tab.security" = "Controllo Sicurezza";
+
+/* Tab: temperatures */
+"tab.temperatures" = "Temperature";
+
+/* Thermal telemetry not configured */
+"main.thermal.unavailable.title" = "Telemetria termica non configurata";
+
+/* Developer message about TelemetryStore for temperatures */
+"main.thermal.unavailable.body" = "Collega TelemetryStore per visualizzare le temperature dei componenti.";
+
+/* Docker cleanup not configured */
+"main.docker.unavailable.title" = "Pulizia Docker non configurata";
+
+/* Developer message about DockerCleanupStore */
+"main.docker.unavailable.body" = "Inizializza DockerCleanupStore per analizzare le risorse Docker locali.";
+
+/* Subtitle: junk file scan and local security check */
+"main.header.expert" = "Scansione file superflui e controllo sicurezza locale";
+
+/* Subtitle: guided cleanup and protection for your Mac */
+"main.header.simple" = "Pulizia guidata e protezione per il tuo Mac";
+
+/* Number of protected paths skipped */
+"main.header.protectedSkipped" = "%@ percorsi protetti ignorati";
+
+/* Tooltip: switch between simple and expert mode */
+"main.header.modeHelp" = "Cambia tra Modalità Semplice e Modalità Esperto";
+
+/* Button: scan the system */
+"main.scanSystem" = "Scansione Sistema";
+
+/* Headline: keep your Mac clean and fast */
+"simple.idle.title" = "Mantieni il tuo Mac pulito e veloce";
+
+/* Explanation: finds junk, checks security, cleaning moves to Trash protected by Touch ID */
+"simple.idle.body" = "MacSweep trova file temporanei superflui e controlla la sicurezza senza chiedere password. Ogni pulizia sposta i file nel Cestino ed è protetta da Touch ID.";
+
+/* Button: scan the Mac */
+"simple.idle.scan" = "Scansiona il Mac";
+
+/* Status: safe cleanup running */
+"simple.progress.cleaning" = "Pulizia sicura in corso...";
+
+/* Status: scanning the Mac */
+"simple.progress.scanning" = "Scansione del Mac in corso...";
+
+/* Items checked and bytes found */
+"simple.progress.counts" = "%1$@ elementi controllati · %2$@ trovati";
+
+/* Title: scan completed */
+"scan.completed" = "Scansione completata";
+
+/* Here is the summary for your Mac */
+"simple.review.subtitle" = "Ecco il riepilogo pronto per il tuo Mac";
+
+/* Card title: space to free */
+"simple.review.space" = "Spazio da liberare";
+
+/* Number of safe items selected */
+"simple.review.selected" = "%@ elementi sicuri selezionati";
+
+/* Card title: Mac security */
+"simple.review.security" = "Sicurezza del Mac";
+
+/* Number of warnings */
+"simple.review.warnings" = "%@ avvisi";
+
+/* Everything is safe */
+"simple.review.allSafe" = "Tutto sicuro";
+
+/* Suspicious items to check */
+"simple.review.suspicious" = "Elementi sospetti da verificare";
+
+/* Number of checks performed */
+"simple.review.checks" = "%@ controlli eseguiti";
+
+/* Card title: file protection */
+"simple.review.protection" = "Protezione file";
+
+/* Value: files go to Trash, plus a confirmation */
+"simple.review.trashAndConfirm" = "Cestino + Conferma";
+
+/* Value: files are moved to the Trash */
+"simple.review.inTrash" = "Nel Cestino";
+
+/* Requires Touch ID or password */
+"simple.review.needsAuth" = "Richiede Touch ID o password";
+
+/* Button: clean safely; argument is a size */
+"simple.review.clean" = "Pulisci in sicurezza (%@)";
+
+/* Button: switch to Expert Mode for details */
+"simple.review.details" = "Passa a Modalità Esperto per i dettagli";
+
+/* Cleanup completed, argument freed size */
+"clean.completedFreed" = "Pulizia completata: %@ liberati";
+
+/* Number of items moved safely */
+"simple.summary.moved" = "%@ elementi spostati in sicurezza.";
+
+/* Button: new scan */
+"simple.summary.newScan" = "Nuova scansione";
+
+/* Button: switch to Expert Mode */
+"simple.summary.expert" = "Passa a Modalità Esperto";
+
+/* Operation not completed */
+"simple.error.title" = "Operazione non completata";
+
+/* Button: retry the scan */
+"simple.error.retry" = "Riprova scansione";
+
+/* Full Disk Access not enabled */
+"main.fda.title" = "Accesso Completo al Disco non attivo";
+
+/* Some files protected by macOS will be skipped without Full Disk Access */
+"main.fda.body" = "MacSweep può scansionare i percorsi accessibili, ma alcuni file protetti da macOS (es. Cestino o preferenze protette) verranno ignorati.";
+
+/* Button: open System Settings */
+"main.fda.open" = "Apri Impostazioni Sistema";
+
+/* Number of non-blocking warnings during the scan */
+"main.warnings.count" = "%@ avvisi non bloccanti durante la scansione";
+
+/* Cleanup in progress */
+"main.progress.cleaning" = "Pulizia in corso...";
+
+/* Items analyzed and bytes found */
+"main.progress.counts" = "%1$@ elementi analizzati • %2$@ individuati";
+
+/* Number of items processed successfully */
+"clean.succeeded" = "%@ elementi elaborati con successo.";
+
+/* Number succeeded and number not processed */
+"clean.succeededFailed" = "%1$@ riusciti • %2$@ non elaborati.";
+
+/* Button: open the cleanup log */
+"clean.openLog" = "Apri Log Pulizia";
+
+/* Disclosure: details of unprocessed items (count) */
+"clean.failedDetails" = "Dettagli elementi non elaborati (%@)";
+
+/* Startup item disabled; argument is file name */
+"main.disable.done" = "Elemento disabilitato: %@";
+
+/* launchctl bootout result and whether moved to Trash */
+"main.disable.result" = "Launchctl bootout: %1$@ • Spostato nel Cestino: %2$@";
+
+/* Accessibility label of the tab picker */
+"main.section" = "Sezione";
+
+/* Number of items and total size */
+"main.junk.totals" = "%1$@ elementi • %2$@ totali";
+
+/* Number of items detected */
+"main.security.totals" = "%@ elementi rilevati";
+
+/* CPU temperature and number of sensors */
+"main.thermal.summary" = "%1$@ • %2$@ sensori";
+
+/* Reclaimable space; argument is a size */
+"docker.reclaimable" = "Recuperabili: %@";
+
+/* Ready to scan */
+"junk.empty.ready.title" = "Pronto per la scansione";
+
+/* Run System Scan to find caches, logs, app leftovers and security risks */
+"junk.empty.ready.body" = "Avvia \"Scansione Sistema\" per individuare cache, log, residui di app e possibili rischi di sicurezza.";
+
+/* Scan in progress */
+"junk.empty.scanning.title" = "Scansione in corso";
+
+/* Searching for junk files */
+"junk.empty.scanning.body" = "Ricerca dei file superflui in corso...";
+
+/* No junk files found */
+"junk.empty.none.title" = "Nessun file superfluo trovato";
+
+/* No cleanable items in the selected categories */
+"junk.empty.none.body" = "Non sono stati trovati elementi pulibili nelle categorie selezionate.";
+
+/* Tooltip: deselect the category */
+"junk.category.deselect" = "Deseleziona categoria";
+
+/* Tooltip: select the whole category */
+"junk.category.selectAll" = "Seleziona tutta la categoria";
+
+/* Badge: permanent deletion */
+"junk.permanentDelete" = "Eliminazione definitiva";
+
+/* Badge: ambiguous item */
+"junk.ambiguous" = "Ambiguo";
+
+/* Button: reveal in Finder */
+"common.showInFinder" = "Mostra nel Finder";
+
+/* Preview: reclaimable size from N items */
+"dryRun.summary" = "Anteprima (Dry Run): %1$@ recuperabili da %2$@ elementi";
+
+/* Number of items rejected by safety checks */
+"dryRun.rejected" = "%@ elementi rifiutati dalle verifiche di sicurezza.";
+
+/* Disclosure: details of rejected items (count) */
+"dryRun.rejectedDetails" = "Dettagli elementi rifiutati (%@)";
+
+/* One High severity security item detected */
+"security.highAlert.one" = "Rilevato 1 elemento di sicurezza con severità High.";
+
+/* N High severity security items detected */
+"security.highAlert.many" = "Rilevati %@ elementi di sicurezza con severità High.";
+
+/* Button: go to Security Check */
+"security.goToTab" = "Vai a Controllo Sicurezza";
+
+/* Number of selected items */
+"junk.bar.selected" = "Selezionati: %@ elementi";
+
+/* Estimated space to free */
+"junk.bar.estimated" = "Spazio stimato da liberare: %@";
+
+/* Button: dry run preview */
+"junk.bar.dryRun" = "Anteprima (Dry Run)";
+
+/* Button: clean selected */
+"junk.bar.clean" = "Pulisci Selezionati";
+
+/* Login Items checked */
+"security.loginItems.checked" = "Login Items verificati";
+
+/* Button: scan Login Items, requires macOS password */
+"security.loginItems.scan" = "Scansiona Login Items (richiede password macOS)";
+
+/* Runs sfltool dumpbtm, macOS asks the administrator password */
+"security.loginItems.help" = "Avvia sfltool dumpbtm: macOS richiederà la password di amministratore.";
+
+/* Filter: all (count) */
+"security.filter.all" = "Tutte (%@)";
+
+/* Security check in progress */
+"security.empty.scanning.title" = "Controllo sicurezza in corso";
+
+/* Checking LaunchAgents, LaunchDaemons, quarantine and IOC hashes */
+"security.empty.scanning.body" = "Verifica di LaunchAgents, LaunchDaemons, quarantena e hash IOC...";
+
+/* Security check ready */
+"security.empty.ready.title" = "Controllo sicurezza pronto";
+
+/* Run System Scan to analyze startup items, quarantined files and hashes, or scan Login Items */
+"security.empty.ready.body" = "Avvia \"Scansione Sistema\" per analizzare LaunchAgents, LaunchDaemons, file in quarantena e hash IOC, oppure usa \"Scansiona Login Items (richiede password macOS)\".";
+
+/* No security results */
+"security.empty.none.title" = "Nessun risultato di sicurezza";
+
+/* No items match the selected filter */
+"security.empty.none.body" = "Nessun elemento trovato per il filtro selezionato.";
+
+/* Local IOC match; argument is malware family */
+"security.finding.ioc" = "Corrispondenza IOC locale: %@";
+
+/* Label: file path */
+"security.finding.path" = "Percorso";
+
+/* Label: executable file */
+"security.finding.executable" = "Eseguibile";
+
+/* Label: code signature */
+"security.finding.signature" = "Firma";
+
+/* Copied */
+"common.copied" = "Copiato";
+
+/* Button: copy path */
+"security.finding.copyPath" = "Copia percorso";
+
+/* SHA-256 copied */
+"security.finding.shaCopied" = "SHA-256 copiato";
+
+/* Button: copy SHA-256 */
+"security.finding.copySha" = "Copia SHA-256";
+
+/* Button: disable item */
+"security.finding.disable" = "Disabilita elemento";
+
+/* Confirm permanent deletion of the Trash */
+"confirm.trash.title" = "Conferma eliminazione definitiva del Cestino";
+
+/* Permanent deletion warning */
+"confirm.trash.body" = "Hai selezionato %1$@ elementi dal Cestino Utente (%2$@). Questi file verranno eliminati in modo permanente e non potranno essere recuperati. Le altre categorie selezionate verranno spostate nel Cestino.";
+
+/* macOS will require authentication */
+"confirm.trash.auth" = "Dopo la conferma, macOS richiederà l'autenticazione tramite Touch ID o password utente.";
+
+/* Button: delete permanently */
+"confirm.trash.delete" = "Elimina Definitivamente";
+
+/* Disable the startup item? */
+"confirm.disable.title" = "Disabilitare l'elemento di avvio?";
+
+/* Explains launchctl bootout and moving the plist to Trash */
+"confirm.disable.body" = "MacSweep eseguirà \"launchctl bootout\" per scaricare il LaunchAgent utente e sposterà il file plist nel Cestino di macOS:";
+
+/* Requires Touch ID or password */
+"confirm.disable.auth" = "L'operazione richiede conferma tramite Touch ID o password macOS.";
+
+/* launchctl step ran */
+"main.disable.executed" = "eseguito";
+
+/* launchctl: service was not loaded */
+"main.disable.notActive" = "non attivo";
+
+/* Yes */
+"common.yes" = "sì";
+
+/* No */
+"common.no" = "no";
