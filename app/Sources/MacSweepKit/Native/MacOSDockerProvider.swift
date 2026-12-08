@@ -365,7 +365,7 @@ public struct MacOSDockerProvider: DockerCleanupProvider, Sendable {
                 }
 
                 let group = DispatchGroup()
-                let dataBox = PipeOutputBox()
+                let dataBox = ProcessPipeBox()
 
                 group.enter()
                 DispatchQueue.global(qos: .userInitiated).async {
@@ -393,40 +393,5 @@ public struct MacOSDockerProvider: DockerCleanupProvider, Sendable {
                 )
             }
         }
-    }
-}
-
-/// Thread-safe accumulator collecting stdout and stderr pipe buffers across GCD queues.
-private final class PipeOutputBox: @unchecked Sendable {
-    private let lock = NSLock()
-    private var _stdout = Data()
-    private var _stderr = Data()
-
-    /// Stores captured standard output bytes.
-    func setStdout(_ data: Data) {
-        lock.lock()
-        _stdout = data
-        lock.unlock()
-    }
-
-    /// Stores captured standard error bytes.
-    func setStderr(_ data: Data) {
-        lock.lock()
-        _stderr = data
-        lock.unlock()
-    }
-
-    /// Returns captured standard output bytes safely.
-    var stdout: Data {
-        lock.lock()
-        defer { lock.unlock() }
-        return _stdout
-    }
-
-    /// Returns captured standard error bytes safely.
-    var stderr: Data {
-        lock.lock()
-        defer { lock.unlock() }
-        return _stderr
     }
 }

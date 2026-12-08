@@ -6,9 +6,11 @@ publish = false
 license.workspace = true
 
 [dependencies]
+macsweep-support = { path = "../macsweep-support" }
 macsweep-domain = { path = "../macsweep-domain" }
 serde_json = "1.0.157"
 time = { version = "0.3", features = ["formatting", "macros"] }
 
 [dev-dependencies]
+macsweep-testkit = { path = "../macsweep-testkit" }
 tempfile = "3"

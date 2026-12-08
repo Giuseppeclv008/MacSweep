@@ -8,7 +8,7 @@ This file provides complete repository context, architectural invariants, safety
 
 **MacSweep** is a macOS 14+ (Apple Silicon `arm64`) CleanMyMac-inspired menu bar system monitor, Smart Scan junk cleaner, and persistence/security auditor.
 
-- **Core engine (`core/`)**: 7-crate Rust workspace using a hexagonal (ports & adapters) architecture, compiled into a static C FFI library (`libmacsweep_ffi.a` via `macsweep-ffi` / `macsweep_core`).
+- **Core engine (`core/`)**: 9-crate Rust workspace using a hexagonal (ports & adapters) architecture, compiled into a static C FFI library (`libmacsweep_ffi.a` via `macsweep-ffi` / `macsweep_core`).
 - **Desktop & Menu Bar app (`app/`)**: Swift 6 / SwiftUI application targeting `macOS 14` with **zero third-party SwiftPM dependencies**.
 - **Automation & packaging (`scripts/`, `.github/workflows/`)**: macOS `.app` bundle builder, `.dmg` release packager, CoreGraphics `.icns` icon generator, and strict security/CI pipelines.
 
@@ -38,6 +38,8 @@ This file provides complete repository context, architectural invariants, safety
 | `macsweep-scanner` | Bounded parallel filesystem walker (`walker.rs`) and 6 junk rules under `rules/`: `dev_junk.rs`, `user_caches.rs`, `user_logs.rs`, `user_trash.rs`, `app_leftovers.rs`, `large_old.rs`. |
 | `macsweep-security` | Persistence & binary checks under `checks/`: `launch_plists.rs`, `quarantine.rs`, `btm_login_items.rs`, plus `codesign.rs` (Security.framework verification), `ioc.rs` (hash matching), and `release_signing.rs` (hybrid `Ed25519 + ML-DSA-65` sign/verify) exposed by the `bin/macsweep-release-sign.rs` CLI (`keygen`/`sign`/`verify`). |
 | `macsweep-telemetry` | Native macOS collectors under `collectors/`: `cpu.rs`, `memory.rs`, `storage.rs`, `battery.rs`, `network.rs`, `thermal.rs`, `usb.rs`, `volumes.rs`, `cf.rs` (lightweight vs heavy device collectors). |
+| `macsweep-support` | Small adapters shared across crates: `command.rs` (`CommandRunner`, no shell) and `paths.rs` (`normalize_lexical`). |
+| `macsweep-testkit` | Seedable fuzz harness (`FuzzRng`, `fuzz_config`) used as a dev-dependency by the fuzz suites. |
 | `macsweep-ffi` | Composition root (`composition.rs`), async scan job registry (`scan_registry.rs`), non-prompting Full Disk Access probe (`fda.rs`), and C ABI exports (`lib.rs`). |
 
 ### Swift Targets (`app/`)
@@ -152,6 +154,12 @@ This file provides complete repository context, architectural invariants, safety
    - Everything else (code, translations, doc comments, Pull Request text, summaries, review) is written by the agent: the model's output there cannot be verified automatically. `scripts/local-llm.py` remains available when the owner asks for local drafts, which must then be reviewed.
 
 8. **No AI attribution**: commit messages and Pull Request text carry no AI co-author or session trailers and no reference to an AI assistant or its vendor.
+
+9. **Reuse before writing; zero duplication**:
+   - Before adding a function, type or view, search for one that already does the job and reuse or extend it.
+   - When the same logic is needed twice, extract it into a named, reusable function or component and use it in both places. Do not copy and adapt.
+   - Shared homes: Rust adapters in `core/crates/macsweep-support`, fuzz harness code in `core/crates/macsweep-testkit` (dev-dependency only), SwiftUI components in `app/Sources/MacSweepKit/UI/` (`MacSweepButtonStyle`, `BannerArea`, `AdaptiveRow`, `TipCard`, `UIModeSwitch`), Swift test helpers in `app/Tests/MacSweepAppTests/TestSupport.swift`, script path checks in `scripts/repo_paths.py`.
+   - SonarQube Cloud duplication and open issues are to stay at **0**. Fix them in code; do not hide them with exclusions or suppressions.
 
 ---
 

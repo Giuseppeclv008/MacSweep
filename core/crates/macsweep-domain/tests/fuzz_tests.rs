@@ -1,56 +1,18 @@
-use std::env;
-use std::process;
-use std::time::{SystemTime, UNIX_EPOCH};
-
 use macsweep_domain::models::{
     CleanRequest, Confidence, JunkCategory, JunkCategoryGroup, JunkItem, ScanOptions,
 };
+use macsweep_testkit::{fuzz_config, FuzzRng};
 
-const DEFAULT_FUZZ_SEED: u64 = 0x4D41_4353_5745_4550;
-const DEFAULT_FUZZ_ITERS: usize = 500;
+/// Generators specific to this suite.
+trait SuiteRng {
+    /// Generates an arbitrary valid UTF-8 string up to `max_chars` characters.
+    fn random_utf8_string(&mut self, max_chars: usize) -> String;
 
-/// Deterministic SplitMix64 PRNG for reproducible fuzzing.
-struct FuzzRng {
-    state: u64,
+    /// Mutates a seed byte slice using bit flips, splices, insertions, and truncations.
+    fn mutate_bytes(&mut self, base: &[u8], max_len: usize) -> Vec<u8>;
 }
 
-impl FuzzRng {
-    /// Creates a new PRNG initialized from `seed`.
-    fn new(seed: u64) -> Self {
-        Self { state: seed }
-    }
-
-    /// Returns the next pseudo-random `u64`.
-    fn next_u64(&mut self) -> u64 {
-        self.state = self.state.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        let mut z = self.state;
-        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-        z ^ (z >> 31)
-    }
-
-    /// Returns a bounded integer in `0..upper`.
-    fn gen_range(&mut self, upper: usize) -> usize {
-        if upper == 0 {
-            return 0;
-        }
-        (self.next_u64() as usize) % upper
-    }
-
-    /// Picks an immutable reference from a non-empty slice.
-    fn pick<'a, T>(&mut self, items: &'a [T]) -> &'a T {
-        &items[self.gen_range(items.len())]
-    }
-
-    /// Generates `len` random bytes.
-    fn random_bytes(&mut self, len: usize) -> Vec<u8> {
-        let mut out = Vec::with_capacity(len);
-        for _ in 0..len {
-            out.push((self.next_u64() & 0xFF) as u8);
-        }
-        out
-    }
-
+impl SuiteRng for FuzzRng {
     /// Generates an arbitrary valid UTF-8 string up to `max_chars` characters.
     fn random_utf8_string(&mut self, max_chars: usize) -> String {
         let len = self.gen_range(max_chars + 1);
@@ -103,24 +65,10 @@ impl FuzzRng {
         let rounds = 1 + self.gen_range(6);
         for _ in 0..rounds {
             let op = self.gen_range(6);
+            if self.edit_byte(op, &mut buf, max_len) {
+                continue;
+            }
             match op {
-                0 if !buf.is_empty() => {
-                    let idx = self.gen_range(buf.len());
-                    buf[idx] ^= 1_u8 << (self.gen_range(8));
-                }
-                1 if !buf.is_empty() => {
-                    let idx = self.gen_range(buf.len());
-                    buf[idx] = (self.next_u64() & 0xFF) as u8;
-                }
-                2 if buf.len() < max_len => {
-                    let idx = self.gen_range(buf.len() + 1);
-                    let byte = (self.next_u64() & 0xFF) as u8;
-                    buf.insert(idx, byte);
-                }
-                3 if !buf.is_empty() => {
-                    let idx = self.gen_range(buf.len());
-                    buf.remove(idx);
-                }
                 4 if !buf.is_empty() => {
                     let new_len = self.gen_range(buf.len() + 1);
                     buf.truncate(new_len);
@@ -138,29 +86,6 @@ impl FuzzRng {
         }
         buf
     }
-}
-
-/// Resolves fuzz seed and iteration count from `MACSWEEP_FUZZ_SEED` and `MACSWEEP_FUZZ_ITERS`.
-fn fuzz_config() -> (u64, usize) {
-    let seed = match env::var("MACSWEEP_FUZZ_SEED") {
-        Ok(raw) if raw.eq_ignore_ascii_case("random") => {
-            let nanos = SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .map(|d| d.as_nanos() as u64)
-                .unwrap_or(DEFAULT_FUZZ_SEED);
-            nanos ^ u64::from(process::id()) ^ 0xA076_1D64_78BD_642F
-        }
-        Ok(raw) => raw.trim().parse::<u64>().unwrap_or(DEFAULT_FUZZ_SEED),
-        Err(_) => DEFAULT_FUZZ_SEED,
-    };
-
-    let iters = env::var("MACSWEEP_FUZZ_ITERS")
-        .ok()
-        .and_then(|s| s.trim().parse::<usize>().ok())
-        .filter(|&n| n > 0)
-        .unwrap_or(DEFAULT_FUZZ_ITERS);
-
-    (seed, iters)
 }
 
 #[test]

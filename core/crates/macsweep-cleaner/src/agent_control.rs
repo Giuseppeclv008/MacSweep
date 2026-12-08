@@ -1,53 +1,12 @@
 //! User-level LaunchAgent control via `launchctl bootout gui/<uid>`.
 
-use std::process::Command;
-use std::sync::Arc;
+pub use macsweep_support::command::{CommandOutput, CommandRunner, StdCommandRunner};
 
 use macsweep_domain::models::{CleanError, SafetyError, ValidatedPath};
 use macsweep_domain::ports::UserAgentControl;
 
 const LAUNCHCTL_PATH: &str = "/bin/launchctl";
 const ALREADY_UNLOADED_MARKER: &str = "Could not find specified service";
-
-/// Captured stdout/stderr from running an external command.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CommandOutput {
-    pub success: bool,
-    pub stdout: String,
-    pub stderr: String,
-}
-
-/// Command execution abstraction enabling deterministic tests for `launchctl bootout`.
-pub trait CommandRunner: Send + Sync {
-    /// Executes `program` with `args` and returns captured stdout/stderr and exit status.
-    fn run(&self, program: &str, args: &[&str]) -> Result<CommandOutput, String>;
-}
-
-impl<T: CommandRunner + ?Sized> CommandRunner for Arc<T> {
-    /// Delegates command execution through an `Arc`-wrapped runner.
-    fn run(&self, program: &str, args: &[&str]) -> Result<CommandOutput, String> {
-        (**self).run(program, args)
-    }
-}
-
-/// Standard `std::process::Command` runner invoking host binaries directly.
-#[derive(Debug, Default, Clone, Copy)]
-pub struct StdCommandRunner;
-
-impl CommandRunner for StdCommandRunner {
-    /// Spawns `program` synchronously via `std::process::Command` and captures output.
-    fn run(&self, program: &str, args: &[&str]) -> Result<CommandOutput, String> {
-        let output = Command::new(program)
-            .args(args)
-            .output()
-            .map_err(|e| e.to_string())?;
-        Ok(CommandOutput {
-            success: output.status.success(),
-            stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
-            stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
-        })
-    }
-}
 
 /// Boots out validated user LaunchAgents from `gui/<uid>` before Trash removal.
 #[derive(Debug, Clone)]

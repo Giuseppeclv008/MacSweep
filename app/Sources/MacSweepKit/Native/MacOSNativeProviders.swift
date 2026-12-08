@@ -658,7 +658,7 @@ public struct MacOSNetworkQualitySpeedTestProvider: NetworkSpeedTestProvider, Se
 
                     // Drain stdout and stderr concurrently before waitUntilExit() to avoid pipe deadlocks.
                     let group = DispatchGroup()
-                    let pipeData = PipeDataBox()
+                    let pipeData = ProcessPipeBox()
 
                     group.enter()
                     DispatchQueue.global(qos: .userInitiated).async {
@@ -744,38 +744,6 @@ public struct MacOSNetworkQualitySpeedTestProvider: NetworkSpeedTestProvider, Se
             interfaceName: cleanInterface,
             measuredAt: measuredAt
         )
-    }
-}
-
-private final class PipeDataBox: @unchecked Sendable {
-    private let lock = NSLock()
-    private var _stdout = Data()
-    private var _stderr = Data()
-
-    /// Stores captured standard output bytes from `networkQuality`.
-    func setStdout(_ data: Data) {
-        lock.lock()
-        _stdout = data
-        lock.unlock()
-    }
-
-    /// Stores captured standard error bytes from `networkQuality`.
-    func setStderr(_ data: Data) {
-        lock.lock()
-        _stderr = data
-        lock.unlock()
-    }
-
-    var stdout: Data {
-        lock.lock()
-        defer { lock.unlock() }
-        return _stdout
-    }
-
-    var stderr: Data {
-        lock.lock()
-        defer { lock.unlock() }
-        return _stderr
     }
 }
 

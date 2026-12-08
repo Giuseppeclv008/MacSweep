@@ -6,6 +6,7 @@ publish = false
 license.workspace = true
 
 [dependencies]
+macsweep-support = { path = "../macsweep-support" }
 macsweep-domain = { path = "../macsweep-domain" }
 jwalk = "0.9"
 plist = "1"
