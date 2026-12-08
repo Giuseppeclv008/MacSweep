@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 
 @testable import MacSweepKit
@@ -29,5 +30,16 @@ struct ButtonStyleTests {
         #expect(MacSweepTokens.primaryAction == MacSweepRGB(hex: 0x10B981))
         #expect(MacSweepTokens.good == MacSweepRGB(hex: 0x4ADE80))
         #expect(MacSweepTokens.warning == MacSweepRGB(hex: 0xF59E0B))
+    }
+
+    @Test("views use the shared button styles, not the system bordered ones")
+    func noSystemBorderedButtons() throws {
+        let ui = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/MacSweepKit/UI")
+        for name in try FileManager.default.contentsOfDirectory(atPath: ui.path) where name.hasSuffix(".swift") {
+            let text = try String(contentsOf: ui.appendingPathComponent(name), encoding: .utf8)
+            #expect(!text.contains(".buttonStyle(.bordered"), "\(name) uses a system bordered style")
+        }
     }
 }

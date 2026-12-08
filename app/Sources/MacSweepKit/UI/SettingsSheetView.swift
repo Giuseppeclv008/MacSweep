@@ -225,7 +225,7 @@ public struct SettingsSheetView: View {
             .frame(maxWidth: .infinity, minHeight: 110, maxHeight: .infinity, alignment: .topLeading)
             .background(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(selected ? Color.accentColor.opacity(0.16) : Color.secondary.opacity(0.08))
+                    .fill(selected ? MacSweepPalette.accent.opacity(0.16) : Color.secondary.opacity(0.08))
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)

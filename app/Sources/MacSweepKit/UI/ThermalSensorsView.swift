@@ -221,8 +221,7 @@ public struct ThermalSensorsView: View {
             } label: {
                 Label(L10n.tr("common.refresh"), systemImage: "arrow.clockwise")
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
+            .buttonStyle(MacSweepButtonStyle(.secondary, compact: true))
             .disabled(isRefreshing)
         }
         .padding(.horizontal, 18)
@@ -274,12 +273,12 @@ public struct ThermalSensorsView: View {
                 .padding(.vertical, 5)
                 .background(
                     Capsule(style: .continuous)
-                        .fill(isSelected ? Color.accentColor.opacity(0.20) : Color.primary.opacity(0.06))
+                        .fill(isSelected ? MacSweepPalette.accent.opacity(0.20) : Color.primary.opacity(0.06))
                 )
                 .overlay(
                     Capsule(style: .continuous)
                         .strokeBorder(
-                            isSelected ? Color.accentColor.opacity(0.65) : Color.primary.opacity(0.08),
+                            isSelected ? MacSweepPalette.accent.opacity(0.65) : Color.primary.opacity(0.08),
                             lineWidth: 1
                         )
                 )
@@ -442,7 +441,7 @@ public struct ThermalSensorsView: View {
             } label: {
                 Label(L10n.tr("common.refresh"), systemImage: "arrow.clockwise")
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(MacSweepButtonStyle(.primary))
             .disabled(isRefreshing)
             Spacer()
         }

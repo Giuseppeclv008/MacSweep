@@ -241,7 +241,7 @@ public struct MainWindowView: View {
                 Label(settingsStore.mode.title, systemImage: settingsStore.mode.systemImage)
                     .font(.caption)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(MacSweepButtonStyle(.secondary))
             .help(L10n.tr("main.header.modeHelp"))
 
             Button {
@@ -249,7 +249,7 @@ public struct MainWindowView: View {
             } label: {
                 Image(systemName: "gearshape.fill")
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(MacSweepButtonStyle(.secondary))
             .help(L10n.tr("settings.title"))
 
             Button {
@@ -259,7 +259,7 @@ public struct MainWindowView: View {
             } label: {
                 Label(L10n.tr("main.scanSystem"), systemImage: "magnifyingglass")
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(MacSweepButtonStyle(.primary))
             .disabled(isBusy)
         }
         .padding(.horizontal, 18)
@@ -324,8 +324,7 @@ public struct MainWindowView: View {
                     .padding(.horizontal, 18)
                     .padding(.vertical, 8)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(MacSweepButtonStyle(.primary))
         }
     }
 
@@ -357,7 +356,7 @@ public struct MainWindowView: View {
                         await smartScanStore.cancelSmartScan()
                     }
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(MacSweepButtonStyle(.secondary))
             }
         }
         .padding(28)
@@ -436,15 +435,13 @@ public struct MainWindowView: View {
                     .padding(.horizontal, 16)
                     .padding(.vertical, 6)
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+                .buttonStyle(MacSweepButtonStyle(.primary))
                 .disabled(selectedCount == 0 || isBusy)
 
                 Button(L10n.tr("simple.review.details")) {
                     settingsStore.mode = .expert
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
+                .buttonStyle(MacSweepButtonStyle(.secondary))
             }
         }
     }
@@ -472,12 +469,12 @@ public struct MainWindowView: View {
                         await smartScanStore.startSmartScan()
                     }
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(MacSweepButtonStyle(.primary))
 
                 Button(L10n.tr("simple.summary.expert")) {
                     settingsStore.mode = .expert
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(MacSweepButtonStyle(.secondary))
             }
         }
         .padding(28)
@@ -512,7 +509,7 @@ public struct MainWindowView: View {
                     await smartScanStore.startSmartScan()
                 }
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(MacSweepButtonStyle(.primary))
         }
     }
 
@@ -578,8 +575,7 @@ public struct MainWindowView: View {
             Button(L10n.tr("main.fda.open")) {
                 workspaceActions.openFullDiskAccessSettings()
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
+            .buttonStyle(MacSweepButtonStyle(.secondary, compact: true))
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 10)
@@ -661,8 +657,7 @@ public struct MainWindowView: View {
                         await smartScanStore.cancelSmartScan()
                     }
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .buttonStyle(MacSweepButtonStyle(.secondary, compact: true))
             }
         }
         .padding(.horizontal, 18)
@@ -908,7 +903,7 @@ public struct MainWindowView: View {
                             ? "checkmark.square.fill"
                             : (partiallySelected ? "minus.square.fill" : "square")
                     )
-                    .foregroundStyle(allSelected || partiallySelected ? Color.accentColor : .secondary)
+                    .foregroundStyle(allSelected || partiallySelected ? MacSweepPalette.accent : .secondary)
                     .font(.body)
                 }
                 .buttonStyle(.borderless)
@@ -1126,9 +1121,7 @@ public struct MainWindowView: View {
                 selectedTab = .security
                 selectedSeverityFilter = .high
             }
-            .buttonStyle(.bordered)
-            .controlSize(.mini)
-            .tint(.red)
+            .buttonStyle(MacSweepButtonStyle(.destructive, compact: true))
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 7)
@@ -1157,7 +1150,7 @@ public struct MainWindowView: View {
                     await smartScanStore.previewDryRun()
                 }
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(MacSweepButtonStyle(.secondary))
             .disabled(selectedCount == 0 || isBusy)
 
             Button(L10n.tr("junk.bar.clean")) {
@@ -1169,7 +1162,7 @@ public struct MainWindowView: View {
                     }
                 }
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(MacSweepButtonStyle(.primary))
             .disabled(selectedCount == 0 || isBusy)
         }
         .padding(.horizontal, 18)
@@ -1234,7 +1227,7 @@ public struct MainWindowView: View {
             } label: {
                 Label(L10n.tr("security.loginItems.scan"), systemImage: "key.fill")
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(MacSweepButtonStyle(.secondary))
             .disabled(smartScanStore.isScanningLoginItems || isBusy)
             .help(L10n.tr("security.loginItems.help"))
         }
@@ -1266,9 +1259,7 @@ public struct MainWindowView: View {
         return Button(title) {
             selectedSeverityFilter = severity
         }
-        .buttonStyle(.bordered)
-        .controlSize(.small)
-        .tint(isSelected ? (severity.map(MacSweepFormatters.severityColor) ?? .accentColor) : .secondary)
+        .buttonStyle(MacSweepButtonStyle(isSelected ? .primary : .secondary, compact: true))
     }
 
     @ViewBuilder
@@ -1374,15 +1365,13 @@ public struct MainWindowView: View {
                 Button(L10n.tr("common.showInFinder")) {
                     workspaceActions.revealInFinder(path: finding.itemPath)
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .buttonStyle(MacSweepButtonStyle(.secondary, compact: true))
 
                 Button(copiedFeedbackID == finding.id ? L10n.tr("common.copied") : L10n.tr("security.finding.copyPath"))
                 {
                     copyText(finding.itemPath, feedbackKey: finding.id)
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .buttonStyle(MacSweepButtonStyle(.secondary, compact: true))
 
                 if let sha = finding.sha256 {
                     Button(
@@ -1391,8 +1380,7 @@ public struct MainWindowView: View {
                     ) {
                         copyText(sha, feedbackKey: "\(finding.id):sha")
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .buttonStyle(MacSweepButtonStyle(.secondary, compact: true))
                 }
 
                 Spacer()
@@ -1401,9 +1389,7 @@ public struct MainWindowView: View {
                     Button(L10n.tr("security.finding.disable")) {
                         pendingDisableFinding = finding
                     }
-                    .buttonStyle(.bordered)
-                    .tint(.red)
-                    .controlSize(.small)
+                    .buttonStyle(MacSweepButtonStyle(.destructive, compact: true))
                     .disabled(isBusy)
                 }
             }
@@ -1483,8 +1469,7 @@ public struct MainWindowView: View {
                         await smartScanStore.executeClean(confirmPermanentTrash: true)
                     }
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(.red)
+                .buttonStyle(MacSweepButtonStyle(.destructive))
             }
         }
         .padding(20)
@@ -1538,8 +1523,7 @@ public struct MainWindowView: View {
                         await smartScanStore.disableUserAgent(finding)
                     }
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(.red)
+                .buttonStyle(MacSweepButtonStyle(.destructive))
             }
         }
         .padding(20)

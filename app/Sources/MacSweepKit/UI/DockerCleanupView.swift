@@ -112,8 +112,7 @@ public struct DockerCleanupView: View {
             } label: {
                 Label(L10n.tr("common.refresh"), systemImage: "arrow.clockwise")
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
+            .buttonStyle(MacSweepButtonStyle(.secondary, compact: true))
             .disabled(dockerStore.isBusy)
         }
         .padding(.horizontal, 18)
@@ -227,7 +226,7 @@ public struct DockerCleanupView: View {
             } label: {
                 Label(L10n.tr("common.retry"), systemImage: "arrow.clockwise")
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(MacSweepButtonStyle(.primary))
             .disabled(dockerStore.isBusy)
             Spacer()
         }
@@ -240,13 +239,13 @@ public struct DockerCleanupView: View {
             Button(L10n.tr("docker.selectRecommended")) {
                 dockerStore.selectRecommended()
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(MacSweepButtonStyle(.secondary))
             .disabled(dockerStore.isBusy)
 
             Button(L10n.tr("docker.deselectAll")) {
                 dockerStore.clearSelection()
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(MacSweepButtonStyle(.secondary))
             .disabled(dockerStore.isBusy || dockerStore.selectedKinds.isEmpty)
 
             Spacer()
@@ -273,8 +272,7 @@ public struct DockerCleanupView: View {
             } label: {
                 Label(L10n.tr("docker.clean"), systemImage: "trash.fill")
             }
-            .buttonStyle(.borderedProminent)
-            .tint(dockerStore.hasSelectedVolumes ? .red : nil)
+            .buttonStyle(MacSweepButtonStyle(dockerStore.hasSelectedVolumes ? .destructive : .primary))
             .disabled(dockerStore.selectedKinds.isEmpty || dockerStore.isBusy)
         }
         .padding(.horizontal, 18)
@@ -406,8 +404,7 @@ public struct DockerCleanupView: View {
                         await dockerStore.pruneSelected()
                     }
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(dockerStore.hasSelectedVolumes ? .red : nil)
+                .buttonStyle(MacSweepButtonStyle(dockerStore.hasSelectedVolumes ? .destructive : .primary))
             }
         }
         .padding(20)
