@@ -20,6 +20,10 @@ public enum MacSweepPalette {
     public static let magentaAccent = Color(red: 0.910, green: 0.180, blue: 0.588)  // #E82E96
     public static let highlightYellow = Color(red: 0.996, green: 0.859, blue: 0.365)  // #FEDB5D
 
+    static let primaryAction = MacSweepRGB(hex: 0x6BE4FF)
+    static let primaryActionLabel = MacSweepRGB(hex: 0x04130E)
+    static let buttonBackdrop = MacSweepRGB(hex: 0x1E103D)
+
     public static var backdropGradient: LinearGradient {
         LinearGradient(
             colors: [backdropTop, backdropMid, backdropBottom],
