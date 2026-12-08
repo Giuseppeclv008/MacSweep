@@ -169,6 +169,30 @@ struct UIViewTests {
         #expect(height < 290)
     }
 
+    @Test(
+        "expert sections have sidebar icons and lay out at the minimum window size", arguments: MainWindowTab.allCases)
+    func testExpertSidebarSections(tab: MainWindowTab) {
+        #expect(!tab.systemImage.isEmpty)
+        let engine = StubCoreEngineClient()
+        let suiteName = "local.macsweep.tests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let settingsStore = AppSettingsStore(userDefaults: defaults)
+        settingsStore.mode = .expert
+        let view = MainWindowView(
+            smartScanStore: SmartScanStore(engine: engine, authenticator: StubLocalAuthenticator()),
+            workspaceActions: StubWorkspaceActionsProvider(),
+            settingsStore: settingsStore,
+            initialTab: tab,
+            onWindowAppear: {},
+            onWindowDisappear: {}
+        )
+        let host = NSHostingView(rootView: view)
+        host.frame = NSRect(x: 0, y: 0, width: 780, height: 560)
+        host.layoutSubtreeIfNeeded()
+        #expect(host.fittingSize.width <= 780)
+    }
+
     @Test("AppSettingsStore defaults to simple mode and persists expert selection")
     func testAppSettingsStorePersistence() {
         let suiteName = "local.macsweep.settings.\(UUID().uuidString)"

@@ -481,9 +481,6 @@
 /* Developer message about DockerCleanupStore */
 "main.docker.unavailable.body" = "Inizializza DockerCleanupStore per analizzare le risorse Docker locali.";
 
-/* Subtitle: junk file scan and local security check */
-"main.header.expert" = "Scansione file superflui e controllo sicurezza locale";
-
 /* Subtitle: guided cleanup and protection for your Mac */
 "main.header.simple" = "Pulizia guidata e protezione per il tuo Mac";
 
@@ -612,9 +609,6 @@
 
 /* launchctl bootout result and whether moved to Trash */
 "main.disable.result" = "Launchctl bootout: %1$@ • Spostato nel Cestino: %2$@";
-
-/* Accessibility label of the tab picker */
-"main.section" = "Sezione";
 
 /* Number of items and total size */
 "main.junk.totals" = "%1$@ elementi • %2$@ totali";
