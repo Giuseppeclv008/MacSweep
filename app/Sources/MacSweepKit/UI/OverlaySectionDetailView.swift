@@ -101,7 +101,7 @@ struct OverlaySectionDetailView: View {
                         Text(MacSweepFormatters.fileBytes(available))
                             .font(.system(size: 17, weight: .bold))
                             .foregroundStyle(
-                                lowSpace ? Color(red: 1.0, green: 0.45, blue: 0.48) : MacSweepPalette.mintGood
+                                lowSpace ? MacSweepPalette.critical : MacSweepPalette.mintGood
                             )
                             .monospacedDigit()
                             .minimumScaleFactor(0.75)
@@ -267,14 +267,14 @@ struct OverlaySectionDetailView: View {
         let pressureColor: Color = {
             switch memory?.pressure {
             case .warning: return MacSweepPalette.amberWarning
-            case .critical: return Color(red: 1.0, green: 0.45, blue: 0.48)
+            case .critical: return MacSweepPalette.critical
             default: return MacSweepPalette.mintGood
             }
         }()
 
-        let activeColor = Color(red: 0.220, green: 0.741, blue: 0.973)
-        let wiredColor = Color(red: 0.357, green: 0.486, blue: 0.980)
-        let compressedColor = Color(red: 0.486, green: 0.361, blue: 1.000)
+        let activeColor = MacSweepPalette.accent
+        let wiredColor = MacSweepPalette.mintGood
+        let compressedColor = MacSweepPalette.amberWarning
 
         return VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 16) {
@@ -457,8 +457,8 @@ struct OverlaySectionDetailView: View {
         let sysPct = cpu?.systemPct ?? 0
         let totalPct = cpu?.totalPct ?? 0
         let idlePct = max(0, 100.0 - totalPct)
-        let userColor = Color(red: 0.220, green: 0.741, blue: 0.973)
-        let sysColor = MacSweepPalette.accent
+        let userColor = MacSweepPalette.accent
+        let sysColor = MacSweepPalette.amberWarning
 
         return VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 16) {
@@ -609,7 +609,7 @@ struct OverlaySectionDetailView: View {
                     sessionTotal: MacSweepFormatters.fileBytes(telemetryStore.sessionRxBytes),
                     liveRate: "\(MacSweepFormatters.fileBytes(net?.rxBytesPerSec ?? 0))/sec",
                     values: telemetryStore.networkRxHistory.map(Double.init),
-                    lineColor: Color(red: 0.486, green: 0.612, blue: 1.000)
+                    lineColor: MacSweepPalette.accent
                 )
 
                 LiveSparklineCard(
@@ -617,7 +617,7 @@ struct OverlaySectionDetailView: View {
                     sessionTotal: MacSweepFormatters.fileBytes(telemetryStore.sessionTxBytes),
                     liveRate: "\(MacSweepFormatters.fileBytes(net?.txBytesPerSec ?? 0))/sec",
                     values: telemetryStore.networkTxHistory.map(Double.init),
-                    lineColor: Color(red: 1.000, green: 0.478, blue: 0.522)
+                    lineColor: MacSweepPalette.amberWarning
                 )
             }
 
@@ -638,7 +638,7 @@ struct OverlaySectionDetailView: View {
                     } label: {
                         SegmentedTickGauge(
                             fraction: speedGaugeFraction(speedState),
-                            activeColor: Color(red: 0.26, green: 0.80, blue: 0.85),
+                            activeColor: MacSweepPalette.accent,
                             inactiveColor: .white.opacity(0.16),
                             size: 108
                         ) {
@@ -785,7 +785,7 @@ struct OverlaySectionDetailView: View {
                                             .monospacedDigit()
                                     } else {
                                         Circle()
-                                            .fill(Color(red: 0.16, green: 0.45, blue: 0.96))
+                                            .fill(MacSweepPalette.primaryAction.opacity(0.55))
                                             .frame(width: 26, height: 26)
                                             .overlay(
                                                 Image(systemName: "antenna.radiowaves.left.and.right")

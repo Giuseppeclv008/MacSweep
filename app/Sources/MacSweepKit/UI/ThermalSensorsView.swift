@@ -102,7 +102,7 @@ public struct ThermalSensorsView: View {
     /// Maps a Celsius temperature to a semantic status color for badges and meters.
     public static func thermalColor(for celsius: Double) -> Color {
         if celsius >= 80.0 {
-            return Color(red: 1.0, green: 0.42, blue: 0.45)
+            return MacSweepPalette.critical
         }
         if celsius >= 60.0 {
             return MacSweepPalette.amberWarning
@@ -362,7 +362,7 @@ public struct ThermalSensorsView: View {
                 }
             }
         }
-        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(MacSweepPalette.cardFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)

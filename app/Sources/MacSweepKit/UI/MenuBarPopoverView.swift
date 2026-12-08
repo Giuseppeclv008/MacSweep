@@ -305,7 +305,7 @@ public struct MenuBarPopoverView: View {
             switch pressure {
             case .normal: return .white.opacity(0.85)
             case .warning: return MacSweepPalette.amberWarning
-            case .critical: return Color(red: 1.0, green: 0.42, blue: 0.45)
+            case .critical: return MacSweepPalette.critical
             }
         }()
 
@@ -711,7 +711,7 @@ public struct MenuBarPopoverView: View {
 
             if !smartScanStore.fdaGranted {
                 tipCard(
-                    badgeColor: MacSweepPalette.accent,
+                    badgeColor: MacSweepPalette.amberWarning,
                     badgeSymbol: "lock.fill",
                     title: L10n.tr("popover.tip.fda.title"),
                     body:

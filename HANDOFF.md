@@ -17,7 +17,7 @@ file only covers **what is currently in flight, what is verified, and what is st
 | Update relaunch blocked by an open sheet | `fix/update-relaunch-sheet` | PR #35, merged |
 | Settings layout and button styles (#18) | `fix/settings-sheet-layout` | PR #36 |
 | i18n and agent rules (#29) | `feat/i18n` (stacked on #36) | this branch |
-| Redesign (#19) | not started | plan in `docs/superpowers/plans/2026-12-08-3-redesign.md` |
+| Redesign (#19) | `feat/redesign` (stacked on i18n) | implemented; real-window visual pass by the owner still owed |
 
 A development build from `scripts/build-app.sh` reports version `0.1.0`, so the in-app updater offers
 the latest release; installing it replaces the development build.

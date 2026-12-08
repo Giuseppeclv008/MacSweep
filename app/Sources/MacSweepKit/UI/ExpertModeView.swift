@@ -18,7 +18,7 @@ struct ExpertModeView<Banners: View, Content: View>: View {
     var body: some View {
         NavigationSplitView {
             sidebar
-                .navigationSplitViewColumnWidth(min: 190, ideal: 210, max: 260)
+                .navigationSplitViewColumnWidth(min: 210, ideal: 230, max: 280)
         } detail: {
             VStack(spacing: 0) {
                 titleRow
@@ -31,28 +31,52 @@ struct ExpertModeView<Banners: View, Content: View>: View {
         }
     }
 
-    /// The four sections, with the mode switch and Settings pinned underneath.
+    /// The four sections, with the mode switch and Settings pinned underneath. Rows draw their own
+    /// colors: system sidebar vibrancy left labels unreadable against the dark theme.
     private var sidebar: some View {
-        List(selection: Binding<MainWindowTab?>(get: { selectedTab }, set: { selectedTab = $0 ?? selectedTab })) {
-            ForEach(MainWindowTab.allCases) { tab in
-                Label(tabLabel(tab), systemImage: tab.systemImage)
-                    .tag(tab)
+        VStack(spacing: 4) {
+            ForEach(Array(MainWindowTab.allCases.enumerated()), id: \.element) { index, tab in
+                sidebarRow(tab)
+                    .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)
             }
-        }
-        .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 8) {
-                UIModeSwitch(settingsStore: settingsStore)
 
-                Button {
-                    onOpenSettings()
-                } label: {
-                    Label(L10n.tr("settings.title"), systemImage: "gearshape")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(MacSweepButtonStyle(.secondary, compact: true))
+            Spacer()
+
+            UIModeSwitch(settingsStore: settingsStore)
+
+            Button {
+                onOpenSettings()
+            } label: {
+                Label(L10n.tr("settings.title"), systemImage: "gearshape")
+                    .frame(maxWidth: .infinity)
             }
-            .padding(12)
+            .buttonStyle(MacSweepButtonStyle(.secondary, compact: true))
         }
+        .padding(12)
+        .background(MacSweepPalette.backdropBottom)
+    }
+
+    /// One selectable section row.
+    private func sidebarRow(_ tab: MainWindowTab) -> some View {
+        let selected = tab == selectedTab
+        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+
+        return Button {
+            selectedTab = tab
+        } label: {
+            Label(tabLabel(tab), systemImage: tab.systemImage)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
+                .foregroundStyle(selected ? MacSweepPalette.accent : Color.white.opacity(0.82))
+                .background(shape.fill(selected ? MacSweepPalette.primaryAction.opacity(0.18) : .clear))
+                .overlay(shape.strokeBorder(selected ? MacSweepPalette.selectionStroke.opacity(0.6) : .clear))
+                .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .help(tabLabel(tab))
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     /// Section title and summary on the left, scan action on the right.

@@ -465,7 +465,8 @@ public struct MainWindowView: View {
             Button(L10n.tr("simple.review.details")) {
                 settingsStore.mode = .expert
             }
-            .buttonStyle(.link)
+            .buttonStyle(.plain)
+            .foregroundStyle(MacSweepPalette.accent)
         }
     }
 
