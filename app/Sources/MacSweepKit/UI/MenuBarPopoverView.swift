@@ -67,6 +67,7 @@ public struct MenuBarPopoverView: View {
                     telemetryStore: telemetryStore,
                     updateStore: updateStore,
                     workspaceActions: workspaceActions,
+                    presentation: .inline,
                     onClose: {
                         showInlineSettings = false
                     },

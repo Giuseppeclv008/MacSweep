@@ -121,6 +121,26 @@ struct UIViewTests {
         #expect(MainWindowTab.temperatures.title == "Temperature")
     }
 
+    @Test("SettingsSheetView takes exactly the width of its host", arguments: [SettingsPresentation.inline, .sheet])
+    func testSettingsWidthMatchesPresentation(presentation: SettingsPresentation) {
+        let engine = StubCoreEngineClient()
+        let suiteName = "local.macsweep.tests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let view = SettingsSheetView(
+            settingsStore: AppSettingsStore(userDefaults: defaults),
+            smartScanStore: SmartScanStore(engine: engine, authenticator: StubLocalAuthenticator()),
+            workspaceActions: StubWorkspaceActionsProvider(),
+            presentation: presentation,
+            onClose: {},
+            onQuit: {}
+        )
+        let size = NSHostingView(rootView: view).fittingSize
+
+        #expect(size.width == presentation.width)
+        #expect(size.height >= 300)
+    }
+
     @Test("AppSettingsStore defaults to simple mode and persists expert selection")
     func testAppSettingsStorePersistence() {
         let suiteName = "local.macsweep.settings.\(UUID().uuidString)"
