@@ -129,6 +129,32 @@ impl<'a> CleanUseCase<'a> {
         })
     }
 
+    /// Audits a refused target and builds its `Rejected` result; nothing is touched on disk.
+    fn reject_target(
+        &self,
+        dry_run: bool,
+        category: JunkCategory,
+        path: &str,
+        message: String,
+    ) -> CleanItemResult {
+        self.record_audit_best_effort(
+            dry_run,
+            "clean",
+            Some(category),
+            path,
+            0,
+            AuditOutcome::Rejected,
+            Some(message.clone()),
+        );
+        CleanItemResult {
+            path: path.to_string(),
+            category,
+            status: CleanItemStatus::Rejected,
+            bytes: 0,
+            error: Some(message),
+        }
+    }
+
     /// Validates and executes (or dry-runs) a single cleanup target path.
     fn execute_target(
         &self,
@@ -138,46 +164,12 @@ impl<'a> CleanUseCase<'a> {
     ) -> CleanItemResult {
         let validated = match self.guard.validate(Path::new(path), category) {
             Ok(v) => v,
-            Err(err) => {
-                let message = err.to_string();
-                self.record_audit_best_effort(
-                    req.dry_run,
-                    "clean",
-                    Some(category),
-                    path,
-                    0,
-                    AuditOutcome::Rejected,
-                    Some(message.clone()),
-                );
-                return CleanItemResult {
-                    path: path.to_string(),
-                    category,
-                    status: CleanItemStatus::Rejected,
-                    bytes: 0,
-                    error: Some(message),
-                };
-            }
+            Err(err) => return self.reject_target(req.dry_run, category, path, err.to_string()),
         };
 
         if !req.dry_run && category == JunkCategory::UserTrash && !req.confirm_permanent_trash {
-            let message =
-                "permanent Trash deletion requires confirm_permanent_trash = true".to_string();
-            self.record_audit_best_effort(
-                false,
-                "clean",
-                Some(category),
-                path,
-                0,
-                AuditOutcome::Rejected,
-                Some(message.clone()),
-            );
-            return CleanItemResult {
-                path: path.to_string(),
-                category,
-                status: CleanItemStatus::Rejected,
-                bytes: 0,
-                error: Some(message),
-            };
+            let message = "permanent Trash deletion requires confirm_permanent_trash = true";
+            return self.reject_target(false, category, path, message.to_string());
         }
 
         if req.dry_run {
