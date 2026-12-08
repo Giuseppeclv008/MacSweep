@@ -924,3 +924,288 @@
 
 /* Replacing the verified bundle and reopening the app */
 "update.detail.replacing" = "Replacing the verified bundle and reopening the app automatically.";
+
+/* Battery state: charging */
+"battery.charging" = "Charging";
+
+/* Battery state: on battery */
+"battery.discharging" = "On Battery";
+
+/* Battery state: fully charged */
+"battery.charged" = "Fully Charged";
+
+/* Battery state unknown */
+"battery.unknownState" = "Unknown State";
+
+/* Memory pressure level: normal */
+"pressure.normal" = "Normal";
+
+/* Memory pressure level: warning */
+"pressure.warning" = "Warning";
+
+/* Memory pressure level: critical */
+"pressure.critical" = "Critical";
+
+/* Category: developer files */
+"junk.devJunk.title" = "Development Files";
+
+/* Category: user and app caches */
+"junk.userCaches.title" = "User and App Caches";
+
+/* Category: user logs and diagnostics */
+"junk.userLogs.title" = "User Logs and Diagnostics";
+
+/* Category: leftovers of removed apps */
+"junk.appLeftovers.title" = "Removed App Leftovers";
+
+/* Category: large and old files */
+"junk.largeOld.title" = "Large and Old Files";
+
+/* Category: user Trash */
+"junk.userTrash.title" = "User Trash";
+
+/* DerivedData, simulators, package caches and Xcode archives */
+"junk.devJunk.subtitle" = "DerivedData, simulators, package caches, and Xcode archives";
+
+/* App caches that are rebuilt automatically */
+"junk.userCaches.subtitle" = "Automatically rebuilt app caches";
+
+/* App logs and diagnostic reports */
+"junk.userLogs.subtitle" = "App logs and diagnostic reports";
+
+/* Orphaned support folders and preferences */
+"junk.appLeftovers.subtitle" = "Support folders and orphaned preferences";
+
+/* Files over 100 MB not modified for more than 90 days */
+"junk.largeOld.subtitle" = "Files over 100 MB not modified for more than 90 days";
+
+/* Contents of the Trash, permanently deleted */
+"junk.userTrash.subtitle" = "Contents of ~/.Trash (permanent deletion)";
+
+/* Finding kind: quarantined file */
+"finding.quarantined" = "Quarantined File";
+
+/* Finding kind: indicator-of-compromise match */
+"finding.iocMatch" = "IOC Match";
+
+/* Code signature valid */
+"signature.valid" = "Valid signature";
+
+/* Ad-hoc code signature */
+"signature.adHoc" = "Ad-hoc signature";
+
+/* Not signed */
+"signature.unsigned" = "Unsigned";
+
+/* Invalid code signature */
+"signature.invalid" = "Invalid signature";
+
+/* Executable missing */
+"signature.missing" = "Executable missing";
+
+/* Preparing the scan */
+"scan.preparing" = "Preparing scan...";
+
+/* Scan cancelled */
+"scan.cancelled" = "Scan cancelled";
+
+/* Scan failed */
+"scan.failed" = "Scan failed";
+
+/* Scanning: subject */
+"scan.scanning" = "Scanning: %@";
+
+/* Security check: subject */
+"scan.auditing" = "Security check: %@";
+
+/* Thermal group: storage and SSD */
+"sensor.storage" = "Storage / SSD";
+
+/* Thermal group: Wi-Fi and network */
+"sensor.network" = "Wi-Fi / Network";
+
+/* Thermal group: logic board and chassis */
+"sensor.chassis" = "Motherboard and Chassis";
+
+/* Network workload: online gaming */
+"workload.gaming" = "Online Gaming";
+
+/* Network workload: video streaming */
+"workload.video" = "Video Streaming";
+
+/* Network workload: video calls */
+"workload.videoCalls" = "Video Calls";
+
+/* Network workload: music streaming */
+"workload.music" = "Music Streaming";
+
+/* Network workload: audio calls */
+"workload.audioCalls" = "Audio Calls";
+
+/* Network workload: messaging */
+"workload.messaging" = "Messaging";
+
+/* Docker resource: stopped containers */
+"docker.cat.containers.title" = "Stopped Containers";
+
+/* Docker resource: unused images */
+"docker.cat.images.title" = "Unused Images";
+
+/* Docker resource: build cache */
+"docker.cat.buildCache.title" = "Build Cache";
+
+/* Docker resource: unused networks */
+"docker.cat.networks.title" = "Unused Networks";
+
+/* Docker resource: unused volumes */
+"docker.cat.volumes.title" = "Unused Volumes";
+
+/* Stopped or exited containers using disk space */
+"docker.cat.containers.body" = "Stopped or exited containers using disk space.";
+
+/* Dangling images and images not used by any container */
+"docker.cat.images.body" = "Dangling images and images not used by any existing container.";
+
+/* BuildKit layer cache no longer needed */
+"docker.cat.buildCache.body" = "BuildKit layer cache no longer needed.";
+
+/* Custom bridge or overlay networks not attached to containers */
+"docker.cat.networks.body" = "Custom bridge or overlay networks not attached to containers.";
+
+/* Detached local volumes that may contain persistent data */
+"docker.cat.volumes.body" = "Detached local volumes (warning: they may contain persistent database or app data).";
+
+/* GitHub connection unavailable, retry or download manually */
+"update.error.offline" = "GitHub connection unavailable. Retry or download manually.";
+
+/* Cannot contact GitHub: detail */
+"update.error.unreachable" = "Cannot contact GitHub: %@";
+
+/* GitHub API rate limit reached */
+"update.error.rateLimited" = "GitHub API rate limit reached. Try again in a few minutes or download from GitHub.";
+
+/* Invalid response from GitHub Releases */
+"update.error.invalidResponse" = "Invalid response from GitHub Releases.";
+
+/* No compatible arm64 package in the release */
+"update.error.noAsset" = "No compatible arm64 package found in the release.";
+
+/* SHA-256 checksum not available */
+"update.error.noChecksum" = "SHA-256 checksum not available to verify the package.";
+
+/* Hybrid post-quantum signature missing in the release */
+"update.error.noSignature" = "Hybrid post-quantum signature missing from the release (SHA256SUMS.txt.pqc.sig.json).";
+
+/* Signature verification failed: detail */
+"update.error.badSignature" = "Hybrid post-quantum signature verification failed: %@";
+
+/* SHA-256 integrity check failed, file damaged */
+"update.error.badChecksum" = "SHA-256 integrity check failed: file damaged or invalid.";
+
+/* Downloaded bundle invalid: detail */
+"update.error.badBundle" = "Downloaded bundle is invalid: %@";
+
+/* Extracting the update failed: detail */
+"update.error.extraction" = "Extracting the update failed: %@";
+
+/* Cannot start replacing the app: detail */
+"update.error.relaunch" = "Failed to start replacing the app: %@";
+
+/* Downloading and verifying checksum */
+"update.status.downloading" = "Downloading and verifying SHA-256...";
+
+/* Docker unavailable, start the daemon */
+"docker.error.unavailable" = "Docker is not available. Start the Docker daemon and try again.";
+
+/* Touch ID prompt: confirm Docker cleanup */
+"auth.docker.reason" = "Confirm cleaning unused Docker resources with MacSweep.";
+
+/* Authentication cancelled, nothing removed */
+"docker.error.authCancelled" = "Authentication cancelled. No Docker resource was removed.";
+
+/* Cannot start the scan */
+"scan.error.start" = "Failed to start the scan.";
+
+/* Cancelling */
+"scan.cancelling" = "Cancelling...";
+
+/* Confirm permanent deletion of Trash first */
+"scan.error.confirmTrash" = "Confirm the permanent deletion from the Trash first.";
+
+/* Touch ID prompt: authorize cleaning selected files */
+"auth.clean.reason" = "Authorize cleaning the selected files";
+
+/* Only user LaunchAgents can be disabled */
+"security.error.userAgentsOnly" = "Only the user's LaunchAgent items can be disabled.";
+
+/* Touch ID prompt: authorize disabling a startup item */
+"auth.disable.reason" = "Authorize disabling the startup item";
+
+/* Scan failed */
+"scan.error.failed" = "Scan failed.";
+
+/* App not running from a replaceable .app bundle */
+"update.install.notBundle" = "MacSweep is not running from a replaceable .app bundle. Download the update from GitHub.";
+
+/* App Translocation, read only */
+"update.install.translocated" = "App running with App Translocation (read only). Move MacSweep.app to Applications or download from GitHub.";
+
+/* Installation volume is read only */
+"update.install.readOnlyVolume" = "The installation volume is read-only. Download the update from GitHub.";
+
+/* Destination folder is on a read only volume */
+"update.install.readOnlyFolder" = "The destination folder is on a read-only volume. Download from GitHub.";
+
+/* No write permission on folder */
+"update.install.noPermission" = "Insufficient write permissions on %@. Download the update manually from GitHub.";
+
+/* Hybrid signature invalid */
+"update.error.hybridInvalid" = "Hybrid Ed25519 + ML-DSA-65 signature is invalid";
+
+/* ditto returned an error code */
+"update.error.ditto" = "ditto returned code %@";
+
+/* hdiutil attach failed with code */
+"update.error.hdiutil" = "hdiutil attach failed with code %@";
+
+/* Copy from disk image failed */
+"update.error.dmgCopy" = "DMG copy failed";
+
+/* App not found in the archive */
+"update.error.appNotFound" = "MacSweep.app not found in the archive";
+
+/* Info.plist missing or corrupt */
+"update.error.plist" = "Info.plist missing or corrupt";
+
+/* Bundle identifier mismatch */
+"update.error.bundleID" = "Bundle identifier does not match";
+
+/* Version string missing or invalid */
+"update.error.version" = "CFBundleShortVersionString is missing or invalid";
+
+/* Digital signature check failed */
+"update.error.codesign" = "Digital signature check failed";
+
+/* Docker daemon did not respond (code) */
+"docker.error.noResponse" = "The Docker daemon did not respond (code %@).";
+
+/* Docker CLI not found */
+"docker.error.noCli" = "Docker CLI not found.";
+
+/* Docker command ended with error (code) */
+"docker.error.command" = "Docker command failed (%@).";
+
+/* macOS networkQuality tool unavailable */
+"speed.error.unavailable" = "The macOS networkQuality tool is not available.";
+
+/* Speed test failed, check the connection */
+"speed.error.generic" = "Speed test failed. Check your connection.";
+
+/* Speed test failed: detail */
+"speed.error.detail" = "Speed test failed: %@";
+
+/* Speed test result invalid */
+"speed.error.invalid" = "Invalid speed test result.";
+
+/* Value not available */
+"common.notAvailable" = "N/A";

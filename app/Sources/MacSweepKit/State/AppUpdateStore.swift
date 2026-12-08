@@ -134,7 +134,7 @@ public final class AppUpdateStore {
     public func installAvailableUpdate() async {
         guard let release = availableRelease, !isBusy else { return }
         dismissedTag = nil
-        status = .downloading(release: release, statusMessage: "Download e verifica SHA-256 in corso...")
+        status = .downloading(release: release, statusMessage: L10n.tr("update.status.downloading"))
 
         do {
             let verifiedURL = try await provider.downloadAndVerifyArchive(for: release)

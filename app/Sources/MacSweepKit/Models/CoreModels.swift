@@ -55,15 +55,15 @@ public enum ThermalComponentCategory: String, Codable, Sendable, Equatable, Hash
         case .gpu:
             return "GPU"
         case .battery:
-            return "Batteria"
+            return L10n.tr("common.battery")
         case .storage:
-            return "Archivio / SSD"
+            return L10n.tr("sensor.storage")
         case .memory:
-            return "Memoria"
+            return L10n.tr("common.memory")
         case .network:
-            return "Wi-Fi / Rete"
+            return L10n.tr("sensor.network")
         case .chassis:
-            return "Scheda Madre e Chassis"
+            return L10n.tr("sensor.chassis")
         }
     }
 
@@ -1016,12 +1016,12 @@ public struct NetworkSuitabilityItem: Sendable, Equatable, Identifiable {
         let dl = result.downloadMbps.isFinite ? max(0, result.downloadMbps) : 0
         let rtt = result.baseRttMs.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil } ?? 0
         return [
-            NetworkSuitabilityItem(id: "gaming", label: "Gaming online", isSuitable: dl >= 25 && rtt <= 60),
-            NetworkSuitabilityItem(id: "video-stream", label: "Streaming video", isSuitable: dl >= 25),
-            NetworkSuitabilityItem(id: "video-calls", label: "Chiamate video", isSuitable: dl >= 10),
-            NetworkSuitabilityItem(id: "music-stream", label: "Streaming di musica", isSuitable: dl >= 2),
-            NetworkSuitabilityItem(id: "audio-calls", label: "Chiamate audio", isSuitable: dl >= 1),
-            NetworkSuitabilityItem(id: "messaging", label: "Messaggistica", isSuitable: dl >= 0.5),
+            NetworkSuitabilityItem(id: "gaming", label: L10n.tr("workload.gaming"), isSuitable: dl >= 25 && rtt <= 60),
+            NetworkSuitabilityItem(id: "video-stream", label: L10n.tr("workload.video"), isSuitable: dl >= 25),
+            NetworkSuitabilityItem(id: "video-calls", label: L10n.tr("workload.videoCalls"), isSuitable: dl >= 10),
+            NetworkSuitabilityItem(id: "music-stream", label: L10n.tr("workload.music"), isSuitable: dl >= 2),
+            NetworkSuitabilityItem(id: "audio-calls", label: L10n.tr("workload.audioCalls"), isSuitable: dl >= 1),
+            NetworkSuitabilityItem(id: "messaging", label: L10n.tr("workload.messaging"), isSuitable: dl >= 0.5),
         ]
     }
 }

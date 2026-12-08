@@ -365,7 +365,7 @@ struct OverlaySectionDetailView: View {
         let tempText =
             extra.temperatureC.map { "\(Int($0.rounded()))°C" }
             ?? battery?.powerWatts.map { MacSweepFormatters.watts($0) }
-            ?? "N/D"
+            ?? L10n.tr("common.notAvailable")
 
         return VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 16) {
@@ -414,7 +414,7 @@ struct OverlaySectionDetailView: View {
             }
 
             HStack(spacing: 10) {
-                let healthValue = battery?.healthPct.map { "\(Int($0.rounded()))%" } ?? "N/D"
+                let healthValue = battery?.healthPct.map { "\(Int($0.rounded()))%" } ?? L10n.tr("common.notAvailable")
                 DetailInfoCard(
                     symbol: "heart.fill",
                     title: L10n.tr("common.status"),
@@ -504,7 +504,7 @@ struct OverlaySectionDetailView: View {
                 DetailInfoCard(
                     symbol: "thermometer.high",
                     title: L10n.tr("common.temperature"),
-                    valueText: temp.map { "\(Int($0.rounded()))°C" } ?? "N/D",
+                    valueText: temp.map { "\(Int($0.rounded()))°C" } ?? L10n.tr("common.notAvailable"),
                     valueColor: tempColor,
                     description: temp.map {
                         $0 >= 75
@@ -976,7 +976,7 @@ struct OverlaySectionDetailView: View {
         if mbps >= 100 {
             return "\(Int(mbps.rounded()))"
         }
-        return String(format: "%.1f", mbps)
+        return String(format: "%.1f", locale: L10n.locale, mbps)
     }
 
     /// Maps the speed test lifecycle state to a normalized gauge progress fraction.
@@ -1337,7 +1337,7 @@ private struct TopResourceAppsList: View {
         case .memory:
             return MacSweepFormatters.memoryBytes(app.memoryBytes)
         case .cpu:
-            return String(format: "%.1f%%", app.cpuPercent)
+            return String(format: "%.1f%%", locale: L10n.locale, app.cpuPercent)
         }
     }
 

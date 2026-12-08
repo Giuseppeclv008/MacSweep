@@ -94,7 +94,7 @@ public final class DockerCleanupStore {
     public func pruneSelected() async {
         guard !isBusy, !selectedKinds.isEmpty else { return }
         guard isDockerAvailable else {
-            errorMessage = "Docker non disponibile. Avvia il demone Docker e riprova."
+            errorMessage = L10n.tr("docker.error.unavailable")
             return
         }
 
@@ -102,12 +102,12 @@ public final class DockerCleanupStore {
         lastReport = nil
         isAuthenticating = true
         let authorized = await authenticator.authenticate(
-            reason: "Conferma la pulizia delle risorse Docker inutilizzate con MacSweep."
+            reason: L10n.tr("auth.docker.reason")
         )
         isAuthenticating = false
 
         guard authorized else {
-            errorMessage = "Autenticazione annullata. Nessuna risorsa Docker è stata rimossa."
+            errorMessage = L10n.tr("docker.error.authCancelled")
             return
         }
 

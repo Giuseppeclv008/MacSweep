@@ -391,7 +391,8 @@ public struct MenuBarPopoverView: View {
                     .lineLimit(1)
 
                 if settingsStore.isExpert, let battery, battery.present {
-                    let health = battery.healthPct.map { MacSweepFormatters.percent($0) } ?? "N/D"
+                    let health =
+                        battery.healthPct.map { MacSweepFormatters.percent($0) } ?? L10n.tr("common.notAvailable")
                     let cycles = battery.cycleCount.map { L10n.tr("popover.battery.cycles", "\($0)") } ?? "—"
                     let watts = MacSweepFormatters.watts(battery.powerWatts)
                     Text(L10n.tr("popover.battery.summary", "\(health)", "\(cycles)", "\(watts)"))
@@ -506,8 +507,8 @@ public struct MenuBarPopoverView: View {
 
                 if settingsStore.isExpert, let wifi {
                     let iface = net?.primaryInterface ?? wifi.interfaceName ?? "—"
-                    let rssi = wifi.rssiDbm.map { "\($0) dBm" } ?? "N/D"
-                    let txRate = wifi.txRateMbps.map { "\(Int($0.rounded())) Mbps" } ?? "N/D"
+                    let rssi = wifi.rssiDbm.map { "\($0) dBm" } ?? L10n.tr("common.notAvailable")
+                    let txRate = wifi.txRateMbps.map { "\(Int($0.rounded())) Mbps" } ?? L10n.tr("common.notAvailable")
                     Text("\(iface) · \(rssi) · \(txRate)")
                         .font(.caption2)
                         .foregroundStyle(.white.opacity(0.55))
@@ -943,7 +944,7 @@ public struct MenuBarPopoverView: View {
         if mbps >= 100 {
             return "\(Int(mbps.rounded())) Mbps"
         }
-        return String(format: "%.1f Mbps", mbps)
+        return String(format: "%.1f Mbps", locale: L10n.locale, mbps)
     }
 }
 

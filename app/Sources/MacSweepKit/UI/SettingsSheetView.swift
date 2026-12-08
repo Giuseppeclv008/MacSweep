@@ -352,7 +352,7 @@ public struct SettingsSheetView: View {
         case .checking:
             return (L10n.tr("settings.updates.checking"), MacSweepPalette.actionCyan)
         case .upToDate(let checkedAt):
-            let timeText = checkedAt.formatted(date: .omitted, time: .shortened)
+            let timeText = checkedAt.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale))
             return (L10n.tr("settings.updates.upToDate", "\(timeText)"), MacSweepPalette.mintGood)
         case .available(let release):
             return (L10n.tr("settings.updates.available", "\(release.version.tagString)"), MacSweepPalette.actionCyan)
