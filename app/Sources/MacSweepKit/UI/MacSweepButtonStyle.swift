@@ -76,14 +76,14 @@ public struct MacSweepButtonStyle: ButtonStyle {
 
     /// Opaque label and fill colors for `kind`, already composited over the window backdrop.
     static func colors(_ kind: Kind, isEnabled: Bool) -> (foreground: MacSweepRGB, background: MacSweepRGB) {
-        let backdrop = MacSweepPalette.buttonBackdrop
+        let backdrop = MacSweepTokens.backdropMid
         let white = MacSweepRGB(hex: 0xFFFFFF)
         let foreground: MacSweepRGB
         let background: MacSweepRGB
         switch kind {
         case .primary:
-            foreground = MacSweepPalette.primaryActionLabel
-            background = MacSweepPalette.primaryAction
+            foreground = MacSweepTokens.primaryActionLabel
+            background = MacSweepTokens.primaryAction
         case .secondary:
             foreground = white
             background = white.composited(opacity: 0.14, over: backdrop)

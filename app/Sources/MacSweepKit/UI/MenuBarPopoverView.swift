@@ -199,8 +199,8 @@ public struct MenuBarPopoverView: View {
                             .fontWeight(.semibold)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 1.5)
-                            .background(Capsule().fill(MacSweepPalette.actionCyan.opacity(0.20)))
-                            .foregroundStyle(MacSweepPalette.actionCyan)
+                            .background(Capsule().fill(MacSweepPalette.accent.opacity(0.20)))
+                            .foregroundStyle(MacSweepPalette.accent)
                     }
                 }
             }
@@ -282,7 +282,7 @@ public struct MenuBarPopoverView: View {
                     .buttonStyle(.plain)
                     .font(.caption)
                     .fontWeight(.semibold)
-                    .foregroundStyle(MacSweepPalette.actionCyan)
+                    .foregroundStyle(MacSweepPalette.accent)
                 }
             }
         }
@@ -305,7 +305,7 @@ public struct MenuBarPopoverView: View {
             switch pressure {
             case .normal: return .white.opacity(0.85)
             case .warning: return MacSweepPalette.amberWarning
-            case .critical: return Color(red: 1.0, green: 0.42, blue: 0.45)
+            case .critical: return MacSweepPalette.critical
             }
         }()
 
@@ -353,7 +353,7 @@ public struct MenuBarPopoverView: View {
                     .buttonStyle(.plain)
                     .font(.caption)
                     .fontWeight(.semibold)
-                    .foregroundStyle(MacSweepPalette.actionCyan)
+                    .foregroundStyle(MacSweepPalette.accent)
                 }
             }
         }
@@ -480,7 +480,7 @@ public struct MenuBarPopoverView: View {
                         } label: {
                             Image(systemName: "eye.slash")
                                 .font(.caption2)
-                                .foregroundStyle(MacSweepPalette.actionCyan.opacity(0.85))
+                                .foregroundStyle(MacSweepPalette.accent.opacity(0.85))
                         }
                         .buttonStyle(.plain)
                         .help(L10n.tr("settings.wifi.show"))
@@ -527,7 +527,7 @@ public struct MenuBarPopoverView: View {
                         .buttonStyle(.plain)
                         .font(.caption)
                         .fontWeight(.semibold)
-                        .foregroundStyle(MacSweepPalette.actionCyan)
+                        .foregroundStyle(MacSweepPalette.accent)
                     }
 
                 case .running:
@@ -535,7 +535,7 @@ public struct MenuBarPopoverView: View {
                     HStack(spacing: 6) {
                         ProgressView()
                             .controlSize(.mini)
-                            .tint(MacSweepPalette.actionCyan)
+                            .tint(MacSweepPalette.accent)
                         Text(L10n.tr("popover.speedTest.running"))
                             .font(.caption2)
                             .foregroundStyle(.white.opacity(0.75))
@@ -547,7 +547,7 @@ public struct MenuBarPopoverView: View {
                         .buttonStyle(.plain)
                         .font(.caption)
                         .fontWeight(.semibold)
-                        .foregroundStyle(MacSweepPalette.actionCyan)
+                        .foregroundStyle(MacSweepPalette.accent)
                     }
 
                 case .completed(let result):
@@ -583,7 +583,7 @@ public struct MenuBarPopoverView: View {
                             .buttonStyle(.plain)
                             .font(.caption)
                             .fontWeight(.semibold)
-                            .foregroundStyle(MacSweepPalette.actionCyan)
+                            .foregroundStyle(MacSweepPalette.accent)
                         }
                     }
                     .padding(.top, 2)
@@ -603,7 +603,7 @@ public struct MenuBarPopoverView: View {
                             .buttonStyle(.plain)
                             .font(.caption)
                             .fontWeight(.semibold)
-                            .foregroundStyle(MacSweepPalette.actionCyan)
+                            .foregroundStyle(MacSweepPalette.accent)
                         }
                     }
                     .padding(.top, 2)
@@ -669,7 +669,7 @@ public struct MenuBarPopoverView: View {
                                 } label: {
                                     Image(systemName: "eject.fill")
                                         .font(.caption2)
-                                        .foregroundStyle(MacSweepPalette.actionCyan)
+                                        .foregroundStyle(MacSweepPalette.accent)
                                 }
                                 .buttonStyle(.plain)
                                 .help(L10n.tr("popover.devices.eject", "\(vol.name)"))
@@ -711,7 +711,7 @@ public struct MenuBarPopoverView: View {
 
             if !smartScanStore.fdaGranted {
                 tipCard(
-                    badgeColor: MacSweepPalette.magentaAccent,
+                    badgeColor: MacSweepPalette.amberWarning,
                     badgeSymbol: "lock.fill",
                     title: L10n.tr("popover.tip.fda.title"),
                     body:
@@ -753,47 +753,9 @@ public struct MenuBarPopoverView: View {
         buttonTitle: String,
         action: @escaping () -> Void
     ) -> some View {
-        BentoGlassCard(minHeight: 88) {
-            HStack(alignment: .top, spacing: 12) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(badgeColor)
-                        .frame(width: 28, height: 28)
-                    Image(systemName: badgeSymbol)
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(.white)
-                }
-                .padding(.top, 2)
-
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(title)
-                        .font(.subheadline)
-                        .fontWeight(.semibold)
-                        .foregroundStyle(.white)
-
-                    Text(body)
-                        .font(.caption)
-                        .foregroundStyle(.white.opacity(0.75))
-                        .fixedSize(horizontal: false, vertical: true)
-
-                    HStack {
-                        Spacer()
-                        Button(buttonTitle, action: action)
-                            .buttonStyle(.plain)
-                            .font(.caption)
-                            .fontWeight(.semibold)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 5)
-                            .background(
-                                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                    .fill(MacSweepPalette.pillFill)
-                            )
-                            .foregroundStyle(.white)
-                    }
-                    .padding(.top, 2)
-                }
-            }
-        }
+        TipCard(
+            badgeColor: badgeColor, badgeSymbol: badgeSymbol, title: title, message: body,
+            buttonTitle: buttonTitle, action: action)
     }
 
     // MARK: - Footer Bar
@@ -969,5 +931,62 @@ private struct BentoGlassCard<Content: View>: View {
                     )
             )
             .contentShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+    }
+}
+
+/// "Tip of today" card: badge, title, explanation and one action.
+struct TipCard: View {
+    let badgeColor: Color
+    let badgeSymbol: String
+    let title: String
+    let message: String
+    let buttonTitle: String
+    let action: () -> Void
+
+    var body: some View {
+        BentoGlassCard(minHeight: 88) {
+            HStack(alignment: .top, spacing: 12) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(badgeColor)
+                        .frame(width: 28, height: 28)
+                    Image(systemName: badgeSymbol)
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(.white)
+                }
+                .padding(.top, 2)
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(title)
+                        .font(.subheadline)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(.white)
+
+                    Text(message)
+                        .font(.caption)
+                        .foregroundStyle(.white.opacity(0.75))
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    HStack {
+                        Spacer()
+                        Button(buttonTitle, action: action)
+                            .buttonStyle(.plain)
+                            .font(.caption)
+                            .fontWeight(.semibold)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 5)
+                            .background(
+                                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                    .fill(MacSweepPalette.pillFill)
+                            )
+                            .foregroundStyle(.white)
+                    }
+                    .padding(.top, 2)
+                }
+            }
+        }
+        // Without this the popover may shrink the card to its minimum height while the text and
+        // button keep their size and spill over the border.
+        .fixedSize(horizontal: false, vertical: true)
     }
 }

@@ -77,8 +77,7 @@ public struct UpdateBannerView: View {
                                 .font(.caption2)
                                 .fontWeight(.semibold)
                         }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.small)
+                        .buttonStyle(MacSweepButtonStyle(.primary, compact: true))
                     }
 
                     Button {
@@ -88,8 +87,7 @@ public struct UpdateBannerView: View {
                             .font(.caption2)
                             .fontWeight(.medium)
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .buttonStyle(MacSweepButtonStyle(.secondary, compact: true))
                 }
             } else {
                 ProgressView()
@@ -139,15 +137,13 @@ public struct UpdateBannerView: View {
                         Label(L10n.tr("update.installAndRelaunch"), systemImage: "arrow.down.circle.fill")
                             .font(.caption)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.small)
+                    .buttonStyle(MacSweepButtonStyle(.primary, compact: true))
                 }
 
                 Button(L10n.tr("update.downloadFromGitHub")) {
                     updateStore.openReleasePage()
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .buttonStyle(MacSweepButtonStyle(.secondary, compact: true))
 
                 Button {
                     updateStore.dismissBanner()
@@ -180,7 +176,7 @@ public struct UpdateBannerView: View {
     }
 
     private var accentColor: Color {
-        isFailureState ? MacSweepPalette.amberWarning : MacSweepPalette.actionCyan
+        isFailureState ? MacSweepPalette.amberWarning : MacSweepPalette.accent
     }
 
     private var statusSymbolName: String {

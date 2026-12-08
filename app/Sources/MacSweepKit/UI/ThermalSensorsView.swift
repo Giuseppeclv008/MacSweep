@@ -102,7 +102,7 @@ public struct ThermalSensorsView: View {
     /// Maps a Celsius temperature to a semantic status color for badges and meters.
     public static func thermalColor(for celsius: Double) -> Color {
         if celsius >= 80.0 {
-            return Color(red: 1.0, green: 0.42, blue: 0.45)
+            return MacSweepPalette.critical
         }
         if celsius >= 60.0 {
             return MacSweepPalette.amberWarning
@@ -164,7 +164,7 @@ public struct ThermalSensorsView: View {
             Image(systemName: "thermometer.medium")
                 .font(.title3)
                 .foregroundStyle(
-                    cpuTemp.map { Self.thermalColor(for: $0) } ?? MacSweepPalette.actionCyan
+                    cpuTemp.map { Self.thermalColor(for: $0) } ?? MacSweepPalette.accent
                 )
 
             HStack(spacing: 14) {
@@ -221,8 +221,7 @@ public struct ThermalSensorsView: View {
             } label: {
                 Label(L10n.tr("common.refresh"), systemImage: "arrow.clockwise")
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
+            .buttonStyle(MacSweepButtonStyle(.secondary, compact: true))
             .disabled(isRefreshing)
         }
         .padding(.horizontal, 18)
@@ -274,12 +273,12 @@ public struct ThermalSensorsView: View {
                 .padding(.vertical, 5)
                 .background(
                     Capsule(style: .continuous)
-                        .fill(isSelected ? Color.accentColor.opacity(0.20) : Color.primary.opacity(0.06))
+                        .fill(isSelected ? MacSweepPalette.accent.opacity(0.20) : Color.primary.opacity(0.06))
                 )
                 .overlay(
                     Capsule(style: .continuous)
                         .strokeBorder(
-                            isSelected ? Color.accentColor.opacity(0.65) : Color.primary.opacity(0.08),
+                            isSelected ? MacSweepPalette.accent.opacity(0.65) : Color.primary.opacity(0.08),
                             lineWidth: 1
                         )
                 )
@@ -363,7 +362,7 @@ public struct ThermalSensorsView: View {
                 }
             }
         }
-        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(MacSweepPalette.cardFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
@@ -442,7 +441,7 @@ public struct ThermalSensorsView: View {
             } label: {
                 Label(L10n.tr("common.refresh"), systemImage: "arrow.clockwise")
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(MacSweepButtonStyle(.primary))
             .disabled(isRefreshing)
             Spacer()
         }

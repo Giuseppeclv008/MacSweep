@@ -101,7 +101,7 @@ struct OverlaySectionDetailView: View {
                         Text(MacSweepFormatters.fileBytes(available))
                             .font(.system(size: 17, weight: .bold))
                             .foregroundStyle(
-                                lowSpace ? Color(red: 1.0, green: 0.45, blue: 0.48) : MacSweepPalette.mintGood
+                                lowSpace ? MacSweepPalette.critical : MacSweepPalette.mintGood
                             )
                             .monospacedDigit()
                             .minimumScaleFactor(0.75)
@@ -156,7 +156,7 @@ struct OverlaySectionDetailView: View {
                                 .padding(.vertical, 6)
                                 .background(
                                     RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                        .fill(MacSweepPalette.actionCyan)
+                                        .fill(MacSweepPalette.accent)
                                 )
                                 .foregroundStyle(Color.black.opacity(0.88))
                         }
@@ -218,7 +218,7 @@ struct OverlaySectionDetailView: View {
                                 .buttonStyle(.plain)
                                 .font(.caption)
                                 .fontWeight(.semibold)
-                                .foregroundStyle(MacSweepPalette.actionCyan)
+                                .foregroundStyle(MacSweepPalette.accent)
                             }
                         } else {
                             Text(L10n.tr("detail.disk.trashReady"))
@@ -234,7 +234,7 @@ struct OverlaySectionDetailView: View {
                                 .buttonStyle(.plain)
                                 .font(.caption)
                                 .fontWeight(.semibold)
-                                .foregroundStyle(MacSweepPalette.actionCyan)
+                                .foregroundStyle(MacSweepPalette.accent)
                             }
                         }
                     }
@@ -267,14 +267,14 @@ struct OverlaySectionDetailView: View {
         let pressureColor: Color = {
             switch memory?.pressure {
             case .warning: return MacSweepPalette.amberWarning
-            case .critical: return Color(red: 1.0, green: 0.45, blue: 0.48)
+            case .critical: return MacSweepPalette.critical
             default: return MacSweepPalette.mintGood
             }
         }()
 
-        let activeColor = Color(red: 0.220, green: 0.741, blue: 0.973)
-        let wiredColor = Color(red: 0.357, green: 0.486, blue: 0.980)
-        let compressedColor = Color(red: 0.486, green: 0.361, blue: 1.000)
+        let activeColor = MacSweepPalette.accent
+        let wiredColor = MacSweepPalette.mintGood
+        let compressedColor = MacSweepPalette.amberWarning
 
         return VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 16) {
@@ -457,8 +457,8 @@ struct OverlaySectionDetailView: View {
         let sysPct = cpu?.systemPct ?? 0
         let totalPct = cpu?.totalPct ?? 0
         let idlePct = max(0, 100.0 - totalPct)
-        let userColor = Color(red: 0.220, green: 0.741, blue: 0.973)
-        let sysColor = MacSweepPalette.magentaAccent
+        let userColor = MacSweepPalette.accent
+        let sysColor = MacSweepPalette.amberWarning
 
         return VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 16) {
@@ -527,7 +527,7 @@ struct OverlaySectionDetailView: View {
                             Text(MacSweepFormatters.percent(totalPct))
                                 .font(.caption)
                                 .fontWeight(.bold)
-                                .foregroundStyle(MacSweepPalette.actionCyan)
+                                .foregroundStyle(MacSweepPalette.accent)
                                 .monospacedDigit()
                         }
 
@@ -535,7 +535,7 @@ struct OverlaySectionDetailView: View {
 
                         SparklineChart(
                             values: telemetryStore.cpuHistory,
-                            lineColor: MacSweepPalette.actionCyan,
+                            lineColor: MacSweepPalette.accent,
                             minUpperBound: 100
                         )
                         .frame(height: 60)
@@ -597,7 +597,7 @@ struct OverlaySectionDetailView: View {
                             .buttonStyle(.plain)
                             .font(.caption)
                             .fontWeight(.semibold)
-                            .foregroundStyle(MacSweepPalette.actionCyan)
+                            .foregroundStyle(MacSweepPalette.accent)
                         }
                     }
                 }
@@ -609,7 +609,7 @@ struct OverlaySectionDetailView: View {
                     sessionTotal: MacSweepFormatters.fileBytes(telemetryStore.sessionRxBytes),
                     liveRate: "\(MacSweepFormatters.fileBytes(net?.rxBytesPerSec ?? 0))/sec",
                     values: telemetryStore.networkRxHistory.map(Double.init),
-                    lineColor: Color(red: 0.486, green: 0.612, blue: 1.000)
+                    lineColor: MacSweepPalette.accent
                 )
 
                 LiveSparklineCard(
@@ -617,7 +617,7 @@ struct OverlaySectionDetailView: View {
                     sessionTotal: MacSweepFormatters.fileBytes(telemetryStore.sessionTxBytes),
                     liveRate: "\(MacSweepFormatters.fileBytes(net?.txBytesPerSec ?? 0))/sec",
                     values: telemetryStore.networkTxHistory.map(Double.init),
-                    lineColor: Color(red: 1.000, green: 0.478, blue: 0.522)
+                    lineColor: MacSweepPalette.amberWarning
                 )
             }
 
@@ -638,7 +638,7 @@ struct OverlaySectionDetailView: View {
                     } label: {
                         SegmentedTickGauge(
                             fraction: speedGaugeFraction(speedState),
-                            activeColor: Color(red: 0.26, green: 0.80, blue: 0.85),
+                            activeColor: MacSweepPalette.accent,
                             inactiveColor: .white.opacity(0.16),
                             size: 108
                         ) {
@@ -664,13 +664,13 @@ struct OverlaySectionDetailView: View {
                             .buttonStyle(.plain)
                             .font(.caption)
                             .fontWeight(.semibold)
-                            .foregroundStyle(MacSweepPalette.actionCyan)
+                            .foregroundStyle(MacSweepPalette.accent)
 
                         case .running:
                             Text(L10n.tr("detail.network.measuring"))
                                 .font(.subheadline)
                                 .fontWeight(.bold)
-                                .foregroundStyle(MacSweepPalette.actionCyan)
+                                .foregroundStyle(MacSweepPalette.accent)
                             Text(L10n.tr("detail.network.running"))
                                 .font(.caption)
                                 .foregroundStyle(.white.opacity(0.75))
@@ -694,7 +694,7 @@ struct OverlaySectionDetailView: View {
                             let pingText = result.baseRttMs.map { " · Ping \(Int($0.rounded())) ms" } ?? ""
                             Text("\(uploadText)\(pingText)")
                                 .font(.caption2)
-                                .foregroundStyle(MacSweepPalette.actionCyan)
+                                .foregroundStyle(MacSweepPalette.accent)
                                 .monospacedDigit()
 
                             Text(L10n.tr("detail.network.suitableFor"))
@@ -728,7 +728,7 @@ struct OverlaySectionDetailView: View {
                             .buttonStyle(.plain)
                             .font(.caption)
                             .fontWeight(.semibold)
-                            .foregroundStyle(MacSweepPalette.actionCyan)
+                            .foregroundStyle(MacSweepPalette.accent)
                         }
                     }
                 }
@@ -785,7 +785,7 @@ struct OverlaySectionDetailView: View {
                                             .monospacedDigit()
                                     } else {
                                         Circle()
-                                            .fill(Color(red: 0.16, green: 0.45, blue: 0.96))
+                                            .fill(MacSweepPalette.primaryAction.opacity(0.55))
                                             .frame(width: 26, height: 26)
                                             .overlay(
                                                 Image(systemName: "antenna.radiowaves.left.and.right")
@@ -818,7 +818,7 @@ struct OverlaySectionDetailView: View {
                             VStack(alignment: .leading, spacing: 10) {
                                 HStack {
                                     Image(systemName: "cable.connector")
-                                        .foregroundStyle(MacSweepPalette.actionCyan)
+                                        .foregroundStyle(MacSweepPalette.accent)
                                     Spacer()
                                     if let speed = dev.speedMbps {
                                         Text("\(speed) Mbps")
@@ -875,7 +875,7 @@ struct OverlaySectionDetailView: View {
                                     .buttonStyle(.plain)
                                     .font(.caption)
                                     .fontWeight(.semibold)
-                                    .foregroundStyle(MacSweepPalette.actionCyan)
+                                    .foregroundStyle(MacSweepPalette.accent)
                                 }
 
                                 let used = vol.totalBytes >= vol.freeBytes ? vol.totalBytes - vol.freeBytes : 0
@@ -884,7 +884,7 @@ struct OverlaySectionDetailView: View {
                                     ZStack(alignment: .leading) {
                                         Capsule().fill(.white.opacity(0.14))
                                         Capsule()
-                                            .fill(MacSweepPalette.actionCyan)
+                                            .fill(MacSweepPalette.accent)
                                             .frame(width: geo.size.width * frac)
                                     }
                                 }
@@ -996,7 +996,7 @@ struct OverlaySectionDetailView: View {
             VStack(spacing: 4) {
                 Image(systemName: "play.fill")
                     .font(.system(size: 16))
-                    .foregroundStyle(MacSweepPalette.actionCyan)
+                    .foregroundStyle(MacSweepPalette.accent)
                 Text(L10n.tr("detail.speed.start"))
                     .font(.caption2)
                     .fontWeight(.semibold)
@@ -1006,7 +1006,7 @@ struct OverlaySectionDetailView: View {
             VStack(spacing: 5) {
                 ProgressView()
                     .controlSize(.small)
-                    .tint(MacSweepPalette.actionCyan)
+                    .tint(MacSweepPalette.accent)
                 Text(L10n.tr("detail.speed.testing"))
                     .font(.caption2)
                     .foregroundStyle(.white.opacity(0.8))
@@ -1242,7 +1242,7 @@ private struct DetailInfoCard: View {
                             .buttonStyle(.plain)
                             .font(.caption2)
                             .fontWeight(.semibold)
-                            .foregroundStyle(MacSweepPalette.actionCyan)
+                            .foregroundStyle(MacSweepPalette.accent)
                     }
                 }
             }
@@ -1302,7 +1302,7 @@ private struct TopResourceAppsList: View {
                                 .buttonStyle(.plain)
                                 .font(.caption)
                                 .fontWeight(.semibold)
-                                .foregroundStyle(MacSweepPalette.actionCyan)
+                                .foregroundStyle(MacSweepPalette.accent)
                                 .frame(width: 28, alignment: .trailing)
                             } else {
                                 Color.clear.frame(width: 28, height: 1)

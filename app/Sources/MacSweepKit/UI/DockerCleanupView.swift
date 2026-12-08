@@ -87,7 +87,7 @@ public struct DockerCleanupView: View {
         HStack(spacing: 12) {
             Image(systemName: "shippingbox.fill")
                 .font(.title3)
-                .foregroundStyle(MacSweepPalette.actionCyan)
+                .foregroundStyle(MacSweepPalette.accent)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(
@@ -112,8 +112,7 @@ public struct DockerCleanupView: View {
             } label: {
                 Label(L10n.tr("common.refresh"), systemImage: "arrow.clockwise")
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
+            .buttonStyle(MacSweepButtonStyle(.secondary, compact: true))
             .disabled(dockerStore.isBusy)
         }
         .padding(.horizontal, 18)
@@ -142,7 +141,7 @@ public struct DockerCleanupView: View {
                 .foregroundStyle(
                     usage.kind.isPersistentDataRisk
                         ? MacSweepPalette.amberWarning
-                        : MacSweepPalette.actionCyan
+                        : MacSweepPalette.accent
                 )
                 .frame(width: 24)
 
@@ -195,7 +194,7 @@ public struct DockerCleanupView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
-        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(MacSweepPalette.cardFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .strokeBorder(
@@ -227,7 +226,7 @@ public struct DockerCleanupView: View {
             } label: {
                 Label(L10n.tr("common.retry"), systemImage: "arrow.clockwise")
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(MacSweepButtonStyle(.primary))
             .disabled(dockerStore.isBusy)
             Spacer()
         }
@@ -240,13 +239,13 @@ public struct DockerCleanupView: View {
             Button(L10n.tr("docker.selectRecommended")) {
                 dockerStore.selectRecommended()
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(MacSweepButtonStyle(.secondary))
             .disabled(dockerStore.isBusy)
 
             Button(L10n.tr("docker.deselectAll")) {
                 dockerStore.clearSelection()
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(MacSweepButtonStyle(.secondary))
             .disabled(dockerStore.isBusy || dockerStore.selectedKinds.isEmpty)
 
             Spacer()
@@ -273,8 +272,7 @@ public struct DockerCleanupView: View {
             } label: {
                 Label(L10n.tr("docker.clean"), systemImage: "trash.fill")
             }
-            .buttonStyle(.borderedProminent)
-            .tint(dockerStore.hasSelectedVolumes ? .red : nil)
+            .buttonStyle(MacSweepButtonStyle(dockerStore.hasSelectedVolumes ? .destructive : .primary))
             .disabled(dockerStore.selectedKinds.isEmpty || dockerStore.isBusy)
         }
         .padding(.horizontal, 18)
@@ -350,7 +348,7 @@ public struct DockerCleanupView: View {
             HStack(spacing: 10) {
                 Image(systemName: dockerStore.hasSelectedVolumes ? "exclamationmark.triangle.fill" : "shippingbox.fill")
                     .font(.title2)
-                    .foregroundStyle(dockerStore.hasSelectedVolumes ? .red : MacSweepPalette.actionCyan)
+                    .foregroundStyle(dockerStore.hasSelectedVolumes ? .red : MacSweepPalette.accent)
                 Text(L10n.tr("docker.confirm.title"))
                     .font(.headline)
             }
@@ -406,8 +404,7 @@ public struct DockerCleanupView: View {
                         await dockerStore.pruneSelected()
                     }
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(dockerStore.hasSelectedVolumes ? .red : nil)
+                .buttonStyle(MacSweepButtonStyle(dockerStore.hasSelectedVolumes ? .destructive : .primary))
             }
         }
         .padding(20)

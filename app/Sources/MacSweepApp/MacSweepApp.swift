@@ -50,6 +50,9 @@ struct MacSweepApp: App {
             )
         }
         .defaultSize(width: 920, height: 660)
+        .commands {
+            SidebarCommands()
+        }
     }
 }
 

@@ -1,28 +1,41 @@
 import Foundation
 import SwiftUI
 
-/// Visual tokens and reusable brand graphics inspired by macOS dark-violet utility design.
-public enum MacSweepPalette {
-    public static let backdropTop = Color(red: 0.180, green: 0.090, blue: 0.341)  // #2E1757
-    public static let backdropMid = Color(red: 0.118, green: 0.063, blue: 0.239)  // #1E103D
-    public static let backdropBottom = Color(red: 0.075, green: 0.043, blue: 0.157)  // #130B28
+/// Raw color values of the Smoked Forest Graphite theme.
+enum MacSweepTokens {
+    static let backdropTop = MacSweepRGB(hex: 0x132624)
+    static let backdropMid = MacSweepRGB(hex: 0x0E1C1B)
+    static let backdropBottom = MacSweepRGB(hex: 0x0A1212)
+    static let selection = MacSweepRGB(hex: 0x34D399)
+    static let accent = MacSweepRGB(hex: 0x5EEAD4)
+    static let primaryAction = MacSweepRGB(hex: 0x10B981)
+    static let primaryActionLabel = MacSweepRGB(hex: 0x04130E)
+    static let good = MacSweepRGB(hex: 0x4ADE80)
+    static let fair = MacSweepRGB(hex: 0xBEF264)
+    static let warning = MacSweepRGB(hex: 0xF59E0B)
+    static let critical = MacSweepRGB(hex: 0xFF6B73)
+    static let highlight = MacSweepRGB(hex: 0xFEDB5D)
+}
 
-    public static let cardFill = Color.white.opacity(0.085)
-    public static let cardSelectedFill = Color.white.opacity(0.135)
-    public static let cardStroke = Color.white.opacity(0.13)
-    public static let selectionStroke = Color(red: 0.365, green: 0.569, blue: 1.000)  // #5D91FF
+/// SwiftUI colors and reusable brand graphics built from `MacSweepTokens`.
+public enum MacSweepPalette {
+    public static let backdropTop = MacSweepTokens.backdropTop.color
+    public static let backdropMid = MacSweepTokens.backdropMid.color
+    public static let backdropBottom = MacSweepTokens.backdropBottom.color
+
+    public static let cardFill = Color.white.opacity(0.06)
+    public static let cardSelectedFill = Color.white.opacity(0.11)
+    public static let cardStroke = Color.white.opacity(0.11)
+    public static let selectionStroke = MacSweepTokens.selection.color
     public static let pillFill = Color.white.opacity(0.12)
 
-    public static let actionCyan = Color(red: 0.420, green: 0.894, blue: 1.000)  // #6BE4FF
-    public static let mintGood = Color(red: 0.490, green: 0.961, blue: 0.659)  // #7DF5A8
-    public static let limeFair = Color(red: 0.863, green: 0.949, blue: 0.541)  // #DCF28A
-    public static let amberWarning = Color(red: 1.000, green: 0.722, blue: 0.361)  // #FFB85C
-    public static let magentaAccent = Color(red: 0.910, green: 0.180, blue: 0.588)  // #E82E96
-    public static let highlightYellow = Color(red: 0.996, green: 0.859, blue: 0.365)  // #FEDB5D
-
-    static let primaryAction = MacSweepRGB(hex: 0x6BE4FF)
-    static let primaryActionLabel = MacSweepRGB(hex: 0x04130E)
-    static let buttonBackdrop = MacSweepRGB(hex: 0x1E103D)
+    public static let accent = MacSweepTokens.accent.color
+    public static let primaryAction = MacSweepTokens.primaryAction.color
+    public static let mintGood = MacSweepTokens.good.color
+    public static let limeFair = MacSweepTokens.fair.color
+    public static let amberWarning = MacSweepTokens.warning.color
+    public static let critical = MacSweepTokens.critical.color
+    public static let highlightYellow = MacSweepTokens.highlight.color
 
     public static var backdropGradient: LinearGradient {
         LinearGradient(
@@ -154,9 +167,9 @@ public struct MacSweepBrandIcon: View {
                 .fill(
                     LinearGradient(
                         colors: [
-                            Color(red: 0.93, green: 0.24, blue: 0.64),
-                            Color(red: 0.45, green: 0.22, blue: 0.88),
-                            Color(red: 0.14, green: 0.72, blue: 0.95),
+                            MacSweepTokens.accent.color,
+                            MacSweepTokens.primaryAction.color,
+                            MacSweepRGB(hex: 0x047857).color,
                         ],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
@@ -167,14 +180,14 @@ public struct MacSweepBrandIcon: View {
                         .stroke(Color.white.opacity(0.28), lineWidth: max(1, size * 0.03))
                 )
                 .shadow(
-                    color: Color(red: 0.55, green: 0.22, blue: 0.95).opacity(0.45), radius: size * 0.16, y: size * 0.06)
+                    color: MacSweepTokens.primaryAction.color.opacity(0.40), radius: size * 0.16, y: size * 0.06)
 
             // Sweep crescent arc
             Circle()
                 .trim(from: 0.12, to: 0.78)
                 .stroke(
                     LinearGradient(
-                        colors: [.white.opacity(0.95), MacSweepPalette.actionCyan.opacity(0.85)],
+                        colors: [.white.opacity(0.95), MacSweepPalette.accent.opacity(0.85)],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     ),
@@ -224,9 +237,9 @@ public struct MacModelGlyphView: View {
                 .fill(
                     LinearGradient(
                         colors: [
-                            Color(red: 0.72, green: 0.99, blue: 0.89),
-                            Color(red: 0.76, green: 0.88, blue: 1.00),
-                            Color(red: 0.64, green: 0.68, blue: 0.98),
+                            MacSweepRGB(hex: 0xD1FAE5).color,
+                            MacSweepRGB(hex: 0x99F6E4).color,
+                            MacSweepTokens.accent.color,
                         ],
                         startPoint: .top,
                         endPoint: .bottomTrailing
@@ -237,7 +250,7 @@ public struct MacModelGlyphView: View {
                     RoundedRectangle(cornerRadius: 4, style: .continuous)
                         .stroke(Color.white.opacity(0.65), lineWidth: 1.4)
                 )
-                .shadow(color: MacSweepPalette.actionCyan.opacity(0.35), radius: 8, y: 2)
+                .shadow(color: MacSweepPalette.accent.opacity(0.35), radius: 8, y: 2)
 
             RoundedRectangle(cornerRadius: 2, style: .continuous)
                 .fill(

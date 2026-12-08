@@ -27,6 +27,19 @@ public enum MainWindowTab: String, CaseIterable, Identifiable, Sendable {
             return "Docker"
         }
     }
+
+    var systemImage: String {
+        switch self {
+        case .junk:
+            return "sparkles"
+        case .security:
+            return "checkmark.shield"
+        case .temperatures:
+            return "thermometer.medium"
+        case .docker:
+            return "shippingbox"
+        }
+    }
 }
 
 /// Primary Smart Scan, Junk Cleanup, and Security Audit window.
@@ -89,82 +102,27 @@ public struct MainWindowView: View {
 
     public var body: some View {
         VStack(spacing: 0) {
-            topHeaderBar
-
-            if let updateStore, updateStore.shouldShowBanner {
-                UpdateBannerView(updateStore: updateStore, style: .window)
-            }
-
-            if !smartScanStore.fdaGranted {
-                fdaBanner
-            }
-
-            if let errorMessage = smartScanStore.errorMessage {
-                errorBanner(errorMessage)
-            }
-
-            if !smartScanStore.warnings.isEmpty {
-                warningsBanner(smartScanStore.warnings)
-            }
-
-            if smartScanStore.phase == .scanning || smartScanStore.phase == .cleaning {
-                liveProgressBanner
-            }
-
             if settingsStore.isExpert {
-                if let cleanReport = smartScanStore.cleanReport {
-                    summaryBanner(cleanReport)
-                } else if let disableReport = smartScanStore.lastDisableReport {
-                    disableSummaryBanner(disableReport)
+                expertModeContent
+            } else {
+                simpleHeaderBar
+                BannerArea {
+                    statusBanners
                 }
-
-                let highCount = smartScanStore.securityFindings.filter { $0.severity == .high }.count
-                if highCount > 0 && selectedTab == .junk {
-                    highSecurityAlertStrip(count: highCount)
-                }
-
-                Divider()
-
-                tabSelectorBar
-
-                Divider()
-
-                Group {
-                    switch selectedTab {
-                    case .junk:
-                        junkTabContent
-                    case .security:
-                        securityTabContent
-                    case .temperatures:
-                        if let telemetryStore {
-                            ThermalSensorsView(telemetryStore: telemetryStore)
-                        } else {
-                            ContentUnavailableView(
-                                L10n.tr("main.thermal.unavailable.title"),
-                                systemImage: "thermometer.slash",
-                                description: Text(
-                                    L10n.tr("main.thermal.unavailable.body"))
-                            )
-                        }
-                    case .docker:
-                        if let dockerStore {
-                            DockerCleanupView(dockerStore: dockerStore)
-                        } else {
-                            ContentUnavailableView(
-                                L10n.tr("main.docker.unavailable.title"),
-                                systemImage: "shippingbox",
-                                description: Text(
-                                    L10n.tr("main.docker.unavailable.body"))
-                            )
-                        }
+                // Scroll rather than clip the actions when banners leave too little room.
+                GeometryReader { geometry in
+                    ScrollView {
+                        simpleModeContent
+                            .frame(minHeight: geometry.size.height)
                     }
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                simpleModeContent
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        .background(MacSweepPalette.backdropGradient)
+        // Unstyled buttons would otherwise use the system style, whose label can be unreadable.
+        .buttonStyle(.macSweepSecondary)
+        .tint(MacSweepPalette.accent)
+        .preferredColorScheme(.dark)
         // Rebuild the content when the language changes; selection state lives on this view.
         .id(settingsStore.language)
         .environment(\.locale, L10n.locale)
@@ -185,6 +143,7 @@ public struct MainWindowView: View {
         }
         .sheet(isPresented: $showPermanentTrashSheet) {
             permanentTrashConfirmationSheet
+                .buttonStyle(.macSweepSecondary)
         }
         .sheet(isPresented: $showSettingsSheet) {
             SettingsSheetView(
@@ -202,68 +161,132 @@ public struct MainWindowView: View {
         }
         .sheet(item: $pendingDisableFinding) { finding in
             disableAgentConfirmationSheet(for: finding)
+                .buttonStyle(.macSweepSecondary)
         }
     }
 
     // MARK: - Header & Banners
 
-    private var topHeaderBar: some View {
+    /// Title, mode switch and Settings; Simple mode keeps its actions in the content.
+    private var simpleHeaderBar: some View {
         HStack(spacing: 14) {
-            MacSweepBrandIcon(size: 34)
+            MacSweepBrandIcon(size: 30)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text("MacSweep")
                     .font(.title3)
                     .fontWeight(.semibold)
-                Text(
-                    settingsStore.isExpert
-                        ? L10n.tr("main.header.expert")
-                        : L10n.tr("main.header.simple")
-                )
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                Text(L10n.tr("main.header.simple"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
 
             Spacer()
 
-            if settingsStore.isExpert && smartScanStore.permissionDeniedCount > 0 {
-                Label(
-                    L10n.tr("main.header.protectedSkipped", "\(smartScanStore.permissionDeniedCount)"),
-                    systemImage: "lock.shield"
-                )
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            }
-
-            Button {
-                settingsStore.mode = settingsStore.isExpert ? .simple : .expert
-            } label: {
-                Label(settingsStore.mode.title, systemImage: settingsStore.mode.systemImage)
-                    .font(.caption)
-            }
-            .buttonStyle(.bordered)
-            .help(L10n.tr("main.header.modeHelp"))
+            UIModeSwitch(settingsStore: settingsStore)
+                .frame(width: 180)
 
             Button {
                 showSettingsSheet = true
             } label: {
-                Image(systemName: "gearshape.fill")
+                Image(systemName: "gearshape")
             }
-            .buttonStyle(.bordered)
             .help(L10n.tr("settings.title"))
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 12)
+    }
 
-            Button {
+    /// Update, permission, error, warning and progress banners shared by both modes.
+    @ViewBuilder
+    private var statusBanners: some View {
+        if let updateStore, updateStore.shouldShowBanner {
+            UpdateBannerView(updateStore: updateStore, style: .window)
+        }
+
+        if !smartScanStore.fdaGranted {
+            fdaBanner
+        }
+
+        if let errorMessage = smartScanStore.errorMessage {
+            errorBanner(errorMessage)
+        }
+
+        if !smartScanStore.warnings.isEmpty {
+            warningsBanner(smartScanStore.warnings)
+        }
+
+        if smartScanStore.phase == .scanning || smartScanStore.phase == .cleaning {
+            liveProgressBanner
+        }
+    }
+
+    // MARK: - Modalità Esperto
+
+    private var expertModeContent: some View {
+        let hasResults = !smartScanStore.junkGroups.isEmpty || !smartScanStore.securityFindings.isEmpty
+        let scansHere = selectedTab == .junk || selectedTab == .security
+        // The scan is the main action only until there are results to act on.
+        let scanStyle: MacSweepButtonStyle.Kind? = scansHere ? (hasResults ? .secondary : .primary) : nil
+
+        return ExpertModeView(
+            selectedTab: $selectedTab,
+            settingsStore: settingsStore,
+            tabLabel: tabLabel(for:),
+            summary: sectionSummary,
+            protectedSkipped: smartScanStore.permissionDeniedCount > 0
+                ? L10n.tr("main.header.protectedSkipped", "\(smartScanStore.permissionDeniedCount)") : nil,
+            scanStyle: scanStyle,
+            isBusy: isBusy,
+            onScan: {
                 Task { @MainActor in
                     await smartScanStore.startSmartScan()
                 }
-            } label: {
-                Label(L10n.tr("main.scanSystem"), systemImage: "magnifyingglass")
+            },
+            onOpenSettings: {
+                showSettingsSheet = true
             }
-            .buttonStyle(.borderedProminent)
-            .disabled(isBusy)
+        ) {
+            statusBanners
+
+            if let cleanReport = smartScanStore.cleanReport {
+                summaryBanner(cleanReport)
+            } else if let disableReport = smartScanStore.lastDisableReport {
+                disableSummaryBanner(disableReport)
+            }
+
+            let highCount = smartScanStore.securityFindings.filter { $0.severity == .high }.count
+            if highCount > 0 && selectedTab == .junk {
+                highSecurityAlertStrip(count: highCount)
+            }
+        } content: {
+            switch selectedTab {
+            case .junk:
+                junkTabContent
+            case .security:
+                securityTabContent
+            case .temperatures:
+                if let telemetryStore {
+                    ThermalSensorsView(telemetryStore: telemetryStore)
+                } else {
+                    ContentUnavailableView(
+                        L10n.tr("main.thermal.unavailable.title"),
+                        systemImage: "thermometer.slash",
+                        description: Text(L10n.tr("main.thermal.unavailable.body"))
+                    )
+                }
+            case .docker:
+                if let dockerStore {
+                    DockerCleanupView(dockerStore: dockerStore)
+                } else {
+                    ContentUnavailableView(
+                        L10n.tr("main.docker.unavailable.title"),
+                        systemImage: "shippingbox",
+                        description: Text(L10n.tr("main.docker.unavailable.body"))
+                    )
+                }
+            }
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 14)
     }
 
     // MARK: - Modalità Semplice
@@ -324,8 +347,7 @@ public struct MainWindowView: View {
                     .padding(.horizontal, 18)
                     .padding(.vertical, 8)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(MacSweepButtonStyle(.primary))
         }
     }
 
@@ -357,7 +379,7 @@ public struct MainWindowView: View {
                         await smartScanStore.cancelSmartScan()
                     }
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(MacSweepButtonStyle(.secondary))
             }
         }
         .padding(28)
@@ -393,7 +415,7 @@ public struct MainWindowView: View {
                     value: MacSweepFormatters.fileBytes(selectedBytes),
                     subtitle: L10n.tr("simple.review.selected", "\(selectedCount)"),
                     symbol: "trash.slash.fill",
-                    accent: MacSweepPalette.actionCyan
+                    accent: MacSweepPalette.accent
                 )
 
                 simpleSummaryStatCard(
@@ -413,7 +435,7 @@ public struct MainWindowView: View {
                         ? L10n.tr("simple.review.trashAndConfirm") : L10n.tr("simple.review.inTrash"),
                     subtitle: L10n.tr("simple.review.needsAuth"),
                     symbol: "lock.fill",
-                    accent: MacSweepPalette.magentaAccent
+                    accent: MacSweepPalette.accent
                 )
             }
             .frame(maxWidth: 740)
@@ -436,16 +458,22 @@ public struct MainWindowView: View {
                     .padding(.horizontal, 16)
                     .padding(.vertical, 6)
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+                .buttonStyle(MacSweepButtonStyle(.primary))
                 .disabled(selectedCount == 0 || isBusy)
 
-                Button(L10n.tr("simple.review.details")) {
-                    settingsStore.mode = .expert
+                Button(L10n.tr("simple.summary.newScan")) {
+                    Task { @MainActor in
+                        await smartScanStore.startSmartScan()
+                    }
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
+                .disabled(isBusy)
             }
+
+            Button(L10n.tr("simple.review.details")) {
+                settingsStore.mode = .expert
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(MacSweepPalette.accent)
         }
     }
 
@@ -472,12 +500,12 @@ public struct MainWindowView: View {
                         await smartScanStore.startSmartScan()
                     }
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(MacSweepButtonStyle(.primary))
 
                 Button(L10n.tr("simple.summary.expert")) {
                     settingsStore.mode = .expert
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(MacSweepButtonStyle(.secondary))
             }
         }
         .padding(28)
@@ -512,7 +540,7 @@ public struct MainWindowView: View {
                     await smartScanStore.startSmartScan()
                 }
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(MacSweepButtonStyle(.primary))
         }
     }
 
@@ -578,8 +606,7 @@ public struct MainWindowView: View {
             Button(L10n.tr("main.fda.open")) {
                 workspaceActions.openFullDiskAccessSettings()
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
+            .buttonStyle(MacSweepButtonStyle(.secondary, compact: true))
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 10)
@@ -661,8 +688,7 @@ public struct MainWindowView: View {
                         await smartScanStore.cancelSmartScan()
                     }
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .buttonStyle(MacSweepButtonStyle(.secondary, compact: true))
             }
         }
         .padding(.horizontal, 18)
@@ -752,60 +778,29 @@ public struct MainWindowView: View {
         .background(Color.green.opacity(0.08))
     }
 
-    // MARK: - Segmented Tabs
+    // MARK: - Section summary
 
-    private var tabSelectorBar: some View {
-        HStack {
-            Picker(L10n.tr("main.section"), selection: $selectedTab) {
-                ForEach(MainWindowTab.allCases) { tab in
-                    Text(tabLabel(for: tab)).tag(tab)
-                }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .frame(maxWidth: 580)
-
-            Spacer()
-
-            if selectedTab == .junk && !smartScanStore.junkGroups.isEmpty {
-                Text(
-                    L10n.tr(
-                        "main.junk.totals", "\(smartScanStore.junkGroups.reduce(0) { $0 + $1.items.count })",
-                        "\(MacSweepFormatters.fileBytes(smartScanStore.bytesFound))")
-                )
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .monospacedDigit()
-            } else if selectedTab == .security && !smartScanStore.securityFindings.isEmpty {
-                Text(L10n.tr("main.security.totals", "\(smartScanStore.securityFindings.count)"))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-            } else if selectedTab == .temperatures,
-                let snapshot = telemetryStore?.metrics?.snapshot
-            {
-                let cpuPart =
-                    snapshot.cpu.temperatureC.map { "CPU \(MacSweepFormatters.temperature($0))" }
-                    ?? "CPU \(L10n.tr("common.notAvailable"))"
-                Text(L10n.tr("main.thermal.summary", "\(cpuPart)", "\(snapshot.thermalSensors.count)"))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-            } else if selectedTab == .docker,
-                let dockerSnapshot = dockerStore?.snapshot,
-                case .available = dockerSnapshot.availability
-            {
-                Text(
-                    L10n.tr(
-                        "docker.reclaimable", "\(MacSweepFormatters.fileBytes(dockerSnapshot.totalReclaimableBytes))")
-                )
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .monospacedDigit()
-            }
+    /// One-line total shown under the section title, when the section has data.
+    private var sectionSummary: String? {
+        switch selectedTab {
+        case .junk:
+            guard !smartScanStore.junkGroups.isEmpty else { return nil }
+            return L10n.tr(
+                "main.junk.totals", "\(smartScanStore.junkGroups.reduce(0) { $0 + $1.items.count })",
+                "\(MacSweepFormatters.fileBytes(smartScanStore.bytesFound))")
+        case .security:
+            guard !smartScanStore.securityFindings.isEmpty else { return nil }
+            return L10n.tr("main.security.totals", "\(smartScanStore.securityFindings.count)")
+        case .temperatures:
+            guard let snapshot = telemetryStore?.metrics?.snapshot else { return nil }
+            let cpuPart =
+                snapshot.cpu.temperatureC.map { "CPU \(MacSweepFormatters.temperature($0))" }
+                ?? "CPU \(L10n.tr("common.notAvailable"))"
+            return L10n.tr("main.thermal.summary", "\(cpuPart)", "\(snapshot.thermalSensors.count)")
+        case .docker:
+            guard let snapshot = dockerStore?.snapshot, case .available = snapshot.availability else { return nil }
+            return L10n.tr("docker.reclaimable", "\(MacSweepFormatters.fileBytes(snapshot.totalReclaimableBytes))")
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 10)
     }
 
     /// Builds a tab title appended with item count or reclaimable Docker bytes.
@@ -908,7 +903,7 @@ public struct MainWindowView: View {
                             ? "checkmark.square.fill"
                             : (partiallySelected ? "minus.square.fill" : "square")
                     )
-                    .foregroundStyle(allSelected || partiallySelected ? Color.accentColor : .secondary)
+                    .foregroundStyle(allSelected || partiallySelected ? MacSweepPalette.accent : .secondary)
                     .font(.body)
                 }
                 .buttonStyle(.borderless)
@@ -976,7 +971,7 @@ public struct MainWindowView: View {
                 }
             }
         }
-        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(MacSweepPalette.cardFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
@@ -1126,9 +1121,7 @@ public struct MainWindowView: View {
                 selectedTab = .security
                 selectedSeverityFilter = .high
             }
-            .buttonStyle(.bordered)
-            .controlSize(.mini)
-            .tint(.red)
+            .buttonStyle(MacSweepButtonStyle(.destructive, compact: true))
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 7)
@@ -1157,7 +1150,7 @@ public struct MainWindowView: View {
                     await smartScanStore.previewDryRun()
                 }
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(MacSweepButtonStyle(.secondary))
             .disabled(selectedCount == 0 || isBusy)
 
             Button(L10n.tr("junk.bar.clean")) {
@@ -1169,7 +1162,7 @@ public struct MainWindowView: View {
                     }
                 }
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(MacSweepButtonStyle(.primary))
             .disabled(selectedCount == 0 || isBusy)
         }
         .padding(.horizontal, 18)
@@ -1213,30 +1206,32 @@ public struct MainWindowView: View {
     }
 
     private var securityControlsBar: some View {
-        HStack(spacing: 10) {
-            severityFilterButtons
-
-            Spacer()
-
-            if smartScanStore.isScanningLoginItems {
-                ProgressView()
-                    .controlSize(.small)
-            } else if smartScanStore.loginItemsScanned {
-                Label(L10n.tr("security.loginItems.checked"), systemImage: "checkmark.circle.fill")
-                    .font(.caption)
-                    .foregroundStyle(.green)
+        AdaptiveRow {
+            HStack(spacing: 10) {
+                severityFilterButtons
             }
-
-            Button {
-                Task { @MainActor in
-                    await smartScanStore.scanLoginItems()
+        } trailing: {
+            HStack(spacing: 10) {
+                if smartScanStore.isScanningLoginItems {
+                    ProgressView()
+                        .controlSize(.small)
+                } else if smartScanStore.loginItemsScanned {
+                    Label(L10n.tr("security.loginItems.checked"), systemImage: "checkmark.circle.fill")
+                        .font(.caption)
+                        .foregroundStyle(.green)
                 }
-            } label: {
-                Label(L10n.tr("security.loginItems.scan"), systemImage: "key.fill")
+
+                Button {
+                    Task { @MainActor in
+                        await smartScanStore.scanLoginItems()
+                    }
+                } label: {
+                    Label(L10n.tr("security.loginItems.scan"), systemImage: "key.fill")
+                }
+                .buttonStyle(MacSweepButtonStyle(.secondary))
+                .disabled(smartScanStore.isScanningLoginItems || isBusy)
+                .help(L10n.tr("security.loginItems.help"))
             }
-            .buttonStyle(.bordered)
-            .disabled(smartScanStore.isScanningLoginItems || isBusy)
-            .help(L10n.tr("security.loginItems.help"))
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 10)
@@ -1266,9 +1261,7 @@ public struct MainWindowView: View {
         return Button(title) {
             selectedSeverityFilter = severity
         }
-        .buttonStyle(.bordered)
-        .controlSize(.small)
-        .tint(isSelected ? (severity.map(MacSweepFormatters.severityColor) ?? .accentColor) : .secondary)
+        .buttonStyle(MacSweepButtonStyle(isSelected ? .primary : .secondary, compact: true))
     }
 
     @ViewBuilder
@@ -1374,15 +1367,13 @@ public struct MainWindowView: View {
                 Button(L10n.tr("common.showInFinder")) {
                     workspaceActions.revealInFinder(path: finding.itemPath)
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .buttonStyle(MacSweepButtonStyle(.secondary, compact: true))
 
                 Button(copiedFeedbackID == finding.id ? L10n.tr("common.copied") : L10n.tr("security.finding.copyPath"))
                 {
                     copyText(finding.itemPath, feedbackKey: finding.id)
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .buttonStyle(MacSweepButtonStyle(.secondary, compact: true))
 
                 if let sha = finding.sha256 {
                     Button(
@@ -1391,8 +1382,7 @@ public struct MainWindowView: View {
                     ) {
                         copyText(sha, feedbackKey: "\(finding.id):sha")
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .buttonStyle(MacSweepButtonStyle(.secondary, compact: true))
                 }
 
                 Spacer()
@@ -1401,15 +1391,13 @@ public struct MainWindowView: View {
                     Button(L10n.tr("security.finding.disable")) {
                         pendingDisableFinding = finding
                     }
-                    .buttonStyle(.bordered)
-                    .tint(.red)
-                    .controlSize(.small)
+                    .buttonStyle(MacSweepButtonStyle(.destructive, compact: true))
                     .disabled(isBusy)
                 }
             }
         }
         .padding(12)
-        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(MacSweepPalette.cardFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .strokeBorder(
@@ -1483,8 +1471,7 @@ public struct MainWindowView: View {
                         await smartScanStore.executeClean(confirmPermanentTrash: true)
                     }
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(.red)
+                .buttonStyle(MacSweepButtonStyle(.destructive))
             }
         }
         .padding(20)
@@ -1538,8 +1525,7 @@ public struct MainWindowView: View {
                         await smartScanStore.disableUserAgent(finding)
                     }
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(.red)
+                .buttonStyle(MacSweepButtonStyle(.destructive))
             }
         }
         .padding(20)
