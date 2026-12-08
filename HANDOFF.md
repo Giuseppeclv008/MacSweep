@@ -14,7 +14,7 @@ file only covers **what is currently in flight, what is verified, and what is st
 
 | Work | Branch | State |
 | --- | --- | --- |
-| Update relaunch blocked by an open sheet | `fix/update-relaunch-sheet` | PR #35 |
+| Update relaunch blocked by an open sheet | `fix/update-relaunch-sheet` | PR #35, merged |
 | Settings layout and button styles (#18) | `fix/settings-sheet-layout` | PR #36 |
 | i18n and agent rules (#29) | `feat/i18n` (stacked on #36) | this branch |
 | Redesign (#19) | not started | plan in `docs/superpowers/plans/2026-12-08-3-redesign.md` |
