@@ -59,13 +59,13 @@ Prefer reusable functions and components, and reuse existing ones, over copies. 
 issues and duplication are kept at 0. Details and shared locations: `AGENTS.md` §4.9.
 
 ### SonarQube Cloud analysis method
-The owner wants CI-based analysis so coverage reaches the dashboard. Order matters:
-1. In SonarCloud, *Administration -> Analysis Method*: disable Automatic Analysis.
-2. Then `gh variable set SONAR_ANALYSIS_METHOD --body ci`. The value must be exactly `ci`.
+CI-based analysis is active since 2026-12-08: Automatic Analysis is disabled in SonarCloud and the
+repository variable `SONAR_ANALYSIS_METHOD` is `ci`, so coverage reaches the dashboard. Pull
+Requests must keep new-code coverage at 80% or more, with 0 issues and 0 duplicated blocks.
 
-Until 2026-12-08 the variable held the text `SONAR_ANALYSIS_METHOD=ci`, so the CI scan step was
-silently skipped while the job still reported success. Setting `ci` while Automatic Analysis is on
-makes the required `SonarQube Cloud` check fail.
+Keep the two settings consistent: re-enabling Automatic Analysis while the variable is `ci` makes
+the required `SonarQube Cloud` check fail. The value must be exactly `ci`; until 2026-12-08 it held
+the text `SONAR_ANALYSIS_METHOD=ci`, which silently skipped the scan while the job reported success.
 
 ---
 
@@ -133,19 +133,8 @@ the "Scarica da GitHub" path. To activate:
 4. Keep an offline backup of the secret key. Losing it means existing installs cannot verify new
    releases and users must reinstall manually.
 
-### 3.2 SonarQube coverage needs CI-based analysis switched on
-Coverage import **cannot work with SonarCloud Automatic Analysis** — this is a Sonar platform
-limitation, not a config bug. The `SonarQube Cloud` job currently self-skips (it completed in ~9s on
-the last run) because `vars.SONAR_ANALYSIS_METHOD` is not `ci`.
-
-Do these **in this order**, or the required check will go red:
-1. In SonarCloud → project → *Administration → Analysis Method*, **disable Automatic Analysis**.
-2. Only then set the repository variable `SONAR_ANALYSIS_METHOD=ci`
-   (`gh variable set SONAR_ANALYSIS_METHOD --body ci`).
-3. Confirm `SONAR_TOKEN` is set as a repository secret.
-
-Until step 2, both `Sonar Coverage (macOS arm64)` and `SonarQube Cloud` skip their real work by
-design, so no macOS runner minutes are spent.
+### 3.2 SonarQube coverage
+Done: see "SonarQube Cloud analysis method" above.
 
 ---
 
