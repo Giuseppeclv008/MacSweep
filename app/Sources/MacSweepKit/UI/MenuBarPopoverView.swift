@@ -199,8 +199,8 @@ public struct MenuBarPopoverView: View {
                             .fontWeight(.semibold)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 1.5)
-                            .background(Capsule().fill(MacSweepPalette.actionCyan.opacity(0.20)))
-                            .foregroundStyle(MacSweepPalette.actionCyan)
+                            .background(Capsule().fill(MacSweepPalette.accent.opacity(0.20)))
+                            .foregroundStyle(MacSweepPalette.accent)
                     }
                 }
             }
@@ -282,7 +282,7 @@ public struct MenuBarPopoverView: View {
                     .buttonStyle(.plain)
                     .font(.caption)
                     .fontWeight(.semibold)
-                    .foregroundStyle(MacSweepPalette.actionCyan)
+                    .foregroundStyle(MacSweepPalette.accent)
                 }
             }
         }
@@ -353,7 +353,7 @@ public struct MenuBarPopoverView: View {
                     .buttonStyle(.plain)
                     .font(.caption)
                     .fontWeight(.semibold)
-                    .foregroundStyle(MacSweepPalette.actionCyan)
+                    .foregroundStyle(MacSweepPalette.accent)
                 }
             }
         }
@@ -480,7 +480,7 @@ public struct MenuBarPopoverView: View {
                         } label: {
                             Image(systemName: "eye.slash")
                                 .font(.caption2)
-                                .foregroundStyle(MacSweepPalette.actionCyan.opacity(0.85))
+                                .foregroundStyle(MacSweepPalette.accent.opacity(0.85))
                         }
                         .buttonStyle(.plain)
                         .help(L10n.tr("settings.wifi.show"))
@@ -527,7 +527,7 @@ public struct MenuBarPopoverView: View {
                         .buttonStyle(.plain)
                         .font(.caption)
                         .fontWeight(.semibold)
-                        .foregroundStyle(MacSweepPalette.actionCyan)
+                        .foregroundStyle(MacSweepPalette.accent)
                     }
 
                 case .running:
@@ -535,7 +535,7 @@ public struct MenuBarPopoverView: View {
                     HStack(spacing: 6) {
                         ProgressView()
                             .controlSize(.mini)
-                            .tint(MacSweepPalette.actionCyan)
+                            .tint(MacSweepPalette.accent)
                         Text(L10n.tr("popover.speedTest.running"))
                             .font(.caption2)
                             .foregroundStyle(.white.opacity(0.75))
@@ -547,7 +547,7 @@ public struct MenuBarPopoverView: View {
                         .buttonStyle(.plain)
                         .font(.caption)
                         .fontWeight(.semibold)
-                        .foregroundStyle(MacSweepPalette.actionCyan)
+                        .foregroundStyle(MacSweepPalette.accent)
                     }
 
                 case .completed(let result):
@@ -583,7 +583,7 @@ public struct MenuBarPopoverView: View {
                             .buttonStyle(.plain)
                             .font(.caption)
                             .fontWeight(.semibold)
-                            .foregroundStyle(MacSweepPalette.actionCyan)
+                            .foregroundStyle(MacSweepPalette.accent)
                         }
                     }
                     .padding(.top, 2)
@@ -603,7 +603,7 @@ public struct MenuBarPopoverView: View {
                             .buttonStyle(.plain)
                             .font(.caption)
                             .fontWeight(.semibold)
-                            .foregroundStyle(MacSweepPalette.actionCyan)
+                            .foregroundStyle(MacSweepPalette.accent)
                         }
                     }
                     .padding(.top, 2)
@@ -669,7 +669,7 @@ public struct MenuBarPopoverView: View {
                                 } label: {
                                     Image(systemName: "eject.fill")
                                         .font(.caption2)
-                                        .foregroundStyle(MacSweepPalette.actionCyan)
+                                        .foregroundStyle(MacSweepPalette.accent)
                                 }
                                 .buttonStyle(.plain)
                                 .help(L10n.tr("popover.devices.eject", "\(vol.name)"))
@@ -711,7 +711,7 @@ public struct MenuBarPopoverView: View {
 
             if !smartScanStore.fdaGranted {
                 tipCard(
-                    badgeColor: MacSweepPalette.magentaAccent,
+                    badgeColor: MacSweepPalette.accent,
                     badgeSymbol: "lock.fill",
                     title: L10n.tr("popover.tip.fda.title"),
                     body:

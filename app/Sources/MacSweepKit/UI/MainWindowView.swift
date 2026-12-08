@@ -393,7 +393,7 @@ public struct MainWindowView: View {
                     value: MacSweepFormatters.fileBytes(selectedBytes),
                     subtitle: L10n.tr("simple.review.selected", "\(selectedCount)"),
                     symbol: "trash.slash.fill",
-                    accent: MacSweepPalette.actionCyan
+                    accent: MacSweepPalette.accent
                 )
 
                 simpleSummaryStatCard(
@@ -413,7 +413,7 @@ public struct MainWindowView: View {
                         ? L10n.tr("simple.review.trashAndConfirm") : L10n.tr("simple.review.inTrash"),
                     subtitle: L10n.tr("simple.review.needsAuth"),
                     symbol: "lock.fill",
-                    accent: MacSweepPalette.magentaAccent
+                    accent: MacSweepPalette.accent
                 )
             }
             .frame(maxWidth: 740)

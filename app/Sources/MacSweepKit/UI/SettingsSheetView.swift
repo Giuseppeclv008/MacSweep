@@ -204,10 +204,10 @@ public struct SettingsSheetView: View {
                 HStack {
                     Image(systemName: option.systemImage)
                         .font(.title3)
-                        .foregroundStyle(selected ? MacSweepPalette.actionCyan : .secondary)
+                        .foregroundStyle(selected ? MacSweepPalette.accent : .secondary)
                     Spacer()
                     Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                        .foregroundStyle(selected ? MacSweepPalette.actionCyan : .secondary)
+                        .foregroundStyle(selected ? MacSweepPalette.accent : .secondary)
                 }
 
                 Text(option.title)
@@ -230,7 +230,7 @@ public struct SettingsSheetView: View {
             .overlay(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .stroke(
-                        selected ? MacSweepPalette.actionCyan : Color.secondary.opacity(0.22),
+                        selected ? MacSweepPalette.accent : Color.secondary.opacity(0.22),
                         lineWidth: selected ? 1.5 : 1)
             )
         }
@@ -350,22 +350,22 @@ public struct SettingsSheetView: View {
         case .idle:
             return (L10n.tr("settings.updates.idle"), .secondary)
         case .checking:
-            return (L10n.tr("settings.updates.checking"), MacSweepPalette.actionCyan)
+            return (L10n.tr("settings.updates.checking"), MacSweepPalette.accent)
         case .upToDate(let checkedAt):
             let timeText = checkedAt.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale))
             return (L10n.tr("settings.updates.upToDate", "\(timeText)"), MacSweepPalette.mintGood)
         case .available(let release):
-            return (L10n.tr("settings.updates.available", "\(release.version.tagString)"), MacSweepPalette.actionCyan)
+            return (L10n.tr("settings.updates.available", "\(release.version.tagString)"), MacSweepPalette.accent)
         case .downloading(let release, _):
             if release.signatureAsset != nil {
                 return (
                     L10n.tr("settings.updates.downloadingSigned", "\(release.version.tagString)"),
-                    MacSweepPalette.actionCyan
+                    MacSweepPalette.accent
                 )
             }
-            return (L10n.tr("settings.updates.downloading", "\(release.version.tagString)"), MacSweepPalette.actionCyan)
+            return (L10n.tr("settings.updates.downloading", "\(release.version.tagString)"), MacSweepPalette.accent)
         case .installing(let release):
-            return (L10n.tr("settings.updates.installing", "\(release.version.tagString)"), MacSweepPalette.actionCyan)
+            return (L10n.tr("settings.updates.installing", "\(release.version.tagString)"), MacSweepPalette.accent)
         case .failed(let message, _):
             return (message, MacSweepPalette.amberWarning)
         }

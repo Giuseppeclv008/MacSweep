@@ -180,7 +180,7 @@ public struct UpdateBannerView: View {
     }
 
     private var accentColor: Color {
-        isFailureState ? MacSweepPalette.amberWarning : MacSweepPalette.actionCyan
+        isFailureState ? MacSweepPalette.amberWarning : MacSweepPalette.accent
     }
 
     private var statusSymbolName: String {

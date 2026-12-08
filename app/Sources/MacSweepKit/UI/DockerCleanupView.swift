@@ -87,7 +87,7 @@ public struct DockerCleanupView: View {
         HStack(spacing: 12) {
             Image(systemName: "shippingbox.fill")
                 .font(.title3)
-                .foregroundStyle(MacSweepPalette.actionCyan)
+                .foregroundStyle(MacSweepPalette.accent)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(
@@ -142,7 +142,7 @@ public struct DockerCleanupView: View {
                 .foregroundStyle(
                     usage.kind.isPersistentDataRisk
                         ? MacSweepPalette.amberWarning
-                        : MacSweepPalette.actionCyan
+                        : MacSweepPalette.accent
                 )
                 .frame(width: 24)
 
@@ -350,7 +350,7 @@ public struct DockerCleanupView: View {
             HStack(spacing: 10) {
                 Image(systemName: dockerStore.hasSelectedVolumes ? "exclamationmark.triangle.fill" : "shippingbox.fill")
                     .font(.title2)
-                    .foregroundStyle(dockerStore.hasSelectedVolumes ? .red : MacSweepPalette.actionCyan)
+                    .foregroundStyle(dockerStore.hasSelectedVolumes ? .red : MacSweepPalette.accent)
                 Text(L10n.tr("docker.confirm.title"))
                     .font(.headline)
             }

@@ -18,4 +18,16 @@ struct ButtonStyleTests {
         let ratio = MacSweepRGB(hex: 0xFFFFFF).contrast(against: MacSweepRGB(hex: 0x000000))
         #expect(abs(ratio - 21.0) < 0.01)
     }
+
+    @Test("palette uses the Smoked Forest Graphite tokens")
+    func forestGraphiteTokens() {
+        #expect(MacSweepTokens.backdropTop == MacSweepRGB(hex: 0x132624))
+        #expect(MacSweepTokens.backdropMid == MacSweepRGB(hex: 0x0E1C1B))
+        #expect(MacSweepTokens.backdropBottom == MacSweepRGB(hex: 0x0A1212))
+        #expect(MacSweepTokens.selection == MacSweepRGB(hex: 0x34D399))
+        #expect(MacSweepTokens.accent == MacSweepRGB(hex: 0x5EEAD4))
+        #expect(MacSweepTokens.primaryAction == MacSweepRGB(hex: 0x10B981))
+        #expect(MacSweepTokens.good == MacSweepRGB(hex: 0x4ADE80))
+        #expect(MacSweepTokens.warning == MacSweepRGB(hex: 0xF59E0B))
+    }
 }

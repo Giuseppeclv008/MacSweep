@@ -164,7 +164,7 @@ public struct ThermalSensorsView: View {
             Image(systemName: "thermometer.medium")
                 .font(.title3)
                 .foregroundStyle(
-                    cpuTemp.map { Self.thermalColor(for: $0) } ?? MacSweepPalette.actionCyan
+                    cpuTemp.map { Self.thermalColor(for: $0) } ?? MacSweepPalette.accent
                 )
 
             HStack(spacing: 14) {

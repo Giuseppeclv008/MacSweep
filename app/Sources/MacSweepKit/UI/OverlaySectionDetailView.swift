@@ -156,7 +156,7 @@ struct OverlaySectionDetailView: View {
                                 .padding(.vertical, 6)
                                 .background(
                                     RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                        .fill(MacSweepPalette.actionCyan)
+                                        .fill(MacSweepPalette.accent)
                                 )
                                 .foregroundStyle(Color.black.opacity(0.88))
                         }
@@ -218,7 +218,7 @@ struct OverlaySectionDetailView: View {
                                 .buttonStyle(.plain)
                                 .font(.caption)
                                 .fontWeight(.semibold)
-                                .foregroundStyle(MacSweepPalette.actionCyan)
+                                .foregroundStyle(MacSweepPalette.accent)
                             }
                         } else {
                             Text(L10n.tr("detail.disk.trashReady"))
@@ -234,7 +234,7 @@ struct OverlaySectionDetailView: View {
                                 .buttonStyle(.plain)
                                 .font(.caption)
                                 .fontWeight(.semibold)
-                                .foregroundStyle(MacSweepPalette.actionCyan)
+                                .foregroundStyle(MacSweepPalette.accent)
                             }
                         }
                     }
@@ -458,7 +458,7 @@ struct OverlaySectionDetailView: View {
         let totalPct = cpu?.totalPct ?? 0
         let idlePct = max(0, 100.0 - totalPct)
         let userColor = Color(red: 0.220, green: 0.741, blue: 0.973)
-        let sysColor = MacSweepPalette.magentaAccent
+        let sysColor = MacSweepPalette.accent
 
         return VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 16) {
@@ -527,7 +527,7 @@ struct OverlaySectionDetailView: View {
                             Text(MacSweepFormatters.percent(totalPct))
                                 .font(.caption)
                                 .fontWeight(.bold)
-                                .foregroundStyle(MacSweepPalette.actionCyan)
+                                .foregroundStyle(MacSweepPalette.accent)
                                 .monospacedDigit()
                         }
 
@@ -535,7 +535,7 @@ struct OverlaySectionDetailView: View {
 
                         SparklineChart(
                             values: telemetryStore.cpuHistory,
-                            lineColor: MacSweepPalette.actionCyan,
+                            lineColor: MacSweepPalette.accent,
                             minUpperBound: 100
                         )
                         .frame(height: 60)
@@ -597,7 +597,7 @@ struct OverlaySectionDetailView: View {
                             .buttonStyle(.plain)
                             .font(.caption)
                             .fontWeight(.semibold)
-                            .foregroundStyle(MacSweepPalette.actionCyan)
+                            .foregroundStyle(MacSweepPalette.accent)
                         }
                     }
                 }
@@ -664,13 +664,13 @@ struct OverlaySectionDetailView: View {
                             .buttonStyle(.plain)
                             .font(.caption)
                             .fontWeight(.semibold)
-                            .foregroundStyle(MacSweepPalette.actionCyan)
+                            .foregroundStyle(MacSweepPalette.accent)
 
                         case .running:
                             Text(L10n.tr("detail.network.measuring"))
                                 .font(.subheadline)
                                 .fontWeight(.bold)
-                                .foregroundStyle(MacSweepPalette.actionCyan)
+                                .foregroundStyle(MacSweepPalette.accent)
                             Text(L10n.tr("detail.network.running"))
                                 .font(.caption)
                                 .foregroundStyle(.white.opacity(0.75))
@@ -694,7 +694,7 @@ struct OverlaySectionDetailView: View {
                             let pingText = result.baseRttMs.map { " · Ping \(Int($0.rounded())) ms" } ?? ""
                             Text("\(uploadText)\(pingText)")
                                 .font(.caption2)
-                                .foregroundStyle(MacSweepPalette.actionCyan)
+                                .foregroundStyle(MacSweepPalette.accent)
                                 .monospacedDigit()
 
                             Text(L10n.tr("detail.network.suitableFor"))
@@ -728,7 +728,7 @@ struct OverlaySectionDetailView: View {
                             .buttonStyle(.plain)
                             .font(.caption)
                             .fontWeight(.semibold)
-                            .foregroundStyle(MacSweepPalette.actionCyan)
+                            .foregroundStyle(MacSweepPalette.accent)
                         }
                     }
                 }
@@ -818,7 +818,7 @@ struct OverlaySectionDetailView: View {
                             VStack(alignment: .leading, spacing: 10) {
                                 HStack {
                                     Image(systemName: "cable.connector")
-                                        .foregroundStyle(MacSweepPalette.actionCyan)
+                                        .foregroundStyle(MacSweepPalette.accent)
                                     Spacer()
                                     if let speed = dev.speedMbps {
                                         Text("\(speed) Mbps")
@@ -875,7 +875,7 @@ struct OverlaySectionDetailView: View {
                                     .buttonStyle(.plain)
                                     .font(.caption)
                                     .fontWeight(.semibold)
-                                    .foregroundStyle(MacSweepPalette.actionCyan)
+                                    .foregroundStyle(MacSweepPalette.accent)
                                 }
 
                                 let used = vol.totalBytes >= vol.freeBytes ? vol.totalBytes - vol.freeBytes : 0
@@ -884,7 +884,7 @@ struct OverlaySectionDetailView: View {
                                     ZStack(alignment: .leading) {
                                         Capsule().fill(.white.opacity(0.14))
                                         Capsule()
-                                            .fill(MacSweepPalette.actionCyan)
+                                            .fill(MacSweepPalette.accent)
                                             .frame(width: geo.size.width * frac)
                                     }
                                 }
@@ -996,7 +996,7 @@ struct OverlaySectionDetailView: View {
             VStack(spacing: 4) {
                 Image(systemName: "play.fill")
                     .font(.system(size: 16))
-                    .foregroundStyle(MacSweepPalette.actionCyan)
+                    .foregroundStyle(MacSweepPalette.accent)
                 Text(L10n.tr("detail.speed.start"))
                     .font(.caption2)
                     .fontWeight(.semibold)
@@ -1006,7 +1006,7 @@ struct OverlaySectionDetailView: View {
             VStack(spacing: 5) {
                 ProgressView()
                     .controlSize(.small)
-                    .tint(MacSweepPalette.actionCyan)
+                    .tint(MacSweepPalette.accent)
                 Text(L10n.tr("detail.speed.testing"))
                     .font(.caption2)
                     .foregroundStyle(.white.opacity(0.8))
@@ -1242,7 +1242,7 @@ private struct DetailInfoCard: View {
                             .buttonStyle(.plain)
                             .font(.caption2)
                             .fontWeight(.semibold)
-                            .foregroundStyle(MacSweepPalette.actionCyan)
+                            .foregroundStyle(MacSweepPalette.accent)
                     }
                 }
             }
@@ -1302,7 +1302,7 @@ private struct TopResourceAppsList: View {
                                 .buttonStyle(.plain)
                                 .font(.caption)
                                 .fontWeight(.semibold)
-                                .foregroundStyle(MacSweepPalette.actionCyan)
+                                .foregroundStyle(MacSweepPalette.accent)
                                 .frame(width: 28, alignment: .trailing)
                             } else {
                                 Color.clear.frame(width: 28, height: 1)
