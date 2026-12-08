@@ -220,7 +220,12 @@ public struct MacOSDockerProvider: DockerCleanupProvider, Sendable {
         let stderr: String
     }
 
-    public init() {}
+    private let locateBinary: @Sendable () -> String?
+
+    /// Uses the Docker CLI found by `locateBinary`; tests point it at a stand-in executable.
+    public init(locateBinary: @escaping @Sendable () -> String? = { MacOSDockerProvider.resolveDockerBinary() }) {
+        self.locateBinary = locateBinary
+    }
 
     /// Locates an executable `docker` binary in standard macOS Docker Desktop, Homebrew, OrbStack, or Rancher paths.
     public static func resolveDockerBinary(
@@ -239,7 +244,7 @@ public struct MacOSDockerProvider: DockerCleanupProvider, Sendable {
 
     /// Inspects local Docker CLI/daemon state and reclaimable storage usage via `docker system df --format json`.
     public func inspectDiskUsage() async -> DockerDiskUsageSnapshot {
-        guard let binaryPath = Self.resolveDockerBinary() else {
+        guard let binaryPath = locateBinary() else {
             return DockerDiskUsageSnapshot(availability: .cliNotInstalled, categories: [])
         }
 
@@ -281,7 +286,7 @@ public struct MacOSDockerProvider: DockerCleanupProvider, Sendable {
 
     /// Executes the non-interactive prune command for `kind` and returns reclaimed byte counts and status.
     public func prune(kind: DockerResourceKind) async -> DockerPruneItemResult {
-        guard let binaryPath = Self.resolveDockerBinary() else {
+        guard let binaryPath = locateBinary() else {
             return DockerPruneItemResult(
                 kind: kind,
                 succeeded: false,
