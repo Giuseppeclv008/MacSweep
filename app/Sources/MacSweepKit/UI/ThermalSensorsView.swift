@@ -170,8 +170,8 @@ public struct ThermalSensorsView: View {
             HStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(
-                        cpuTemp.map { "CPU: \(MacSweepFormatters.temperature($0))" }
-                            ?? "CPU: N/D"
+                        cpuTemp.map { L10n.tr("thermal.cpu", "\(MacSweepFormatters.temperature($0))") }
+                            ?? L10n.tr("thermal.cpuUnknown")
                     )
                     .font(.subheadline)
                     .fontWeight(.semibold)
@@ -179,8 +179,8 @@ public struct ThermalSensorsView: View {
 
                     Text(
                         cpuSensorCount > 0
-                            ? "Media su \(cpuSensorCount) sensori core CPU"
-                            : "Nessun sensore core CPU rilevato"
+                            ? L10n.tr("thermal.cpu.average", "\(cpuSensorCount)")
+                            : L10n.tr("thermal.cpu.none")
                     )
                     .font(.caption2)
                     .foregroundStyle(.secondary)
@@ -191,7 +191,7 @@ public struct ThermalSensorsView: View {
                         .frame(height: 26)
 
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Picco: \(MacSweepFormatters.temperature(peak.temperatureC))")
+                        Text(L10n.tr("thermal.peak", "\(MacSweepFormatters.temperature(peak.temperatureC))"))
                             .font(.subheadline)
                             .fontWeight(.semibold)
                             .foregroundStyle(Self.thermalColor(for: peak.temperatureC))
@@ -208,7 +208,7 @@ public struct ThermalSensorsView: View {
             Spacer()
 
             if !allSensors.isEmpty {
-                Text("\(allSensors.count) sensori attivi")
+                Text(L10n.tr("thermal.activeSensors", "\(allSensors.count)"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
@@ -219,7 +219,7 @@ public struct ThermalSensorsView: View {
                     await performManualRefresh()
                 }
             } label: {
-                Label("Aggiorna", systemImage: "arrow.clockwise")
+                Label(L10n.tr("common.refresh"), systemImage: "arrow.clockwise")
             }
             .buttonStyle(.bordered)
             .controlSize(.small)
@@ -238,7 +238,7 @@ public struct ThermalSensorsView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 filterPill(
-                    title: "Tutti (\(allSensors.count))",
+                    title: L10n.tr("thermal.filter.all", "\(allSensors.count)"),
                     category: nil
                 )
 
@@ -331,7 +331,7 @@ public struct ThermalSensorsView: View {
 
                     HStack(spacing: 8) {
                         metricBadge(
-                            title: "Media",
+                            title: L10n.tr("thermal.average"),
                             value: MacSweepFormatters.temperature(group.averageC),
                             color: Self.thermalColor(for: group.averageC)
                         )
@@ -431,16 +431,16 @@ public struct ThermalSensorsView: View {
         VStack(spacing: 14) {
             Spacer()
             ContentUnavailableView(
-                "Nessun sensore termico rilevato",
+                L10n.tr("thermal.empty.title"),
                 systemImage: "thermometer.slash",
-                description: Text("Aggiorna la telemetria per leggere le temperature dei componenti hardware.")
+                description: Text(L10n.tr("thermal.empty.body"))
             )
             Button {
                 Task { @MainActor in
                     await performManualRefresh()
                 }
             } label: {
-                Label("Aggiorna", systemImage: "arrow.clockwise")
+                Label(L10n.tr("common.refresh"), systemImage: "arrow.clockwise")
             }
             .buttonStyle(.borderedProminent)
             .disabled(isRefreshing)

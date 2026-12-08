@@ -780,3 +780,147 @@
 
 /* No */
 "common.no" = "no";
+
+/* Docker command line tool not found */
+"docker.noCli.title" = "Docker CLI non rilevata";
+
+/* Install a Docker runtime to analyze and clean containers, images and build cache */
+"docker.noCli.body" = "Installa Docker Desktop, OrbStack o Rancher Desktop per analizzare e pulire container, immagini e build cache da MacSweep.";
+
+/* Docker daemon not running */
+"docker.daemonDown.title" = "Demone Docker non attivo";
+
+/* Start your Docker runtime and press Retry; argument is the error detail */
+"docker.daemonDown.body" = "Avvia Docker Desktop o il tuo runtime Docker locale e premi Riprova.\n\nDettaglio: %@";
+
+/* Status: analyzing Docker resources */
+"docker.analyzing" = "Analisi risorse Docker...";
+
+/* Used space and reclaimable space */
+"docker.usage" = "Spazio occupato: %1$@ • Recuperabili: %2$@";
+
+/* Path of the Docker CLI */
+"docker.cliPath" = "CLI: %@";
+
+/* Button: refresh */
+"common.refresh" = "Aggiorna";
+
+/* Badge: persistent data */
+"docker.persistentData" = "Dati persistenti";
+
+/* "of" followed by a total size */
+"docker.ofTotal" = "su %@";
+
+/* Button: select recommended */
+"docker.selectRecommended" = "Seleziona consigliati";
+
+/* Button: deselect all */
+"docker.deselectAll" = "Deseleziona tutto";
+
+/* Cleaning status; argument is the resource category */
+"docker.cleaning" = "Pulizia: %@...";
+
+/* Selected size */
+"docker.selected" = "Selezionati: %@";
+
+/* Button: clean Docker */
+"docker.clean" = "Pulisci Docker";
+
+/* Docker cleanup finished with reclaimed size */
+"docker.report.title" = "Pulizia Docker completata: %@ recuperati";
+
+/* Number of categories processed successfully */
+"docker.report.allOk" = "%@ categorie Docker elaborate con successo.";
+
+/* Number succeeded and number with errors */
+"docker.report.partial" = "%1$@ riuscite • %2$@ con errori.";
+
+/* Disclosure: error details (count) */
+"docker.report.errors" = "Dettagli errori (%@)";
+
+/* Confirm Docker cleanup */
+"docker.confirm.title" = "Conferma pulizia risorse Docker";
+
+/* Unused resources will be permanently removed */
+"docker.confirm.body" = "Verranno rimosse definitivamente le risorse Docker inutilizzate per %@ categorie selezionate:";
+
+/* Warning about deleting unused volumes */
+"docker.confirm.volumesWarning" = "Attenzione: hai selezionato i volumi inutilizzati. Eventuali dati persistenti non montati verranno eliminati irreversibilmente.";
+
+/* Button: clean including volumes */
+"docker.confirm.withVolumes" = "Pulisci inclusi volumi";
+
+/* Button: confirm and clean */
+"docker.confirm.clean" = "Conferma e Pulisci";
+
+/* Number of custom networks found */
+"docker.detail.networks" = "%@ reti personalizzate rilevate";
+
+/* Number of cache entries and active ones */
+"docker.detail.buildCache" = "%1$@ voci cache (%2$@ attive)";
+
+/* Unused of total, with active count */
+"docker.detail.unused" = "%1$@ inutilizzati su %2$@ totali (%3$@ attivi)";
+
+/* Number of networks */
+"docker.detail.networkCount" = "%@ reti";
+
+/* CPU temperature */
+"thermal.cpu" = "CPU: %@";
+
+/* CPU temperature unavailable */
+"thermal.cpuUnknown" = "CPU: N/D";
+
+/* Average over N CPU core sensors */
+"thermal.cpu.average" = "Media su %@ sensori core CPU";
+
+/* No CPU core sensor detected */
+"thermal.cpu.none" = "Nessun sensore core CPU rilevato";
+
+/* Peak temperature */
+"thermal.peak" = "Picco: %@";
+
+/* Number of active sensors */
+"thermal.activeSensors" = "%@ sensori attivi";
+
+/* Filter: all sensors (count) */
+"thermal.filter.all" = "Tutti (%@)";
+
+/* Column label: average */
+"thermal.average" = "Media";
+
+/* No thermal sensor detected */
+"thermal.empty.title" = "Nessun sensore termico rilevato";
+
+/* Refresh telemetry to read hardware temperatures */
+"thermal.empty.body" = "Aggiorna la telemetria per leggere le temperature dei componenti hardware.";
+
+/* Tooltip: hide the update notification */
+"update.hide" = "Nascondi notifica aggiornamento";
+
+/* Update available; argument is the version */
+"update.available" = "Aggiornamento disponibile: %@";
+
+/* Downloading version */
+"update.downloading" = "Download di MacSweep %@...";
+
+/* Installing version and restarting */
+"update.installing" = "Installazione di MacSweep %@ e riavvio...";
+
+/* Version was not installed automatically */
+"update.notInstalled" = "Aggiornamento %@ non installato automaticamente";
+
+/* Update check failed */
+"update.checkFailed" = "Controllo aggiornamenti non riuscito";
+
+/* Current version; verified install with signature and checksum, automatic restart */
+"update.detail.signed" = "Versione attuale %@. Installazione verificata PQC + SHA-256 con riavvio automatico.";
+
+/* Current version; verified install with checksum, automatic restart */
+"update.detail.checksum" = "Versione attuale %@. Installazione verificata SHA-256 con riavvio automatico.";
+
+/* Current version; open GitHub to download */
+"update.detail.manual" = "Versione attuale %@. Apri GitHub per scaricare la release.";
+
+/* Replacing the verified bundle and reopening the app */
+"update.detail.replacing" = "Sostituzione del pacchetto verificato e riapertura automatica dell'app.";

@@ -30,22 +30,22 @@ public struct DockerCleanupView: View {
                     availableContent(snapshot: snapshot, binaryPath: binaryPath)
                 case .cliNotInstalled:
                     unavailableState(
-                        title: "Docker CLI non rilevata",
+                        title: L10n.tr("docker.noCli.title"),
                         systemImage: "shippingbox.circle",
                         description:
-                            "Installa Docker Desktop, OrbStack o Rancher Desktop per analizzare e pulire container, immagini e build cache da MacSweep."
+                            L10n.tr("docker.noCli.body")
                     )
                 case .daemonNotRunning(let detail):
                     unavailableState(
-                        title: "Demone Docker non attivo",
+                        title: L10n.tr("docker.daemonDown.title"),
                         systemImage: "powerplug.portrait",
                         description:
-                            "Avvia Docker Desktop o il tuo runtime Docker locale e premi Riprova.\n\nDettaglio: \(detail)"
+                            L10n.tr("docker.daemonDown.body", "\(detail)")
                     )
                 }
             } else {
                 Spacer()
-                ProgressView("Analisi risorse Docker...")
+                ProgressView(L10n.tr("docker.analyzing"))
                     .controlSize(.regular)
                 Spacer()
             }
@@ -91,12 +91,14 @@ public struct DockerCleanupView: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(
-                    "Spazio occupato: \(MacSweepFormatters.fileBytes(snapshot.totalBytes)) • Recuperabili: \(MacSweepFormatters.fileBytes(snapshot.totalReclaimableBytes))"
+                    L10n.tr(
+                        "docker.usage", "\(MacSweepFormatters.fileBytes(snapshot.totalBytes))",
+                        "\(MacSweepFormatters.fileBytes(snapshot.totalReclaimableBytes))")
                 )
                 .font(.subheadline)
                 .fontWeight(.semibold)
                 .monospacedDigit()
-                Text("CLI: \(binaryPath)")
+                Text(L10n.tr("docker.cliPath", "\(binaryPath)"))
                     .font(.caption2.monospaced())
                     .foregroundStyle(.secondary)
             }
@@ -108,7 +110,7 @@ public struct DockerCleanupView: View {
                     await dockerStore.refresh()
                 }
             } label: {
-                Label("Aggiorna", systemImage: "arrow.clockwise")
+                Label(L10n.tr("common.refresh"), systemImage: "arrow.clockwise")
             }
             .buttonStyle(.bordered)
             .controlSize(.small)
@@ -150,7 +152,7 @@ public struct DockerCleanupView: View {
                         .font(.headline)
 
                     if usage.kind.isPersistentDataRisk {
-                        Text("Dati persistenti")
+                        Text(L10n.tr("docker.persistentData"))
                             .font(.caption2)
                             .fontWeight(.semibold)
                             .padding(.horizontal, 7)
@@ -184,7 +186,7 @@ public struct DockerCleanupView: View {
                     .fontWeight(.semibold)
                     .monospacedDigit()
                 if usage.totalBytes > 0 {
-                    Text("su \(MacSweepFormatters.fileBytes(usage.totalBytes))")
+                    Text(L10n.tr("docker.ofTotal", "\(MacSweepFormatters.fileBytes(usage.totalBytes))"))
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
@@ -223,7 +225,7 @@ public struct DockerCleanupView: View {
                     await dockerStore.refresh()
                 }
             } label: {
-                Label("Riprova", systemImage: "arrow.clockwise")
+                Label(L10n.tr("common.retry"), systemImage: "arrow.clockwise")
             }
             .buttonStyle(.borderedProminent)
             .disabled(dockerStore.isBusy)
@@ -235,13 +237,13 @@ public struct DockerCleanupView: View {
     /// Renders the bottom toolbar with preset selection helpers, selected byte totals, and the prune button.
     private var footerBar: some View {
         HStack(spacing: 12) {
-            Button("Seleziona consigliati") {
+            Button(L10n.tr("docker.selectRecommended")) {
                 dockerStore.selectRecommended()
             }
             .buttonStyle(.bordered)
             .disabled(dockerStore.isBusy)
 
-            Button("Deseleziona tutto") {
+            Button(L10n.tr("docker.deselectAll")) {
                 dockerStore.clearSelection()
             }
             .buttonStyle(.bordered)
@@ -253,21 +255,23 @@ public struct DockerCleanupView: View {
                 HStack(spacing: 6) {
                     ProgressView()
                         .controlSize(.small)
-                    Text("Pulizia: \(active.title)...")
+                    Text(L10n.tr("docker.cleaning", "\(active.title)"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
             } else if dockerStore.selectedReclaimableBytes > 0 {
-                Text("Selezionati: \(MacSweepFormatters.fileBytes(dockerStore.selectedReclaimableBytes))")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
+                Text(
+                    L10n.tr("docker.selected", "\(MacSweepFormatters.fileBytes(dockerStore.selectedReclaimableBytes))")
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
             }
 
             Button {
                 showPruneConfirmation = true
             } label: {
-                Label("Pulisci Docker", systemImage: "trash.fill")
+                Label(L10n.tr("docker.clean"), systemImage: "trash.fill")
             }
             .buttonStyle(.borderedProminent)
             .tint(dockerStore.hasSelectedVolumes ? .red : nil)
@@ -303,13 +307,13 @@ public struct DockerCleanupView: View {
                     .font(.title3)
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Pulizia Docker completata: \(MacSweepFormatters.fileBytes(report.reclaimedBytes)) recuperati")
+                    Text(L10n.tr("docker.report.title", "\(MacSweepFormatters.fileBytes(report.reclaimedBytes))"))
                         .font(.subheadline)
                         .fontWeight(.semibold)
                     Text(
                         report.failedCount == 0
-                            ? "\(report.succeededCount) categorie Docker elaborate con successo."
-                            : "\(report.succeededCount) riuscite • \(report.failedCount) con errori."
+                            ? L10n.tr("docker.report.allOk", "\(report.succeededCount)")
+                            : L10n.tr("docker.report.partial", "\(report.succeededCount)", "\(report.failedCount)")
                     )
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -319,7 +323,7 @@ public struct DockerCleanupView: View {
             }
 
             if !failed.isEmpty {
-                DisclosureGroup("Dettagli errori (\(failed.count))") {
+                DisclosureGroup(L10n.tr("docker.report.errors", "\(failed.count)")) {
                     VStack(alignment: .leading, spacing: 3) {
                         ForEach(failed) { item in
                             Text("• \(item.kind.title): \(item.error ?? "Errore sconosciuto")")
@@ -347,12 +351,12 @@ public struct DockerCleanupView: View {
                 Image(systemName: dockerStore.hasSelectedVolumes ? "exclamationmark.triangle.fill" : "shippingbox.fill")
                     .font(.title2)
                     .foregroundStyle(dockerStore.hasSelectedVolumes ? .red : MacSweepPalette.actionCyan)
-                Text("Conferma pulizia risorse Docker")
+                Text(L10n.tr("docker.confirm.title"))
                     .font(.headline)
             }
 
             Text(
-                "Verranno rimosse definitivamente le risorse Docker inutilizzate per \(selected.count) categorie selezionate:"
+                L10n.tr("docker.confirm.body", "\(selected.count)")
             )
             .font(.callout)
             .foregroundStyle(.secondary)
@@ -375,25 +379,28 @@ public struct DockerCleanupView: View {
 
             if dockerStore.hasSelectedVolumes {
                 Text(
-                    "Attenzione: hai selezionato i volumi inutilizzati. Eventuali dati persistenti non montati verranno eliminati irreversibilmente."
+                    L10n.tr("docker.confirm.volumesWarning")
                 )
                 .font(.caption)
                 .foregroundStyle(.red)
                 .fixedSize(horizontal: false, vertical: true)
             }
 
-            Text("Dopo la conferma, macOS richiederà l'autenticazione tramite Touch ID o password utente.")
+            Text(L10n.tr("confirm.trash.auth"))
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
             HStack {
                 Spacer()
-                Button("Annulla") {
+                Button(L10n.tr("common.cancel")) {
                     showPruneConfirmation = false
                 }
                 .keyboardShortcut(.cancelAction)
 
-                Button(dockerStore.hasSelectedVolumes ? "Pulisci inclusi volumi" : "Conferma e Pulisci") {
+                Button(
+                    dockerStore.hasSelectedVolumes
+                        ? L10n.tr("docker.confirm.withVolumes") : L10n.tr("docker.confirm.clean")
+                ) {
                     showPruneConfirmation = false
                     Task { @MainActor in
                         await dockerStore.pruneSelected()
@@ -411,18 +418,19 @@ public struct DockerCleanupView: View {
     private func categoryCountSummary(_ usage: DockerCategoryUsage) -> String {
         switch usage.kind {
         case .unusedNetworks:
-            return "\(usage.totalCount) reti personalizzate rilevate"
+            return L10n.tr("docker.detail.networks", "\(usage.totalCount)")
         case .buildCache:
-            return "\(usage.totalCount) voci cache (\(usage.activeCount) attive)"
+            return L10n.tr("docker.detail.buildCache", "\(usage.totalCount)", "\(usage.activeCount)")
         default:
-            return "\(usage.reclaimableCount) inutilizzati su \(usage.totalCount) totali (\(usage.activeCount) attivi)"
+            return L10n.tr(
+                "docker.detail.unused", "\(usage.reclaimableCount)", "\(usage.totalCount)", "\(usage.activeCount)")
         }
     }
 
     /// Formats the reclaimable metric for `usage`, showing custom network count when bytes are unspecified.
     private func reclaimableLabel(for usage: DockerCategoryUsage) -> String {
         if usage.kind == .unusedNetworks && usage.reclaimableBytes == 0 {
-            return "\(usage.totalCount) reti"
+            return L10n.tr("docker.detail.networkCount", "\(usage.totalCount)")
         }
         return MacSweepFormatters.fileBytes(usage.reclaimableBytes)
     }
