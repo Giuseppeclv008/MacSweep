@@ -69,7 +69,7 @@ This file provides complete repository context, architectural invariants, safety
 - [`scripts/next-version.py`](scripts/next-version.py): Resolves the next `vMAJOR.MINOR.PATCH` release tag from Conventional Commits (`--self-test` runs its unit checks).
 - [`scripts/local-llm.py`](scripts/local-llm.py): Drafts translations, doc comments and summaries with the local Ollama model and validates translation keys and placeholders (`--self-test`).
 - [`scripts/generate-app-icon.swift`](scripts/generate-app-icon.swift): Generates the vector squircle iconset compiled into `resources/AppIcon.icns`.
-- [`scripts/ollama-commit-msg.py`](scripts/ollama-commit-msg.py): Generates Conventional Commit suggestions via local Ollama if running.
+- [`scripts/ollama-commit-msg.py`](scripts/ollama-commit-msg.py): Builds a rule-checked Conventional Commit line with a subject from local Ollama, falling back to file names (`--self-test`).
 
 ---
 
@@ -136,22 +136,20 @@ This file provides complete repository context, architectural invariants, safety
 
 6. **Internationalization (mandatory for every change)**:
    - A new or changed feature MUST update **every** locale in `app/Sources/MacSweepKit/Resources/*.lproj/Localizable.strings` in the same change. Italian (`it`) is the source and fallback; each `it` entry carries a `/* context */` comment that tells a translator what the string means.
-   - Draft missing translations with `python3 scripts/local-llm.py translate` (below), then read every new line. The script cannot detect a wrong meaning or untranslated text.
+   - The agent making the change writes the translations itself (see §4.7).
    - Never build copy in `static let` or other cached values: it would not follow a language change. Format numbers and dates with `L10n.locale`.
    - In tests, scope a language with `L10n.$languageOverride.withValue("en")`; never call `L10n.setLanguage` (suites run in parallel).
    - `LocalizationTests` fails on differing key sets, differing format specifiers, or hardcoded copy.
 
-7. **Local model first (`qwen2.5-coder:3b` via Ollama)**:
-   - Use the local model for every task it can do without lowering quality: commit message drafts (`scripts/ollama-commit-msg.py --stdout`), translation drafts, `///` doc comment drafts and short summaries (`scripts/local-llm.py ask --task doc|summary`).
-   - Do NOT use it for production logic, safety-related code, safety or authentication copy (permanent delete, Touch ID reasons, agent disabling), design decisions or code review.
-   - Its output is always a draft: check facts, language and Conventional Commit type before using it. If Ollama is unavailable or output is unusable twice, write it yourself and say so.
+7. **Local model (`qwen2.5-coder:3b` via Ollama): commit subjects only**:
+   - Every agent commit takes its message from the local model, used **without manual review** (an accepted trade-off: some subjects will be vague or inaccurate; the code is unaffected):
 
-   ```bash
-   python3 scripts/local-llm.py translate \
-     --source app/Sources/MacSweepKit/Resources/it.lproj/Localizable.strings \
-     --target app/Sources/MacSweepKit/Resources/en.lproj/Localizable.strings
-   git diff --cached | python3 scripts/local-llm.py ask --task summary
-   ```
+     ```bash
+     git commit -m "$(python3 scripts/ollama-commit-msg.py --stdout --type fix --scope ui)"
+     ```
+
+   - The agent chooses `--type` (it drives release versioning) and `--scope`. The type is derived from the files only for docs-, test- or CI-only changes. The script validates the subject and falls back to the changed file names when the model's answer fails or Ollama is unavailable.
+   - Everything else (code, translations, doc comments, Pull Request text, summaries, review) is written by the agent: the model's output there cannot be verified automatically. `scripts/local-llm.py` remains available when the owner asks for local drafts, which must then be reviewed.
 
 8. **No AI attribution**: commit messages and Pull Request text carry no AI co-author or session trailers and no reference to an AI assistant or its vendor.
 
