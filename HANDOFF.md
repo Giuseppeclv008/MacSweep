@@ -54,6 +54,19 @@ Redesign (#19):
 Updates:
 - If quitting fails for another reason, the install helper times out silently and the button just reappears.
 
+### Reuse and duplication rule (owner's standing instruction)
+Prefer reusable functions and components, and reuse existing ones, over copies. SonarQube Cloud
+issues and duplication are kept at 0. Details and shared locations: `AGENTS.md` §4.9.
+
+### SonarQube Cloud analysis method
+The owner wants CI-based analysis so coverage reaches the dashboard. Order matters:
+1. In SonarCloud, *Administration -> Analysis Method*: disable Automatic Analysis.
+2. Then `gh variable set SONAR_ANALYSIS_METHOD --body ci`. The value must be exactly `ci`.
+
+Until 2026-12-08 the variable held the text `SONAR_ANALYSIS_METHOD=ci`, so the CI scan step was
+silently skipped while the job still reported success. Setting `ci` while Automatic Analysis is on
+makes the required `SonarQube Cloud` check fail.
+
 ---
 
 ## 1. What This Branch Delivers
