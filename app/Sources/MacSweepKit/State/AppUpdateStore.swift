@@ -25,7 +25,9 @@ public final class AppUpdateStore {
         currentVersion: SemanticVersion = AppUpdateStore.resolveCurrentBundleVersion(),
         checkIntervalSeconds: UInt64 = 6 * 3600,
         onRequestTerminate: @escaping @MainActor @Sendable () -> Void = {
-            NSApp.terminate(nil)
+            AppTermination.terminateForRelaunch(windows: NSApp.windows) {
+                NSApp.terminate(nil)
+            }
         }
     ) {
         self.provider = provider
