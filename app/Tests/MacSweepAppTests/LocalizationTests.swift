@@ -53,6 +53,16 @@ struct LocalizationTests {
         #expect(L10n.tr("missing.key") == "missing.key")
     }
 
+    @Test("formatting keeps the user's own locale when it speaks the chosen language")
+    func regionIsPreserved() {
+        let british = Locale(identifier: "en_GB")
+        #expect(L10n.locale(for: "en", current: british) == british)
+        let englishInItaly = Locale(identifier: "en_IT")
+        #expect(L10n.locale(for: "en", current: englishInItaly) == englishInItaly)
+        #expect(L10n.locale(for: "it", current: british) == Locale(identifier: "it_IT"))
+        #expect(L10n.locale(for: "en", current: Locale(identifier: "it_IT")) == Locale(identifier: "en_US"))
+    }
+
     /// Returns the sorted printf-style specifiers found in `value`.
     private func specifiers(_ value: String) -> [String] {
         let pattern = /%(?:\d+\$)?(?:\.\d+)?(?:ll|l)?[@dfus%]/

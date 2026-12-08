@@ -23,7 +23,8 @@ struct UIViewTests {
         #expect(MacSweepFormatters.watts(.nan) == "N/D")
         #expect(MacSweepFormatters.watts(11.4) == "11,4 W")
         L10n.$languageOverride.withValue("en") {
-            #expect(MacSweepFormatters.watts(11.4) == "11.4 W")
+            #expect(
+                MacSweepFormatters.watts(11.4) == String(format: "%.1f W", locale: L10n.locale, 11.4))
             #expect(MacSweepFormatters.temperature(nil) == "N/A")
             #expect(MacSweepFormatters.batteryStateLabel(.charging) == "Charging")
         }

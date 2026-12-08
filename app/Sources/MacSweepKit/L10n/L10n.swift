@@ -35,7 +35,16 @@ public enum L10n {
 
     /// Locale used to format numbers and dates in the active language.
     public static var locale: Locale {
-        Locale(identifier: languageCode == "en" ? "en_US" : "it_IT")
+        locale(for: languageCode, current: .current)
+    }
+
+    /// Keeps the user's own locale (region, clock, date order) when it already speaks `code`;
+    /// otherwise uses that language's usual locale.
+    static func locale(for code: String, current: Locale) -> Locale {
+        if current.language.languageCode?.identifier == code {
+            return current
+        }
+        return Locale(identifier: code == "it" ? "it_IT" : "en_US")
     }
 
     /// Returns the copy for `key`, formatted with `args`; falls back to Italian, then to the key.
