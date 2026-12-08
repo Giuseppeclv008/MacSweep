@@ -17,13 +17,13 @@ struct ViewStateTests {
     }
 
     /// Renders both interface modes, and every Expert section, for the store's current state.
-    private func renderMainWindow(_ store: SmartScanStore, update: AppUpdateStore? = nil) {
+    private func renderMainWindow(_ store: SmartScanStore, update: AppUpdateStore? = nil) async {
         let settings = AppSettingsStore(userDefaults: scratch.defaults)
         for mode in UIMode.allCases {
             settings.mode = mode
             let tabs: [MainWindowTab] = mode == .expert ? MainWindowTab.allCases : [.junk]
             for tab in tabs {
-                expectRenders(
+                await expectRenders(
                     MainWindowView(
                         smartScanStore: store, workspaceActions: SilentWorkspaceActions(), settingsStore: settings,
                         updateStore: update, initialTab: tab, onWindowAppear: {}, onWindowDisappear: {}))
@@ -37,7 +37,7 @@ struct ViewStateTests {
         let store = makeScanStore()
         await store.refreshFDAStatus()
         #expect(store.phase == .idle)
-        renderMainWindow(store)
+        await renderMainWindow(store)
     }
 
     @Test("main window with results, dry run, login items, disable and cleanup summaries")
@@ -45,21 +45,21 @@ struct ViewStateTests {
         let store = makeScanStore()
         await store.startSmartScan()
         #expect(store.phase == .review)
-        renderMainWindow(store)
+        await renderMainWindow(store)
 
         await store.previewDryRun()
         await store.scanLoginItems()
         #expect(store.dryRunReport != nil)
         #expect(store.loginItemsScanned)
-        renderMainWindow(store)
+        await renderMainWindow(store)
 
         await store.disableUserAgent(ScriptedData.findings[0])
         #expect(store.lastDisableReport != nil)
-        renderMainWindow(store)
+        await renderMainWindow(store)
 
         await store.executeClean(confirmPermanentTrash: true)
         #expect(store.cleanReport != nil)
-        renderMainWindow(store)
+        await renderMainWindow(store)
     }
 
     @Test("main window while scanning and after a failure")
@@ -69,7 +69,7 @@ struct ViewStateTests {
         let scan = Task { await store.startSmartScan() }
         while store.itemsScanned == 0 { await Task.yield() }
         #expect(store.phase == .scanning)
-        renderMainWindow(store)
+        await renderMainWindow(store)
         await store.cancelSmartScan()
         await engine.script { $0.poll = ScriptedData.poll(.cancelled) }
         await scan.value
@@ -79,7 +79,7 @@ struct ViewStateTests {
         await store.startSmartScan()
         #expect(store.phase == .error)
         #expect(store.errorMessage == "warning")
-        renderMainWindow(store)
+        await renderMainWindow(store)
     }
 
     @Test("engine failures surface as error messages")
@@ -152,13 +152,13 @@ struct ViewStateTests {
             let store = DockerCleanupStore(
                 provider: ScriptedDocker(snapshot: .init(availability: availability, categories: usage)),
                 authenticator: ScriptedAuthenticator())
-            expectRenders(DockerCleanupView(dockerStore: store))
+            await expectRenders(DockerCleanupView(dockerStore: store))
             await store.refresh()
-            expectRenders(DockerCleanupView(dockerStore: store))
+            await expectRenders(DockerCleanupView(dockerStore: store))
             store.selectRecommended()
             for kind in DockerResourceKind.allCases { store.setSelected(kind, isSelected: true) }
             await store.pruneSelected()
-            expectRenders(DockerCleanupView(dockerStore: store))
+            await expectRenders(DockerCleanupView(dockerStore: store))
             store.clearSelection()
             #expect(DockerResourceKind.allCases.allSatisfy { !store.isSelected($0) })
         }
@@ -185,21 +185,21 @@ struct ViewStateTests {
                 provider: provider, workspaceActions: SilentWorkspaceActions(),
                 currentVersion: SemanticVersion(major: 1, minor: 0, patch: 0), onRequestTerminate: {})
             /// Renders every place that shows update state.
-            func renderAll() {
+            func renderAll() async {
                 for style in [UpdateBannerStyle.compact, .window] {
-                    expectRenders(UpdateBannerView(updateStore: update, style: style), width: 600, height: 120)
+                    await expectRenders(UpdateBannerView(updateStore: update, style: style), width: 600, height: 120)
                 }
-                expectRenders(
+                await expectRenders(
                     SettingsSheetView(
                         settingsStore: settings, smartScanStore: scan, updateStore: update,
                         workspaceActions: SilentWorkspaceActions(), onClose: {}, onQuit: {}), width: 460)
             }
-            renderAll()
+            await renderAll()
             await update.checkForUpdates()
-            renderAll()
-            renderMainWindow(scan, update: update)
+            await renderAll()
+            await renderMainWindow(scan, update: update)
             await update.installAvailableUpdate()
-            renderAll()
+            await renderAll()
             update.openReleasePage()
             update.dismissBanner()
             update.startPeriodicChecks()

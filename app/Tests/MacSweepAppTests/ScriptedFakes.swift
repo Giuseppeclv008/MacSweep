@@ -22,6 +22,7 @@ actor ScriptedEngine: CoreEngineClient {
     var cleanError: ScriptedError?
     var disableError: ScriptedError?
     var loginItemsError: ScriptedError?
+    var telemetry: TelemetrySnapshot?
 
     /// Applies a change to the scripted answers.
     func script(_ change: @Sendable (isolated ScriptedEngine) -> Void) {
@@ -29,7 +30,8 @@ actor ScriptedEngine: CoreEngineClient {
     }
 
     func telemetrySnapshot(includeDevices: Bool) async throws -> TelemetrySnapshot {
-        throw ScriptedError(errorDescription: "no telemetry")
+        guard let telemetry else { throw ScriptedError(errorDescription: "no telemetry") }
+        return telemetry
     }
 
     func smartScanStart(options: ScanOptions?) async throws -> UInt64 {
@@ -130,13 +132,15 @@ enum ScriptedData {
 }
 
 /// Lays out and draws `view` offscreen, failing the test if nothing can be rendered.
+/// Yields afterwards so parallel suites waiting on the main actor are not starved (AGENTS.md §4.3).
 @MainActor
 func expectRenders<V: View>(
     _ view: V, width: CGFloat = 920, height: CGFloat = 660, sourceLocation: SourceLocation = #_sourceLocation
-) {
+) async {
     let url = FileManager.default.temporaryDirectory.appendingPathComponent("render-\(UUID().uuidString).png")
     defer { try? FileManager.default.removeItem(at: url) }
     #expect(throws: Never.self, sourceLocation: sourceLocation) {
         try renderViewPNG(view, size: CGSize(width: width, height: height), outputURL: url)
     }
+    await Task.yield()
 }
