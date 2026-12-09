@@ -143,6 +143,17 @@ Verify downloaded release artifacts locally against the pinned public key (`reso
   --artifact ~/Downloads/MacSweep-vX.Y.Z-arm64.dmg
 ```
 
+### First Launch on Another Mac (Gatekeeper)
+Prebuilt releases are ad-hoc signed (`codesign --sign -`) and **not notarized**, so macOS Gatekeeper blocks the first launch of a downloaded app with *"MacSweep non è stata aperta: Apple non è in grado di verificare che MacSweep non contenga malware"*. Right-click -> **Open** is no longer enough on recent macOS. Use one of these (once):
+
+1. **System Settings:** drag `MacSweep.app` into **Applications** and open it (click **Fine**), then go to **System Settings -> Privacy & Security**, scroll to the bottom, click **Open Anyway** and confirm with your password.
+2. **Terminal:** remove the quarantine flag set by the download:
+   ```bash
+   xattr -dr com.apple.quarantine /Applications/MacSweep.app
+   ```
+
+Only do this for builds downloaded from the official [GitHub Releases](https://github.com/Giuseppeclv008/MacSweep/releases), and check them first with `./scripts/verify-release.sh` (see above). Developer ID signing and notarization, which will remove this step, are tracked in [#44](https://github.com/Giuseppeclv008/MacSweep/issues/44).
+
 ### Build from Source
 #### Requirements
 - **macOS 14+ on Apple Silicon (`arm64`)**
@@ -163,11 +174,6 @@ To install in `/Applications`:
 ```bash
 cp -R dist/MacSweep.app /Applications/
 ```
-
-> **Note on ad-hoc signed releases:** Prebuilt GitHub release archives are ad-hoc signed (`codesign --sign -`). If macOS Gatekeeper blocks the downloaded app on first launch, right-click `MacSweep.app` -> **Open**, or run:
-> ```bash
-> xattr -dr com.apple.quarantine MacSweep.app
-> ```
 
 ### Optional Permissions
 - **Full Disk Access (System Settings):** optional; grants visibility into protected user caches/containers (without it, MacSweep skips protected paths cleanly and reports the skipped count).
