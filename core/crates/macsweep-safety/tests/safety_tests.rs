@@ -561,3 +561,83 @@ fn test_rejects_root_directories_across_all_categories() {
         );
     }
 }
+
+/// Launch agent paths are refused when they are links to elsewhere, not `.plist` files, or missing.
+#[test]
+fn test_launch_agent_validation_refuses_links_and_wrong_targets() {
+    let temp = TempDir::new().expect("create temp home");
+    let home = temp.path().to_path_buf();
+    let agents = home.join("Library/LaunchAgents");
+    let elsewhere = home.join("Documents");
+    fs::create_dir_all(&agents).unwrap();
+    fs::create_dir_all(&elsewhere).unwrap();
+    fs::write(elsewhere.join("real.plist"), b"<plist/>").unwrap();
+    fs::write(agents.join("notes.txt"), b"x").unwrap();
+    fs::write(agents.join("ok.plist"), b"<plist/>").unwrap();
+    unix_symlink(elsewhere.join("real.plist"), agents.join("linked.plist")).unwrap();
+    unix_symlink(agents.join("notes.txt"), agents.join("as_text.plist")).unwrap();
+    unix_symlink(agents.join("gone.plist"), agents.join("dangling.plist")).unwrap();
+
+    let guard = MacOsSafetyGuard::new(home.clone(), vec![]);
+
+    assert!(guard
+        .validate_user_launch_agent(&agents.join("ok.plist"))
+        .is_ok());
+    for refused in ["linked.plist", "as_text.plist", "notes.txt", "absent.plist"] {
+        assert!(
+            guard
+                .validate_user_launch_agent(&agents.join(refused))
+                .is_err(),
+            "{refused} must be refused"
+        );
+    }
+    // A link whose target does not exist is accepted: only the link itself is ever moved, never its target.
+    assert!(guard
+        .validate_user_launch_agent(&agents.join("dangling.plist"))
+        .is_ok());
+    assert!(guard.validate_user_launch_agent(&agents).is_err());
+    assert!(guard
+        .validate_user_launch_agent(&home.join("Documents/real.plist"))
+        .is_err());
+}
+
+/// Path spellings with `.`, `..` and a symlinked home resolve to the same decision as the plain path.
+#[test]
+fn test_validate_normalizes_dot_segments_and_symlinked_home() {
+    let temp = TempDir::new().expect("create temp");
+    let real_home = temp.path().join("real-home");
+    let link_home = temp.path().join("link-home");
+    fs::create_dir_all(real_home.join("Library/Caches/app")).unwrap();
+    fs::write(real_home.join("Library/Caches/app/f.bin"), b"abc").unwrap();
+    unix_symlink(&real_home, &link_home).unwrap();
+
+    let guard = MacOsSafetyGuard::new(
+        link_home.clone(),
+        vec![real_home.join("Applications/P.app")],
+    );
+
+    for spelling in [
+        link_home.join("Library/Caches/./app/f.bin"),
+        link_home.join("Library/Caches/app/../app/f.bin"),
+        link_home.join("Library/Caches/app/f.bin"),
+        real_home.join("Library/Caches/app/f.bin"),
+    ] {
+        let validated = guard
+            .validate(&spelling, JunkCategory::UserCaches)
+            .unwrap_or_else(|e| panic!("{} refused: {e}", spelling.display()));
+        assert_eq!(validated.size_bytes, 3);
+    }
+    assert!(guard
+        .validate(
+            &link_home.join("Library/Caches/../../.ssh/key"),
+            JunkCategory::UserCaches
+        )
+        .is_err());
+    assert!(matches!(
+        guard.validate(
+            &link_home.join("Library/Caches/missing-entry"),
+            JunkCategory::UserCaches
+        ),
+        Err(SafetyError::NotFound(_))
+    ));
+}

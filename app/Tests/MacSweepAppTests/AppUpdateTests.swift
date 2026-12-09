@@ -113,32 +113,8 @@ struct AppUpdateTests {
         try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: tempRoot) }
 
-        // Build a minimal real ad-hoc signed MacSweep.app and zip it with ditto.
-        let builtApp = tempRoot.appendingPathComponent("MacSweep.app", isDirectory: true)
-        let contentsDir = builtApp.appendingPathComponent("Contents", isDirectory: true)
-        let macosDir = contentsDir.appendingPathComponent("MacOS", isDirectory: true)
-        try FileManager.default.createDirectory(at: macosDir, withIntermediateDirectories: true)
-
-        let infoPlist: [String: Any] = [
-            "CFBundleIdentifier": "io.macsweep.app",
-            "CFBundleName": "MacSweep",
-            "CFBundleExecutable": "MacSweepApp",
-            "CFBundleShortVersionString": "0.5.0",
-            "CFBundleVersion": "5",
-        ]
-        let plistData = try PropertyListSerialization.data(fromPropertyList: infoPlist, format: .xml, options: 0)
-        try plistData.write(to: contentsDir.appendingPathComponent("Info.plist"))
-
-        let execURL = macosDir.appendingPathComponent("MacSweepApp")
-        FileManager.default.createFile(
-            atPath: execURL.path,
-            contents: Data("#!/bin/sh\nexit 0\n".utf8),
-            attributes: [.posixPermissions: 0o755]
-        )
-        try runCheckedProcess("/usr/bin/codesign", arguments: ["--force", "--sign", "-", builtApp.path])
-
-        let zipURL = tempRoot.appendingPathComponent("MacSweep-v0.5.0-arm64.zip")
-        try runCheckedProcess("/usr/bin/ditto", arguments: ["-c", "-k", "--keepParent", builtApp.path, zipURL.path])
+        // A minimal real ad-hoc signed MacSweep.app, zipped with ditto.
+        let zipURL = try ReleaseFixture.build(in: tempRoot).archive
 
         let zipData = try Data(contentsOf: zipURL)
         let zipSHA = try GitHubReleaseParser.sha256Hex(of: zipURL)

@@ -2,7 +2,7 @@
 """Delegate bounded drafting work to the local Ollama model and validate what comes back.
 
 Subcommands:
-  translate --source it.lproj/Localizable.strings --target en.lproj/Localizable.strings
+  translate --locale en
   ask --task doc|summary   (reads the material from stdin, prints a draft)
   --self-test
 
@@ -18,9 +18,17 @@ import re
 import sys
 import urllib.request
 
-# `python3 -I` leaves the script folder off the import path.
-sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-from repo_paths import REPO_ROOT, inside_repo  # noqa: E402
+STRINGS_DIR = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "app", "Sources", "MacSweepKit", "Resources")
+SOURCE_LOCALE = "it"
+
+
+def locale_tables() -> dict[str, str]:
+    """Map each locale code that has a `Localizable.strings` table to that file's path."""
+    tables = {}
+    for entry in sorted(os.listdir(STRINGS_DIR)):
+        if entry.endswith(".lproj"):
+            tables[entry[: -len(".lproj")]] = os.path.normpath(os.path.join(STRINGS_DIR, entry, "Localizable.strings"))
+    return tables
 
 DEFAULT_BASE_URL = "http://127.0.0.1:11434"
 DEFAULT_MODEL = "qwen2.5-coder:3b"
@@ -119,9 +127,13 @@ def translate_batch(batch: list[tuple[str, str, str]]) -> dict:
     return result if isinstance(result, dict) else {}
 
 
-def run_translate(source_path: str, target_path: str) -> int:
-    """Translate keys missing from the target table, writing only entries that validate."""
-    source_path, target_path = inside_repo(source_path), inside_repo(target_path)
+def run_translate(locale: str) -> int:
+    """Translate keys missing from the `locale` table, writing only entries that validate."""
+    tables = locale_tables()
+    if locale == SOURCE_LOCALE or locale not in tables:
+        print(f"[local-llm] choose one of: {', '.join(sorted(set(tables) - {SOURCE_LOCALE}))}", file=sys.stderr)
+        return 2
+    source_path, target_path = tables[SOURCE_LOCALE], tables[locale]
     with open(source_path, encoding="utf-8") as handle:
         source = parse_strings(handle.read())
     translated = {}
@@ -167,13 +179,9 @@ def self_test() -> None:
     assert validate(source, {}) == ["k"], "missing key"
     assert validate(source, {"k": "Clean %@ (%d)", "x": "y"}) == ["x"], "extra key"
     assert validate({"k": "a\nb"}, {"k": "a b"}) == ["k"], "lost line break"
-    for outside in ("/etc/passwd", os.path.join(REPO_ROOT, "..", "x.strings")):
-        try:
-            inside_repo(outside)
-        except ValueError:
-            continue
-        raise AssertionError(f"accepted a path outside the repository: {outside}")
-    assert inside_repo(__file__).name == "local-llm.py"
+    tables = locale_tables()
+    assert {"it", "en"} <= set(tables), tables
+    assert tables["en"].endswith("en.lproj/Localizable.strings")
     print("self-test passed")
 
 
@@ -183,8 +191,7 @@ def main() -> int:
     parser.add_argument("--self-test", action="store_true")
     commands = parser.add_subparsers(dest="command")
     translate = commands.add_parser("translate")
-    translate.add_argument("--source", required=True)
-    translate.add_argument("--target", required=True)
+    translate.add_argument("--locale", required=True, help="Language to fill in, e.g. en (source is Italian).")
     ask = commands.add_parser("ask")
     ask.add_argument("--task", choices=sorted(ASK_PROMPTS), required=True)
     args = parser.parse_args()
@@ -194,11 +201,11 @@ def main() -> int:
         return 0
     try:
         if args.command == "translate":
-            return run_translate(args.source, args.target)
+            return run_translate(args.locale)
         if args.command == "ask":
             print(generate(ASK_PROMPTS[args.task] + sys.stdin.read()[:MAX_INPUT_CHARS], as_json=False).strip())
             return 0
-    except (OSError, ValueError) as exc:
+    except OSError as exc:
         print(f"[local-llm] failed: {exc}", file=sys.stderr)
         return 1
     parser.print_help()

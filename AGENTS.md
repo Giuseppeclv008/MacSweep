@@ -158,7 +158,7 @@ This file provides complete repository context, architectural invariants, safety
 9. **Reuse before writing; zero duplication**:
    - Before adding a function, type or view, search for one that already does the job and reuse or extend it.
    - When the same logic is needed twice, extract it into a named, reusable function or component and use it in both places. Do not copy and adapt.
-   - Shared homes: Rust adapters in `core/crates/macsweep-support`, fuzz harness code in `core/crates/macsweep-testkit` (dev-dependency only), SwiftUI components in `app/Sources/MacSweepKit/UI/` (`MacSweepButtonStyle`, `BannerArea`, `AdaptiveRow`, `TipCard`, `UIModeSwitch`), Swift test helpers in `app/Tests/MacSweepAppTests/TestSupport.swift`, script path checks in `scripts/repo_paths.py`.
+   - Shared homes: Rust adapters in `core/crates/macsweep-support`, fuzz harness code in `core/crates/macsweep-testkit` (dev-dependency only), SwiftUI components in `app/Sources/MacSweepKit/UI/` (`MacSweepButtonStyle`, `BannerArea`, `AdaptiveRow`, `TipCard`, `UIModeSwitch`), Swift test helpers in `app/Tests/MacSweepAppTests/TestSupport.swift`.
    - SonarQube Cloud duplication and open issues are to stay at **0**. Fix them in code; do not hide them with exclusions or suppressions.
 
 ---

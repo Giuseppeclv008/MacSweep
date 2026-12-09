@@ -544,3 +544,94 @@ fn test_user_logs_and_user_trash_rules_and_bounded_scan_pool() {
     assert_eq!(trash_items[0].size_bytes, 400);
     assert!(!trash_items[0].default_selected);
 }
+
+/// Scans `home` with every default rule and returns the result.
+fn scan_home(home: PathBuf) -> macsweep_domain::use_cases::SmartScanResult {
+    let scan_ctx = ScanContext {
+        home_dir: home,
+        ..Default::default()
+    };
+    let sec_ctx = SecurityContext {
+        enable_security: false,
+        ..Default::default()
+    };
+    SmartScanUseCase::new(default_junk_rules(), vec![]).run(&scan_ctx, &sec_ctx, &|_| {})
+}
+
+/// Symlinks pointing outside the scanned folder never contribute to what can be cleaned.
+#[test]
+fn test_escaping_and_dangling_symlinks_are_not_offered() {
+    let temp = TempDir::new().expect("create temp home");
+    let home = temp.path().to_path_buf();
+    let caches = home.join("Library/Caches");
+    let logs = home.join("Library/Logs");
+    let outside = temp.path().join("outside");
+    fs::create_dir_all(&outside).unwrap();
+    fs::write(outside.join("precious.bin"), vec![9_u8; 4096]).unwrap();
+    fs::create_dir_all(caches.join("com.real.app")).unwrap();
+    fs::write(caches.join("com.real.app/data.bin"), vec![1_u8; 64]).unwrap();
+    fs::create_dir_all(&logs).unwrap();
+
+    unix_symlink(&outside, caches.join("escape_abs")).unwrap();
+    unix_symlink("../../../outside", caches.join("escape_rel")).unwrap();
+    unix_symlink(
+        temp.path().join("missing-target"),
+        caches.join("dangling_abs"),
+    )
+    .unwrap();
+    unix_symlink("does-not-exist", caches.join("dangling_rel")).unwrap();
+    unix_symlink(&outside, logs.join("escape_logs")).unwrap();
+    unix_symlink("nowhere", logs.join("dangling_logs")).unwrap();
+
+    let result = scan_home(home);
+
+    let offered: Vec<&str> = result
+        .junk_groups
+        .iter()
+        .flat_map(|g| g.items.iter().map(|i| i.path.as_str()))
+        .collect();
+    for hidden in ["escape_abs", "escape_rel", "escape_logs"] {
+        assert!(
+            !offered.iter().any(|p| p.ends_with(hidden)),
+            "{hidden} must not be offered: {offered:?}"
+        );
+    }
+    assert!(offered.iter().any(|p| p.ends_with("com.real.app")));
+    assert!(result.junk_groups.iter().all(|g| g
+        .items
+        .iter()
+        .all(|i| i.size_bytes < 4096 || !i.path.contains("escape"))));
+}
+
+/// A rule folder that cannot be read is counted and skipped, never failing the whole scan.
+#[test]
+fn test_unreadable_rule_folders_are_counted_not_fatal() {
+    let temp = TempDir::new().expect("create temp home");
+    let home = temp.path().to_path_buf();
+    let mut guards = Vec::new();
+    for rel in [
+        "Library/Caches",
+        "Library/Logs",
+        ".Trash",
+        "Library/Developer",
+    ] {
+        let dir = home.join(rel);
+        fs::create_dir_all(dir.join("inner")).unwrap();
+        fs::write(dir.join("inner/file.bin"), vec![1_u8; 32]).unwrap();
+        fs::set_permissions(&dir, fs::Permissions::from_mode(0o000)).unwrap();
+        guards.push(ChmodGuard {
+            path: dir,
+            mode: 0o755,
+        });
+    }
+
+    let result = scan_home(home);
+
+    assert_eq!(result.status, ScanStatus::Completed);
+    assert!(
+        result.permission_denied_count >= 3,
+        "got {}",
+        result.permission_denied_count
+    );
+    drop(guards);
+}
