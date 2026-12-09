@@ -613,13 +613,16 @@ public enum NetworkSpeedTestError: Error, LocalizedError, Sendable, Equatable {
 
 /// Runs macOS's built-in `/usr/bin/networkQuality -c` asynchronously without elevated privileges.
 public struct MacOSNetworkQualitySpeedTestProvider: NetworkSpeedTestProvider, Sendable {
-    private static let executablePath = "/usr/bin/networkQuality"
+    private let executablePath: String
 
-    public init() {}
+    /// Runs the system `networkQuality` tool; tests pass a stand-in executable.
+    public init(executablePath: String = "/usr/bin/networkQuality") {
+        self.executablePath = executablePath
+    }
 
     /// Executes `/usr/bin/networkQuality -c` asynchronously and decodes throughput/RTT metrics.
     public func runSpeedTest() async throws -> NetworkSpeedTestResult {
-        guard FileManager.default.isExecutableFile(atPath: Self.executablePath) else {
+        guard FileManager.default.isExecutableFile(atPath: executablePath) else {
             throw NetworkSpeedTestError.toolUnavailable
         }
 
@@ -635,7 +638,7 @@ public struct MacOSNetworkQualitySpeedTestProvider: NetworkSpeedTestProvider, Se
                     }
 
                     let process = Process()
-                    process.executableURL = URL(fileURLWithPath: Self.executablePath)
+                    process.executableURL = URL(fileURLWithPath: executablePath)
                     process.arguments = ["-c"]
 
                     let stdoutPipe = Pipe()

@@ -998,19 +998,22 @@ private struct StubLocalAuthenticator: LocalAuthenticator {
     func authenticate(reason: String) async -> Bool { false }
 }
 
-private struct StubWiFiProvider: WiFiInfoProvider {
-    func currentWiFiInfo() -> WiFiInfo { WiFiInfo() }
+struct StubWiFiProvider: WiFiInfoProvider {
+    var info = WiFiInfo()
+    func currentWiFiInfo() -> WiFiInfo { info }
 }
 
-private struct StubStorageProvider: StoragePurgeableProvider {
-    func purgeableInfo(for volumeURL: URL) -> StoragePurgeableInfo { StoragePurgeableInfo() }
+struct StubStorageProvider: StoragePurgeableProvider {
+    var info = StoragePurgeableInfo()
+    func purgeableInfo(for volumeURL: URL) -> StoragePurgeableInfo { info }
 }
 
-private struct StubBluetoothProvider: BluetoothDeviceProvider {
-    func connectedDevices() -> [BluetoothDeviceInfo] { [] }
+struct StubBluetoothProvider: BluetoothDeviceProvider {
+    var devices: [BluetoothDeviceInfo] = []
+    func connectedDevices() -> [BluetoothDeviceInfo] { devices }
 }
 
-private struct StubLocationProvider: LocationPermissionProvider {
+struct StubLocationProvider: LocationPermissionProvider {
     func currentStatus() -> LocationPermissionStatus { .notDetermined }
     func requestPermission() {}
 }
@@ -1022,7 +1025,7 @@ private struct StubWorkspaceActionsProvider: WorkspaceActionsProvider {
     func openURL(_ url: URL) {}
 }
 
-private actor ControlledSpeedTestProvider: NetworkSpeedTestProvider {
+actor ControlledSpeedTestProvider: NetworkSpeedTestProvider {
     enum Mode: Sendable {
         case suspend
         case fail
