@@ -19,9 +19,12 @@ import xml.etree.ElementTree as ET
 from collections import OrderedDict
 from pathlib import Path
 
-# `python3 -I` leaves the script folder off the import path.
-sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-from repo_paths import inside_repo  # noqa: E402
+COVERAGE_DIR = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "coverage")
+
+
+def coverage_file(name: str) -> Path:
+    """Return the file called `name` (its last path component) inside the coverage folder."""
+    return Path(os.path.normpath(os.path.join(COVERAGE_DIR, os.path.basename(name))))
 
 
 def parse_lcov(lcov_text: str) -> "OrderedDict[str, dict]":
@@ -127,8 +130,8 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         description="Convert an LCOV tracefile to SonarQube generic test coverage XML."
     )
-    parser.add_argument("--input", required=True, help="Path to the LCOV tracefile to read.")
-    parser.add_argument("--output", required=True, help="Path of the generic coverage XML to write.")
+    parser.add_argument("--input", required=True, help="Name of the LCOV tracefile to read, inside coverage/.")
+    parser.add_argument("--output", required=True, help="Name of the generic coverage XML to write, inside coverage/.")
     parser.add_argument(
         "--base-dir",
         default=".",
@@ -143,11 +146,7 @@ def main(argv: list[str]) -> int:
     )
     args = parser.parse_args(argv)
 
-    try:
-        input_path, output_path = inside_repo(args.input), inside_repo(args.output)
-    except ValueError as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        return 1
+    input_path, output_path = coverage_file(args.input), coverage_file(args.output)
     if not input_path.is_file():
         print(f"error: LCOV input not found: {input_path}", file=sys.stderr)
         return 1

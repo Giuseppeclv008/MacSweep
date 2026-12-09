@@ -444,7 +444,6 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--ref-name", default=os.environ.get("REF_NAME", "main"))
     parser.add_argument("--explicit-version", default=os.environ.get("EXPLICIT_VERSION", ""))
     parser.add_argument("--before-sha", default=os.environ.get("BEFORE_SHA", ""))
-    parser.add_argument("--github-output", default=os.environ.get("GITHUB_OUTPUT", ""))
     parser.add_argument("--self-test", action="store_true", help="Run built-in unit tests and exit.")
     args = parser.parse_args(argv)
 
@@ -471,8 +470,9 @@ def main(argv: list[str] | None = None) -> int:
     for key, value in resolved.items():
         print(f"{key}={value}")
 
-    if args.github_output:
-        write_github_output(args.github_output, resolved)
+    github_output = os.environ.get("GITHUB_OUTPUT", "")
+    if github_output:
+        write_github_output(github_output, resolved)
 
     return 0
 
