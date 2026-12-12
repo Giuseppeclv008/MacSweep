@@ -170,7 +170,7 @@ jobs:
           publish_results: true
 
       - name: Upload Scorecard SARIF to GitHub Security
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4
         with:
           sarif_file: results.sarif
 
@@ -361,7 +361,7 @@ jobs:
 
       - name: Upload Snyk SARIF to GitHub Security
         if: always() && steps.check.outputs.enabled == 'true' && hashFiles('snyk-code.sarif') != ''
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4
         with:
           sarif_file: snyk-code.sarif
           category: snyk-code
