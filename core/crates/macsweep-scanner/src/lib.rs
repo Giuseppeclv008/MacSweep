@@ -1,9 +1,12 @@
 //! Bounded parallel filesystem junk discovery rules for MacSweep.
 
+pub mod duplicates;
 pub mod rules;
 pub mod walker;
 
 use macsweep_domain::ports::JunkRule;
+
+pub use duplicates::scan_duplicates;
 
 pub use rules::{
     AppLeftoversRule, DevJunkRule, LargeAndOldFilesRule, UserCachesRule, UserLogsRule,

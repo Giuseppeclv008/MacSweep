@@ -55,6 +55,11 @@ pub fn app_config() -> &'static AppConfig {
     APP_CONFIG.get_or_init(AppConfig::default)
 }
 
+/// Resolves the active home directory from global [`AppConfig`] or `$HOME`.
+pub fn effective_home_dir() -> PathBuf {
+    resolve_home_dir(None, app_config())
+}
+
 /// Returns the stateful `TelemetryUseCase` singleton preserving CPU/network delta history.
 pub fn telemetry_use_case() -> &'static TelemetryUseCase {
     TELEMETRY_USE_CASE.get_or_init(|| TelemetryUseCase::new(default_collectors()))
