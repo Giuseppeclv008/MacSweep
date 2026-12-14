@@ -58,6 +58,15 @@ const APP_LEFTOVER_ROOTS_RELATIVE: &[&str] = &[
 
 const LARGE_AND_OLD_ROOTS_RELATIVE: &[&str] = &["Downloads", "Desktop", "Documents", "Movies"];
 
+const DUPLICATE_ROOTS_RELATIVE: &[&str] = &[
+    "Downloads",
+    "Desktop",
+    "Documents",
+    "Movies",
+    "Pictures",
+    "Music",
+];
+
 /// macOS filesystem safety guard enforcing canonicalization, symlink-escape rejection,
 /// hard deny-lists, and per-category allow-list roots before any deletion occurs.
 #[derive(Debug, Clone)]
@@ -153,6 +162,9 @@ impl MacOsSafetyGuard {
             }
             JunkCategory::UserTrash => {
                 check_strict_descendant(candidate, &self.home_dir.join(".Trash"))
+            }
+            JunkCategory::DuplicateFiles => {
+                check_strict_descendant_any(candidate, &self.home_dir, DUPLICATE_ROOTS_RELATIVE)
             }
         }
     }

@@ -641,3 +641,87 @@ fn test_validate_normalizes_dot_segments_and_symlinked_home() {
         Err(SafetyError::NotFound(_))
     ));
 }
+
+#[test]
+fn test_duplicate_files_safety_boundary() {
+    let temp = TempDir::new().expect("create temp home");
+    let home = temp.path().to_path_buf();
+
+    let downloads_root = home.join("Downloads");
+    let pictures_root = home.join("Pictures");
+    let music_root = home.join("Music");
+    let ssh_dir = home.join(".ssh");
+    let caches_dir = home.join("Library/Caches");
+
+    fs::create_dir_all(&downloads_root).unwrap();
+    fs::create_dir_all(&pictures_root).unwrap();
+    fs::create_dir_all(&music_root).unwrap();
+    fs::create_dir_all(&ssh_dir).unwrap();
+    fs::create_dir_all(&caches_dir).unwrap();
+
+    let dl_file = downloads_root.join("archive copy.zip");
+    let pic_file = pictures_root.join("vacation/photo.jpg");
+    let music_file = music_root.join("album/track.mp3");
+    let ssh_key = ssh_dir.join("id_ed25519");
+    let cache_file = caches_dir.join("cache.bin");
+
+    fs::create_dir_all(pic_file.parent().unwrap()).unwrap();
+    fs::create_dir_all(music_file.parent().unwrap()).unwrap();
+    fs::write(&dl_file, b"zip-payload").unwrap();
+    fs::write(&pic_file, b"jpg-payload").unwrap();
+    fs::write(&music_file, b"mp3-payload").unwrap();
+    fs::write(&ssh_key, b"secret-key").unwrap();
+    fs::write(&cache_file, b"cache-data").unwrap();
+
+    let escape_link = downloads_root.join("escape_ssh");
+    unix_symlink(&ssh_dir, &escape_link).unwrap();
+    let outside_link = pictures_root.join("escape_etc");
+    unix_symlink(PathBuf::from("/System"), &outside_link).unwrap();
+
+    let guard = MacOsSafetyGuard::new(home, vec![]);
+
+    for allowed in [&dl_file, &pic_file, &music_file] {
+        let validated = guard
+            .validate(allowed, JunkCategory::DuplicateFiles)
+            .unwrap_or_else(|e| panic!("expected {} to be allowed: {e}", allowed.display()));
+        assert!(!validated.is_dir);
+    }
+
+    // Reject root directories themselves.
+    for root in [&downloads_root, &pictures_root, &music_root] {
+        assert!(matches!(
+            guard.validate(root, JunkCategory::DuplicateFiles),
+            Err(SafetyError::RootDirectoryNotAllowed(_))
+        ));
+    }
+
+    // Reject /System, ~/.ssh, and non-duplicate categories like ~/Library/Caches.
+    assert!(matches!(
+        guard.validate(
+            PathBuf::from("/System").as_path(),
+            JunkCategory::DuplicateFiles
+        ),
+        Err(SafetyError::DeniedPath(_))
+    ));
+    assert!(matches!(
+        guard.validate(&ssh_key, JunkCategory::DuplicateFiles),
+        Err(SafetyError::DeniedPath(_))
+    ));
+    assert!(matches!(
+        guard.validate(&cache_file, JunkCategory::DuplicateFiles),
+        Err(SafetyError::OutsideAllowedRoot(_))
+    ));
+
+    // Reject symlink escapes.
+    assert!(matches!(
+        guard.validate(
+            &escape_link.join("id_ed25519"),
+            JunkCategory::DuplicateFiles
+        ),
+        Err(SafetyError::SymlinkEscape(_))
+    ));
+    assert!(matches!(
+        guard.validate(&outside_link, JunkCategory::DuplicateFiles),
+        Err(SafetyError::SymlinkEscape(_))
+    ));
+}

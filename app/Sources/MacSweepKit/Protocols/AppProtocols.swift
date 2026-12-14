@@ -12,6 +12,14 @@ public protocol CoreEngineClient: Sendable {
     func smartScanCancel(scanId: UInt64) async -> Bool
     /// Releases native state associated with a finished or cancelled Smart Scan ID.
     func smartScanDrop(scanId: UInt64) async
+    /// Starts an asynchronous duplicate file scan with optional configuration overrides and returns its scan ID.
+    func duplicateScanStart(options: DuplicateScanOptions?) async throws -> UInt64
+    /// Polls progress and duplicate groups for an active or finished duplicate scan.
+    func duplicateScanPoll(scanId: UInt64) async throws -> DuplicateScanPollResponse
+    /// Requests cancellation of an in-flight duplicate scan and returns whether cancellation succeeded.
+    func duplicateScanCancel(scanId: UInt64) async -> Bool
+    /// Releases native state associated with a finished or cancelled duplicate scan ID.
+    func duplicateScanDrop(scanId: UInt64) async
     /// Executes trash/permanent deletion (or dry-run simulation) for the requested junk items.
     func cleanExecute(request: CleanRequest) async throws -> CleanReport
     /// Boots out and trashes a user LaunchAgent plist after safety checks.
@@ -27,6 +35,39 @@ extension CoreEngineClient {
     public func smartScanStart() async throws -> UInt64 {
         try await smartScanStart(options: nil)
     }
+
+    /// Starts a duplicate file scan using default scan options.
+    public func duplicateScanStart() async throws -> UInt64 {
+        try await duplicateScanStart(options: nil)
+    }
+
+    /// Default stub implementation returning `0` when a test double does not override duplicate scan start.
+    public func duplicateScanStart(options: DuplicateScanOptions?) async throws -> UInt64 {
+        0
+    }
+
+    /// Default stub implementation returning an empty completed response when a test double does not override polling.
+    public func duplicateScanPoll(scanId: UInt64) async throws -> DuplicateScanPollResponse {
+        DuplicateScanPollResponse(
+            scanId: scanId,
+            status: .completed,
+            phase: "Completed",
+            filesScanned: 0,
+            groupsFound: 0,
+            reclaimableBytes: 0,
+            permissionDeniedCount: 0,
+            groups: [],
+            warnings: []
+        )
+    }
+
+    /// Default stub implementation returning `true` when a test double does not override duplicate scan cancellation.
+    public func duplicateScanCancel(scanId: UInt64) async -> Bool {
+        true
+    }
+
+    /// Default no-op stub implementation when a test double does not override duplicate scan cleanup.
+    public func duplicateScanDrop(scanId: UInt64) async {}
 }
 
 /// Abstracts Touch ID / macOS account password gating before destructive mutations.

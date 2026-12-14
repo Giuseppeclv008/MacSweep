@@ -208,7 +208,7 @@ impl Default for ScanRegistry {
 }
 
 /// Extracts a human-readable string from a caught `catch_unwind` panic payload.
-fn panic_message(payload: Box<dyn Any + Send>) -> String {
+pub(crate) fn panic_message(payload: Box<dyn Any + Send>) -> String {
     if let Some(s) = payload.downcast_ref::<&'static str>() {
         (*s).to_string()
     } else if let Some(s) = payload.downcast_ref::<String>() {
