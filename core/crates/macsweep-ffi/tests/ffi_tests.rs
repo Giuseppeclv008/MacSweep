@@ -6,13 +6,16 @@ use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 use macsweep_core::{
-    macsweep_check_fda, macsweep_clean_execute, macsweep_disable_user_agent, macsweep_free_string,
-    macsweep_init, macsweep_release_pqc_key_configured, macsweep_smart_scan_cancel,
-    macsweep_smart_scan_drop, macsweep_smart_scan_poll, macsweep_smart_scan_start,
-    macsweep_telemetry_snapshot, macsweep_verify_release_signature,
+    macsweep_check_fda, macsweep_clean_execute, macsweep_disable_user_agent,
+    macsweep_duplicate_scan_cancel, macsweep_duplicate_scan_drop, macsweep_duplicate_scan_poll,
+    macsweep_duplicate_scan_start, macsweep_free_string, macsweep_init,
+    macsweep_release_pqc_key_configured, macsweep_smart_scan_cancel, macsweep_smart_scan_drop,
+    macsweep_smart_scan_poll, macsweep_smart_scan_start, macsweep_telemetry_snapshot,
+    macsweep_verify_release_signature,
 };
 use macsweep_domain::models::{
-    CleanItemStatus, CleanReport, CleanRequest, CleanTarget, DisableAgentReport, ErrorCode,
+    CleanItemStatus, CleanReport, CleanRequest, CleanTarget, DisableAgentReport,
+    DuplicateRecommendation, DuplicateScanOptions, DuplicateScanPollResponse, ErrorCode,
     FfiResponse, FindingKind, JunkCategory, ScanOptions, ScanPollResponse, ScanStatus, Severity,
     TelemetrySnapshot,
 };
@@ -436,4 +439,88 @@ fn test_ffi_verify_release_signature_roundtrip_and_tamper_rejection() {
     assert!(!tampered_data.valid);
     assert!(!tampered_data.ed25519_valid);
     assert!(!tampered_data.ml_dsa_65_valid);
+}
+
+#[test]
+fn test_ffi_duplicate_scan_lifecycle_start_poll_cancel_drop() {
+    let home = shared_test_home();
+
+    let bad_json = CString::new("{ bad json").unwrap();
+    let bad_utf8: [u8; 3] = [0xff, 0xfe, 0x00];
+    unsafe {
+        assert_eq!(macsweep_duplicate_scan_start(bad_json.as_ptr()), 0);
+        assert_eq!(
+            macsweep_duplicate_scan_start(bad_utf8.as_ptr().cast::<c_char>()),
+            0
+        );
+
+        let unknown_poll: FfiResponse<DuplicateScanPollResponse> =
+            read_and_free(macsweep_duplicate_scan_poll(888_888));
+        assert!(!unknown_poll.ok);
+        assert_eq!(
+            unknown_poll.error.expect("error").code,
+            ErrorCode::UnknownScanId
+        );
+        assert_eq!(macsweep_duplicate_scan_cancel(888_888), -1);
+        macsweep_duplicate_scan_drop(888_888);
+    }
+
+    let pictures_file = home.join("Pictures/ffi_dup_test/photo.bin");
+    let downloads_file = home.join("Downloads/ffi_dup_test/photo copy.bin");
+    fs::create_dir_all(pictures_file.parent().unwrap()).unwrap();
+    fs::create_dir_all(downloads_file.parent().unwrap()).unwrap();
+    let payload = vec![0x5A_u8; 4_096];
+    fs::write(&pictures_file, &payload).unwrap();
+    fs::write(&downloads_file, &payload).unwrap();
+
+    let opts = DuplicateScanOptions {
+        min_file_bytes: Some(1_024),
+        roots: Some(vec!["Downloads".to_string(), "Pictures".to_string()]),
+        max_groups: Some(50),
+    };
+    let opts_json = CString::new(serde_json::to_string(&opts).unwrap()).unwrap();
+    let scan_id = unsafe { macsweep_duplicate_scan_start(opts_json.as_ptr()) };
+    assert!(scan_id > 0, "duplicate scan_id must be > 0");
+
+    let start = Instant::now();
+    let terminal = loop {
+        let ptr = macsweep_duplicate_scan_poll(scan_id);
+        let resp: FfiResponse<DuplicateScanPollResponse> = unsafe { read_and_free(ptr) };
+        assert!(resp.ok, "duplicate poll failed: {:?}", resp.error);
+        let data = resp.data.expect("poll data");
+        if data.status != ScanStatus::Running {
+            break data;
+        }
+        assert!(
+            start.elapsed() < Duration::from_secs(5),
+            "duplicate scan timed out in phase {}",
+            data.phase
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    };
+
+    assert_eq!(terminal.status, ScanStatus::Completed);
+    assert_eq!(terminal.groups_found, 1);
+    assert_eq!(terminal.reclaimable_bytes, 4_096);
+    assert_eq!(terminal.groups.len(), 1);
+    assert_eq!(terminal.groups[0].files.len(), 2);
+    assert_eq!(
+        terminal.groups[0].files[0].recommendation,
+        DuplicateRecommendation::Keep
+    );
+    assert_eq!(
+        terminal.groups[0].files[1].recommendation,
+        DuplicateRecommendation::Remove
+    );
+
+    assert_eq!(macsweep_duplicate_scan_cancel(scan_id), 0);
+    macsweep_duplicate_scan_drop(scan_id);
+
+    let after_drop: FfiResponse<DuplicateScanPollResponse> =
+        unsafe { read_and_free(macsweep_duplicate_scan_poll(scan_id)) };
+    assert!(!after_drop.ok);
+    assert_eq!(
+        after_drop.error.expect("after drop error").code,
+        ErrorCode::UnknownScanId
+    );
 }

@@ -3,7 +3,7 @@ use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 
-use macsweep_domain::models::{AuditLogEntry, AuditOutcome, JunkCategory};
+use macsweep_domain::models::{AuditLogEntry, AuditOutcome, JunkCategory, DUPLICATE_ALLOWED_ROOTS};
 use macsweep_domain::ports::{AuditLogSink, SafetyGuard};
 use macsweep_safety::{JsonlAuditLogSink, MacOsSafetyGuard};
 use tempfile::TempDir;
@@ -99,6 +99,7 @@ fn allowed_roots_for(category: JunkCategory) -> &'static [&'static str] {
         ],
         JunkCategory::LargeAndOldFiles => &["Downloads", "Desktop", "Documents", "Movies"],
         JunkCategory::UserTrash => &[".Trash"],
+        JunkCategory::DuplicateFiles => DUPLICATE_ALLOWED_ROOTS,
     }
 }
 
@@ -130,6 +131,7 @@ fn fuzz_safety_guard_path_containment_and_symlinks() {
         JunkCategory::AppLeftovers,
         JunkCategory::LargeAndOldFiles,
         JunkCategory::UserTrash,
+        JunkCategory::DuplicateFiles,
     ] {
         for rel in allowed_roots_for(cat) {
             fs::create_dir_all(home.join(rel)).expect("create allowed root");
@@ -202,6 +204,7 @@ fn fuzz_safety_guard_path_containment_and_symlinks() {
         JunkCategory::AppLeftovers,
         JunkCategory::LargeAndOldFiles,
         JunkCategory::UserTrash,
+        JunkCategory::DuplicateFiles,
     ];
 
     let corpus_paths: Vec<PathBuf> = vec![

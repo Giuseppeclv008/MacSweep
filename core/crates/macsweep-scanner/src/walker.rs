@@ -4,7 +4,7 @@ use macsweep_support::paths::normalize_lexical;
 use std::fs::{self, Metadata};
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, UNIX_EPOCH};
 
@@ -39,14 +39,20 @@ pub(crate) fn shared_scan_pool() -> &'static Arc<rayon::ThreadPool> {
     SHARED_SCAN_POOL.get_or_init(|| Arc::new(build_scan_pool()))
 }
 
-/// Returns `Err(ScanError::Cancelled)` if the scan context cancellation flag is set.
+/// Returns `Err(ScanError::Cancelled)` if the cancellation flag is set.
 #[inline]
-pub(crate) fn check_cancelled(ctx: &ScanContext) -> Result<(), ScanError> {
-    if ctx.is_cancelled() {
+pub(crate) fn check_cancelled_flag(cancel: &AtomicBool) -> Result<(), ScanError> {
+    if cancel.load(Ordering::Relaxed) {
         Err(ScanError::Cancelled)
     } else {
         Ok(())
     }
+}
+
+/// Returns `Err(ScanError::Cancelled)` if the scan context cancellation flag is set.
+#[inline]
+pub(crate) fn check_cancelled(ctx: &ScanContext) -> Result<(), ScanError> {
+    check_cancelled_flag(&ctx.cancel)
 }
 
 /// Returns `true` when `err` represents `PermissionDenied`, `EPERM`, or `EACCES`.
@@ -55,26 +61,39 @@ pub(crate) fn is_permission_denied(err: &io::Error) -> bool {
 }
 
 /// Records permission-denied errors attached to a `jwalk` directory entry's child read.
-pub(crate) fn record_dir_read_error<C: jwalk::ClientState>(
+pub(crate) fn record_dir_read_error_counter<C: jwalk::ClientState>(
     entry: &jwalk::DirEntry<C>,
-    ctx: &ScanContext,
+    counter: &AtomicU64,
 ) -> bool {
     if let Some(read_err) = entry.read_children.as_ref().and_then(|rc| rc.error()) {
         if read_err.io_error().is_some_and(is_permission_denied) {
-            ctx.record_permission_denied();
+            counter.fetch_add(1, Ordering::Relaxed);
             return true;
         }
     }
     false
 }
 
+/// Records permission-denied errors attached to a `jwalk` directory entry's child read.
+pub(crate) fn record_dir_read_error<C: jwalk::ClientState>(
+    entry: &jwalk::DirEntry<C>,
+    ctx: &ScanContext,
+) -> bool {
+    record_dir_read_error_counter(entry, &ctx.permission_denied_count)
+}
+
 /// Records permission-denied errors yielded directly by a `jwalk` iterator item.
-pub(crate) fn record_iter_error(err: &jwalk::Error, ctx: &ScanContext) -> bool {
+pub(crate) fn record_iter_error_counter(err: &jwalk::Error, counter: &AtomicU64) -> bool {
     if err.io_error().is_some_and(is_permission_denied) {
-        ctx.record_permission_denied();
+        counter.fetch_add(1, Ordering::Relaxed);
         return true;
     }
     false
+}
+
+/// Records permission-denied errors yielded directly by a `jwalk` iterator item.
+pub(crate) fn record_iter_error(err: &jwalk::Error, ctx: &ScanContext) -> bool {
+    record_iter_error_counter(err, &ctx.permission_denied_count)
 }
 
 /// Extracts whole seconds since the Unix epoch from `meta.modified()` when available.
@@ -88,6 +107,24 @@ pub(crate) fn modified_epoch_s(meta: &Metadata) -> Option<u64> {
 /// Returns `true` for Finder metadata files (`.DS_Store`, `.localized`) skipped by rules.
 pub(crate) fn is_metadata_filename(name: &str) -> bool {
     name == ".DS_Store" || name == ".localized"
+}
+
+const PROTECTED_BUNDLE_SUFFIXES: &[&str] = &[
+    ".app",
+    ".photoslibrary",
+    ".musiclibrary",
+    ".tvlibrary",
+    ".fcpbundle",
+    ".xcodeproj",
+    ".xcworkspace",
+];
+
+/// Returns `true` for macOS app, media library, and Xcode project bundle extensions
+/// skipped during flat file traversal.
+pub(crate) fn is_protected_bundle(name: &str) -> bool {
+    PROTECTED_BUNDLE_SUFFIXES
+        .iter()
+        .any(|suffix| name.ends_with(suffix))
 }
 
 /// Returns `true` when `name` refers to MacSweep itself so rules never self-delete caches.

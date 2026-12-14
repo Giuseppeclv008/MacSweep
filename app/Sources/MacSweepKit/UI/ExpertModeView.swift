@@ -40,7 +40,7 @@ struct ExpertModeView<Banners: View, Content: View>: View {
         }
     }
 
-    /// Invisible buttons providing ⌘1–⌘4.
+    /// Invisible buttons providing ⌘1–⌘5.
     private var sectionShortcuts: some View {
         ForEach(Array(MainWindowTab.allCases.enumerated()), id: \.element) { index, tab in
             Button(tab.title) {

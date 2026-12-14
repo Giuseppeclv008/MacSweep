@@ -49,13 +49,18 @@ MacSweep combines a real-time hardware & network system monitor overlay with a p
 - **Simple Mode & Expert Mode (`SettingsSheetView.swift`, `AppSettingsStore.swift`):** persistent graphical toggle in Settings (gear icon in `Main Window` or `Menu Bar Overlay`) — **Modalità Semplice** (default) keeps daily cleanup clean and beginner-friendly; **Modalità Esperto** unlocks full per-item paths, dry-run preview, code signatures, SHA-256 hashes, BTM Login Items, Docker cleanup, and all-component hardware temperatures.
 - **Language: System / Italiano / English (`L10n/`, `Resources/*.lproj`, `AppSettingsStore.swift`):** choose it in Settings (gear icon in `Main Window` or `Menu Bar Overlay`); the interface switches immediately. "System" uses Italian when macOS prefers Italian, otherwise English. To add a language, add `Resources/<code>.lproj/Localizable.strings` with the same keys, add the case to `AppLanguage`, and list it in `scripts/build-app.sh`. macOS permission prompts follow the system language.
 - **Smoked Forest Graphite design (`MacSweepDesignSystem.swift`, `MacSweepButtonStyle.swift`):** dark emerald theme across `Menu Bar Overlay`, detail panels, Settings and `Main Window`, with shared buttons whose labels stay readable in every state.
-- **Expert mode sidebar (`Main Window -> Modalità Esperto`, `ExpertModeView.swift`):** `Pulizia File`, `Controllo Sicurezza`, `Temperature`, `Docker` (also ⌘1–⌘4), with the Semplice/Esperto switch and Settings at the bottom. Simple mode keeps one centered main action.
+- **Expert mode sidebar (`Main Window -> Modalità Esperto`, `ExpertModeView.swift`):** `Pulizia File`, `Duplicati`, `Controllo Sicurezza`, `Temperature`, `Docker` (also ⌘1–⌘5), with the Semplice/Esperto switch and Settings at the bottom. Simple mode keeps one centered main action.
 - **Settings layout & buttons (`SettingsSheetView.swift`, `MacSweepButtonStyle.swift`):** Settings fits both hosts (inline in `Menu Bar Overlay`, sheet in `Main Window`) with `Esci da MacSweep` / `Fine` pinned at the bottom; shared button styles keep labels readable, including when disabled.
 - **Adaptive polling (`app/Sources/MacSweepKit/State/TelemetryStore.swift`):** lightweight telemetry when closed; full device + volume polling every 2s when the popover is open.
 - **CPU-only temperature & Apple Silicon thermals:** aggregate CPU usage (`user` / `system`) and **CPU-only die/core average temperature** reported via `AppleSMC` per-core sensors (e.g. live Apple M-series `Tp*`/`Te*`/`Tf*` keys and Intel `TC*` keys, with `IOHIDEventSystemClient` fallback) — visible in `Menu Bar Overlay -> CPU` card and the `CPU` detail panel (`core/crates/macsweep-telemetry/src/collectors/thermal.rs`).
 - **Memory & APFS storage:** physical RAM breakdown, memory pressure (`Normale` / `Attenzione` / `Critica`), internal disk capacity, and APFS purgeable space.
 - **Battery, Wi-Fi & Peripherals:** charge/health/cycle/wattage, live Rx/Tx throughput, RSSI/Tx rate, built-in `/usr/bin/networkQuality` speed test (`Menu Bar Overlay -> Wi-Fi / Network -> Test di velocità`), Bluetooth HID battery levels, external USB speeds, and one-click external volume eject.
 - **Opt-in Wi-Fi SSID (zero unexpected Location popups):** displays `SSID nascosto` until the user explicitly clicks **Mostra nome Wi-Fi**.
+
+### Duplicate File Scanner (`Main Window -> Modalità Esperto -> Duplicati`)
+- **Location:** `Main Window -> Modalità Esperto -> Duplicati` (`app/Sources/MacSweepKit/UI/DuplicateScannerView.swift`, `app/Sources/MacSweepKit/State/DuplicateScanStore.swift`, `app/Sources/MacSweepKit/Bridge/RustBridge.swift`, `core/crates/macsweep-scanner/src/duplicates.rs`, `core/crates/macsweep-ffi/src/duplicate_registry.rs`, `core/crates/macsweep-safety/src/guard.rs`).
+- **3-Stage Content Verification:** groups candidate files across selectable user folders (`Downloads`, `Desktop`, `Documents`, `Movies`, `Pictures`, `Music`) by byte size, then parallel head+tail partial SHA-256 (`4 KiB` + `4 KiB`), then streaming full SHA-256 while skipping symlinks, macOS bundles, metadata files, and hardlinks pointing to the same inode.
+- **Elimination Advice & Safe Cleanup:** recommends one original copy to **Keep** and marks redundant copies to **Remove** with localized rationale (copy name pattern, Downloads copy, newer copy, preferred folder, cleaner filename, oldest original), warns if all copies in a group are selected, and moves selected copies to macOS Trash behind Touch ID / macOS password (`LAContext`) + `MacOsSafetyGuard` + JSONL audit logging.
 
 ### Hardware Component Temperatures (`Main Window -> Modalità Esperto -> Temperature`)
 - **Location:** `Main Window -> Modalità Esperto -> Temperature` (`app/Sources/MacSweepKit/UI/ThermalSensorsView.swift`, `MainWindowView.swift`, `core/crates/macsweep-telemetry/src/collectors/thermal.rs`, `core/crates/macsweep-domain/src/models.rs`).
@@ -93,7 +98,7 @@ MacSweep combines a real-time hardware & network system monitor overlay with a p
 
 ## Architecture
 
-MacSweep follows **Clean Architecture** and **SOLID** boundaries. `macsweep-domain` has zero OS or I/O dependencies (`serde` / `serde_json` only), all adapter crates depend strictly inward on `macsweep-domain`, and `macsweep-ffi` wires the composition root exposed via a 13-function C ABI.
+MacSweep follows **Clean Architecture** and **SOLID** boundaries. `macsweep-domain` has zero OS or I/O dependencies (`serde` / `serde_json` only), all adapter crates depend strictly inward on `macsweep-domain`, and `macsweep-ffi` wires the composition root exposed via a 17-function C ABI.
 
 ```mermaid
 flowchart LR
@@ -118,7 +123,7 @@ flowchart LR
 | :--- | :--- | :--- |
 | Domain | `core/crates/macsweep-domain` | Pure entities, DTOs, port traits, and use cases (`SmartScan`, `Clean`, `Telemetry`) |
 | Safety | `core/crates/macsweep-safety` | Component-by-component symlink containment, allow/deny policies, JSONL audit sink |
-| Scanner | `core/crates/macsweep-scanner` | Parallel junk discovery (`rayon` + `jwalk`) and priority deduplication |
+| Scanner | `core/crates/macsweep-scanner` | Parallel junk discovery (`rayon` + `jwalk`), priority deduplication, and 3-stage SHA-256 duplicate file scanner |
 | Security | `core/crates/macsweep-security` | Launch plist parser, quarantine check, Apple code signing, IOC SHA-256 matcher, `sfltool dumpbtm`, hybrid `Ed25519 + ML-DSA-65` release signing (`macsweep-release-sign`) |
 | Cleaner | `core/crates/macsweep-cleaner` | `NSFileManager` Trash backend (`trash`), guarded permanent Trash deletion, `launchctl bootout` |
 | Telemetry | `core/crates/macsweep-telemetry` | Darwin CPU/RAM, IOKit thermals/USB/battery, `statvfs`, `getifaddrs` network/volumes |

@@ -1209,3 +1209,150 @@
 
 /* Tooltip of the button that reopens the hidden sidebar */
 "main.sidebar.show" = "Mostra la barra laterale";
+
+/* Tab: duplicate files scanner */
+"tab.duplicates" = "Duplicati";
+
+/* Duplicate scanner not configured */
+"main.duplicates.unavailable.title" = "Ricerca Duplicati non configurata";
+
+/* Developer message about DuplicateScanStore */
+"main.duplicates.unavailable.body" = "Inizializza DuplicateScanStore per analizzare i file duplicati locali.";
+
+/* Category: duplicate files */
+"category.duplicateFiles.title" = "File Duplicati";
+
+/* Copies of identical files sharing the same SHA-256 content */
+"category.duplicateFiles.subtitle" = "Copie identiche di file con lo stesso contenuto SHA-256";
+
+/* Authentication cancelled, no file removed */
+"error.authCancelled" = "Autenticazione annullata. Nessun file è stato spostato nel Cestino.";
+
+/* Touch ID prompt: authorize moving selected duplicates to Trash */
+"duplicates.auth.reason" = "Autorizza lo spostamento nel Cestino dei file duplicati selezionati.";
+
+/* Picker label: minimum file size */
+"duplicates.minSize.label" = "Dimensione minima";
+
+/* Minimum size preset: 100 KB */
+"duplicates.minSize.kb100" = "100 KB";
+
+/* Minimum size preset: 1 MB */
+"duplicates.minSize.mb1" = "1 MB";
+
+/* Minimum size preset: 10 MB */
+"duplicates.minSize.mb10" = "10 MB";
+
+/* Top bar headline before scanning for duplicates */
+"duplicates.top.ready" = "Scansione File Duplicati";
+
+/* Top bar subtitle explaining duplicate detection */
+"duplicates.top.subtitle" = "Confronto SHA-256 a 3 fasi nelle cartelle personali (spostamento sicuro nel Cestino)";
+
+/* Duplicate scan summary: N groups and reclaimable size */
+"duplicates.summary" = "%1$@ gruppi duplicati • %2$@ recuperabili";
+
+/* Button: start duplicate scan */
+"duplicates.scan" = "Scansiona Duplicati";
+
+/* Label before folder filter chips */
+"duplicates.folders.label" = "Cartelle:";
+
+/* User folder: Downloads */
+"duplicates.folder.downloads" = "Download";
+
+/* User folder: Desktop */
+"duplicates.folder.desktop" = "Scrivania";
+
+/* User folder: Documents */
+"duplicates.folder.documents" = "Documenti";
+
+/* User folder: Movies */
+"duplicates.folder.movies" = "Filmati";
+
+/* User folder: Pictures */
+"duplicates.folder.pictures" = "Immagini";
+
+/* User folder: Music */
+"duplicates.folder.music" = "Musica";
+
+/* Notice: N paths skipped due to missing permissions */
+"duplicates.banner.permissionDenied" = "%@ percorsi protetti ignorati per permessi insufficienti.";
+
+/* Warning: user selected all copies in N duplicate groups */
+"duplicates.banner.allSelected" = "Attenzione: hai selezionato tutte le copie in %@ gruppi. Verifica di non voler conservare almeno un originale.";
+
+/* Empty state title before scanning */
+"duplicates.empty.idle.title" = "Trova file duplicati identici";
+
+/* Empty state description explaining safe SHA-256 comparison and Trash removal */
+"duplicates.empty.idle.body" = "Seleziona le cartelle e la soglia minima per individuare copie byte-identiche. I file selezionati vengono spostati nel Cestino.";
+
+/* CTA button in idle empty state */
+"duplicates.empty.scanCta" = "Cerca Duplicati";
+
+/* Live counter of scanned files during duplicate scan */
+"duplicates.scanning.files" = "%@ file analizzati";
+
+/* Empty state title when no duplicates exist */
+"duplicates.empty.none.title" = "Nessun duplicato trovato";
+
+/* Empty state body when no duplicates exist */
+"duplicates.empty.none.body" = "Non sono stati trovati gruppi di file duplicati nelle cartelle selezionate.";
+
+/* Pill showing number of identical copies in a group */
+"duplicates.group.copies" = "%@ copie";
+
+/* Warning badge on a group card when every copy is selected */
+"duplicates.group.allSelectedBadge" = "Tutte selezionate";
+
+/* Group header reclaimable bytes */
+"duplicates.group.reclaimable" = "Recuperabili: %@";
+
+/* Badge advising to keep this file */
+"duplicates.badge.keep" = "Conserva";
+
+/* Badge advising to remove this duplicate copy */
+"duplicates.badge.remove" = "Elimina";
+
+/* Footer button: select recommended duplicate copies */
+"duplicates.footer.selectRecommended" = "Seleziona consigliati";
+
+/* Footer button: deselect all duplicate copies */
+"duplicates.footer.deselectAll" = "Deseleziona tutto";
+
+/* Footer summary: selected count and total size */
+"duplicates.footer.selected" = "Selezionati: %1$@ file (%2$@)";
+
+/* Footer primary button: move selected copies to Trash */
+"duplicates.footer.moveToTrash" = "Sposta nel Cestino";
+
+/* Recommendation reason: oldest original copy */
+"duplicates.reason.oldestOriginal" = "Originale più vecchio";
+
+/* Recommendation reason: stored in preferred folder */
+"duplicates.reason.preferredFolder" = "Cartella preferita";
+
+/* Recommendation reason: cleaner filename */
+"duplicates.reason.cleanerFilename" = "Nome file più pulito";
+
+/* Recommendation reason: newer duplicate copy */
+"duplicates.reason.newerCopy" = "Copia più recente";
+
+/* Recommendation reason: filename matches copy pattern */
+"duplicates.reason.copyNamePattern" = "Nome tipo copia";
+
+/* Recommendation reason: stored in Downloads */
+"duplicates.reason.downloadsCopy" = "Copia in Download";
+
+/* Duplicate scan phase: starting */
+"duplicates.phase.starting" = "Avvio scansione duplicati...";
+
+/* Duplicate scan phase: collecting size candidates */
+"duplicates.phase.collecting" = "Raccolta file e confronto dimensioni...";
+
+/* Duplicate scan phase: partial SHA-256 check */
+"duplicates.phase.partialHash" = "Verifica impronta parziale (head + tail)...";
+
+/* Duplicate scan phase: full SHA-256 hashing */
+"duplicates.phase.fullHash" = "Calcolo SHA-256 completo...";
