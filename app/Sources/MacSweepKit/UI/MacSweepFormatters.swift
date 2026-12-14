@@ -112,6 +112,8 @@ enum MacSweepFormatters {
             return L10n.tr("junk.largeOld.title")
         case .userTrash:
             return L10n.tr("junk.userTrash.title")
+        case .duplicateFiles:
+            return L10n.tr("category.duplicateFiles.title")
         }
     }
 
@@ -130,6 +132,8 @@ enum MacSweepFormatters {
             return L10n.tr("junk.largeOld.subtitle")
         case .userTrash:
             return L10n.tr("junk.userTrash.subtitle")
+        case .duplicateFiles:
+            return L10n.tr("category.duplicateFiles.subtitle")
         }
     }
 
@@ -148,6 +152,8 @@ enum MacSweepFormatters {
             return "doc.badge.clock"
         case .userTrash:
             return "trash"
+        case .duplicateFiles:
+            return "doc.on.doc"
         }
     }
 
@@ -224,6 +230,67 @@ enum MacSweepFormatters {
             return L10n.tr("scan.auditing", "\(subject)")
         }
         return trimmed
+    }
+
+    /// Returns the localized rationale label for a `DuplicateReasonCode`.
+    static func duplicateReasonLabel(_ reason: DuplicateReasonCode) -> String {
+        switch reason {
+        case .oldestOriginal:
+            return L10n.tr("duplicates.reason.oldestOriginal")
+        case .preferredFolder:
+            return L10n.tr("duplicates.reason.preferredFolder")
+        case .cleanerFilename:
+            return L10n.tr("duplicates.reason.cleanerFilename")
+        case .newerCopy:
+            return L10n.tr("duplicates.reason.newerCopy")
+        case .copyNamePattern:
+            return L10n.tr("duplicates.reason.copyNamePattern")
+        case .downloadsCopy:
+            return L10n.tr("duplicates.reason.downloadsCopy")
+        }
+    }
+
+    /// Translates raw Rust duplicate scan phase identifiers into localized status strings.
+    static func duplicatePhaseLabel(_ phase: String) -> String {
+        let trimmed = phase.trimmingCharacters(in: .whitespacesAndNewlines)
+        switch trimmed {
+        case "", "Starting":
+            return L10n.tr("duplicates.phase.starting")
+        case "Collecting":
+            return L10n.tr("duplicates.phase.collecting")
+        case "PartialHash":
+            return L10n.tr("duplicates.phase.partialHash")
+        case "FullHash":
+            return L10n.tr("duplicates.phase.fullHash")
+        case "Completed":
+            return L10n.tr("scan.completed")
+        case "Cancelled":
+            return L10n.tr("scan.cancelled")
+        case "Failed":
+            return L10n.tr("scan.failed")
+        default:
+            return trimmed
+        }
+    }
+
+    /// Returns the localized display name for an allowed duplicate scan root folder.
+    static func duplicateFolderLabel(_ root: String) -> String {
+        switch root {
+        case "Downloads":
+            return L10n.tr("duplicates.folder.downloads")
+        case "Desktop":
+            return L10n.tr("duplicates.folder.desktop")
+        case "Documents":
+            return L10n.tr("duplicates.folder.documents")
+        case "Movies":
+            return L10n.tr("duplicates.folder.movies")
+        case "Pictures":
+            return L10n.tr("duplicates.folder.pictures")
+        case "Music":
+            return L10n.tr("duplicates.folder.music")
+        default:
+            return root
+        }
     }
 
     /// Computes active + wired + compressed memory capped at total physical RAM.

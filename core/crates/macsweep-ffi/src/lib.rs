@@ -1,6 +1,7 @@
 //! C-ABI Composition Root exposing MacSweep core use cases to Swift via `macsweep_core.h`.
 
 pub mod composition;
+pub mod duplicate_registry;
 pub mod fda;
 pub mod scan_registry;
 
@@ -11,12 +12,13 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::Path;
 
 use macsweep_domain::models::{
-    CleanError, CleanReport, CleanRequest, DisableAgentReport, ErrorCode, FfiResponse,
-    ReleaseSignatureVerification, ScanOptions, ScanPollResponse, SecurityFinding,
-    TelemetrySnapshot,
+    CleanError, CleanReport, CleanRequest, DisableAgentReport, DuplicateScanOptions,
+    DuplicateScanPollResponse, ErrorCode, FfiResponse, ReleaseSignatureVerification, ScanOptions,
+    ScanPollResponse, SecurityFinding, TelemetrySnapshot,
 };
 use serde::{Deserialize, Serialize};
 
+use crate::duplicate_registry::global_duplicate_scan_registry;
 use crate::scan_registry::global_scan_registry;
 
 /// Initializes logger and global configuration overrides.
@@ -131,6 +133,78 @@ pub extern "C" fn macsweep_smart_scan_cancel(scan_id: u64) -> i32 {
 pub extern "C" fn macsweep_smart_scan_drop(scan_id: u64) {
     let _ = catch_unwind(AssertUnwindSafe(|| {
         global_scan_registry().drop_scan(scan_id);
+    }));
+}
+
+/// Starts an asynchronous duplicate file scan on a background thread.
+///
+/// `options_json` may be `NULL` for defaults.
+/// Returns a monotonic `scan_id > 0` on success, or `0` on invalid UTF-8, invalid JSON, or spawn failure.
+///
+/// # Safety
+///
+/// If `options_json` is non-null, it must point to a valid NUL-terminated C string.
+#[no_mangle]
+pub unsafe extern "C" fn macsweep_duplicate_scan_start(options_json: *const c_char) -> u64 {
+    let res = catch_unwind(AssertUnwindSafe(|| {
+        let opt_str = if options_json.is_null() {
+            None
+        } else {
+            let Ok(s) = CStr::from_ptr(options_json).to_str() else {
+                return 0;
+            };
+            Some(s)
+        };
+
+        let Ok(options) = DuplicateScanOptions::from_json_opt(opt_str) else {
+            return 0;
+        };
+
+        global_duplicate_scan_registry().start(options).unwrap_or(0)
+    }));
+
+    res.unwrap_or(0)
+}
+
+/// Polls progress or final results for a duplicate file `scan_id`.
+///
+/// Caller MUST free the returned non-NULL string via [`macsweep_free_string`].
+#[no_mangle]
+pub extern "C" fn macsweep_duplicate_scan_poll(scan_id: u64) -> *mut c_char {
+    let res = catch_unwind(AssertUnwindSafe(|| {
+        match global_duplicate_scan_registry().poll(scan_id) {
+            Some(poll) => into_c_json(&FfiResponse::ok(poll)),
+            None => into_c_json(&FfiResponse::<DuplicateScanPollResponse>::err(
+                ErrorCode::UnknownScanId,
+                format!("unknown scan_id {scan_id}"),
+            )),
+        }
+    }));
+
+    res.unwrap_or_else(panic_response::<DuplicateScanPollResponse>)
+}
+
+/// Signals cancellation for an active duplicate file `scan_id`.
+///
+/// Returns `0` if `scan_id` exists, or `-1` if unknown.
+#[no_mangle]
+pub extern "C" fn macsweep_duplicate_scan_cancel(scan_id: u64) -> i32 {
+    let res = catch_unwind(AssertUnwindSafe(|| {
+        if global_duplicate_scan_registry().cancel(scan_id) {
+            0
+        } else {
+            -1
+        }
+    }));
+
+    res.unwrap_or(-1)
+}
+
+/// Releases resources held for a finished or cancelled duplicate file `scan_id`. Safe no-op if unknown.
+#[no_mangle]
+pub extern "C" fn macsweep_duplicate_scan_drop(scan_id: u64) {
+    let _ = catch_unwind(AssertUnwindSafe(|| {
+        global_duplicate_scan_registry().drop_scan(scan_id);
     }));
 }
 

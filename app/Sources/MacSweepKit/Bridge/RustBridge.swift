@@ -8,6 +8,7 @@ public enum RustBridgeError: Error, Sendable, Equatable, LocalizedError {
     case ffi(FfiError)
     case missingData(function: String)
     case scanStartFailed
+    case duplicateScanStartFailed
     case initFailed(code: Int32)
 
     public var errorDescription: String? {
@@ -22,6 +23,8 @@ public enum RustBridgeError: Error, Sendable, Equatable, LocalizedError {
             return "\(function) succeeded without returning a payload."
         case .scanStartFailed:
             return "Failed to start Smart Scan."
+        case .duplicateScanStartFailed:
+            return "Failed to start Duplicate Scan."
         case .initFailed(let code):
             return "macsweep_init failed with status code \(code)."
         }
@@ -92,6 +95,48 @@ public struct RustBridge: CoreEngineClient, Sendable {
     public func smartScanDrop(scanId: UInt64) async {
         await Task.detached(priority: .userInitiated) {
             macsweep_smart_scan_drop(scanId)
+        }.value
+    }
+
+    /// Encodes optional duplicate scan settings, starts a Rust duplicate worker, and returns its scan ID.
+    public func duplicateScanStart(options: DuplicateScanOptions? = nil) async throws -> UInt64 {
+        try await Task.detached(priority: .userInitiated) {
+            let scanId: UInt64
+            if let options {
+                let data = try JSONEncoder().encode(options)
+                guard let json = String(data: data, encoding: .utf8) else {
+                    throw RustBridgeError.invalidInput(message: "Failed to encode DuplicateScanOptions as UTF-8.")
+                }
+                scanId = json.withCString { macsweep_duplicate_scan_start($0) }
+            } else {
+                scanId = macsweep_duplicate_scan_start(nil)
+            }
+            guard scanId > 0 else {
+                throw RustBridgeError.duplicateScanStartFailed
+            }
+            return scanId
+        }.value
+    }
+
+    /// Polls progress and duplicate groups for `scanId` from the Rust registry.
+    public func duplicateScanPoll(scanId: UInt64) async throws -> DuplicateScanPollResponse {
+        try await Task.detached(priority: .userInitiated) {
+            let ptr = macsweep_duplicate_scan_poll(scanId)
+            return try Self.decodeAndFree(ptr, function: "macsweep_duplicate_scan_poll")
+        }.value
+    }
+
+    /// Signals cancellation for an active Rust duplicate scan ID.
+    public func duplicateScanCancel(scanId: UInt64) async -> Bool {
+        await Task.detached(priority: .userInitiated) {
+            macsweep_duplicate_scan_cancel(scanId) == 0
+        }.value
+    }
+
+    /// Drops Rust-side duplicate scan state associated with `scanId`.
+    public func duplicateScanDrop(scanId: UInt64) async {
+        await Task.detached(priority: .userInitiated) {
+            macsweep_duplicate_scan_drop(scanId)
         }.value
     }
 
