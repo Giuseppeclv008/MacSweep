@@ -79,6 +79,38 @@ struct UIViewTests {
         )
         #expect(MacSweepFormatters.usedMemoryBytes(clampedMem) == 8_000_000_000)
         #expect(MacSweepFormatters.usedFraction(used: 100, total: 0) == 0)
+        #expect(MacSweepFormatters.memoryPressurePercent(clampedMem) == 100)
+        #expect(MacSweepFormatters.appMemoryBytes(clampedMem) == UInt64.max)
+
+        let kernelPressureMem = MemoryMetrics(
+            totalBytes: 16_000_000_000,
+            availableBytes: 4_000_000_000,
+            activeBytes: 9_000_000_000,
+            wiredBytes: 2_000_000_000,
+            compressedBytes: 1_000_000_000,
+            swapUsedBytes: 0,
+            swapTotalBytes: 2_000_000_000,
+            pressure: .normal,
+            pressurePct: 48,
+            appBytes: 5_000_000_000,
+            cachedFilesBytes: 3_500_000_000
+        )
+        #expect(MacSweepFormatters.memoryPressurePercent(kernelPressureMem) == 48)
+        #expect(MacSweepFormatters.appMemoryBytes(kernelPressureMem) == 5_000_000_000)
+        #expect(MacSweepFormatters.usedMemoryBytes(kernelPressureMem) == 8_000_000_000)
+
+        L10n.$languageOverride.withValue("it") {
+            #expect(MacSweepFormatters.uptimeDuration(45) == "< 1m")
+            #expect(MacSweepFormatters.uptimeDuration(2_700) == "45m")
+            #expect(MacSweepFormatters.uptimeDuration(5_400) == "1h 30m")
+            #expect(MacSweepFormatters.uptimeDuration(2 * 86_400 + 14 * 3_600 + 32 * 60) == "2g 14h 32m")
+        }
+        L10n.$languageOverride.withValue("en") {
+            #expect(MacSweepFormatters.uptimeDuration(45) == "< 1m")
+            #expect(MacSweepFormatters.uptimeDuration(2_700) == "45m")
+            #expect(MacSweepFormatters.uptimeDuration(5_400) == "1h 30m")
+            #expect(MacSweepFormatters.uptimeDuration(2 * 86_400 + 14 * 3_600 + 32 * 60) == "2d 14h 32m")
+        }
     }
 
     @Test("MenuBarPopoverView and MainWindowView construct cleanly with stores")
