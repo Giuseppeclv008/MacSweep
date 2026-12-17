@@ -182,26 +182,30 @@ public struct TelemetrySnapshot: Codable, Sendable, Equatable {
     }
 }
 
-/// Aggregate CPU utilization and Apple Silicon thermal sensor reading.
+/// Aggregate CPU utilization, system uptime, and Apple Silicon thermal sensor reading.
 public struct CpuMetrics: Codable, Sendable, Equatable {
     public let totalPct: Double
     public let userPct: Double
     public let systemPct: Double
     public let temperatureC: Double?
     public let tempSensorCount: UInt32
+    public let uptimeSeconds: UInt64
 
+    /// Creates CPU telemetry metrics with optional thermal sensor reading and system uptime.
     public init(
         totalPct: Double,
         userPct: Double,
         systemPct: Double,
         temperatureC: Double?,
-        tempSensorCount: UInt32
+        tempSensorCount: UInt32,
+        uptimeSeconds: UInt64 = 0
     ) {
         self.totalPct = totalPct
         self.userPct = userPct
         self.systemPct = systemPct
         self.temperatureC = temperatureC
         self.tempSensorCount = tempSensorCount
+        self.uptimeSeconds = uptimeSeconds
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -210,6 +214,18 @@ public struct CpuMetrics: Codable, Sendable, Equatable {
         case systemPct = "system_pct"
         case temperatureC = "temperature_c"
         case tempSensorCount = "temp_sensor_count"
+        case uptimeSeconds = "uptime_seconds"
+    }
+
+    /// Decodes CPU metrics while defaulting `uptimeSeconds` to `0` for older JSON payloads.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.totalPct = try container.decode(Double.self, forKey: .totalPct)
+        self.userPct = try container.decode(Double.self, forKey: .userPct)
+        self.systemPct = try container.decode(Double.self, forKey: .systemPct)
+        self.temperatureC = try container.decodeIfPresent(Double.self, forKey: .temperatureC)
+        self.tempSensorCount = try container.decode(UInt32.self, forKey: .tempSensorCount)
+        self.uptimeSeconds = try container.decodeIfPresent(UInt64.self, forKey: .uptimeSeconds) ?? 0
     }
 }
 
@@ -230,7 +246,11 @@ public struct MemoryMetrics: Codable, Sendable, Equatable {
     public let swapUsedBytes: UInt64
     public let swapTotalBytes: UInt64
     public let pressure: MemoryPressure
+    public let pressurePct: UInt8?
+    public let appBytes: UInt64
+    public let cachedFilesBytes: UInt64
 
+    /// Creates memory telemetry metrics with optional kernel pressure percentage and Activity Monitor breakdown.
     public init(
         totalBytes: UInt64,
         availableBytes: UInt64,
@@ -239,7 +259,10 @@ public struct MemoryMetrics: Codable, Sendable, Equatable {
         compressedBytes: UInt64,
         swapUsedBytes: UInt64,
         swapTotalBytes: UInt64,
-        pressure: MemoryPressure
+        pressure: MemoryPressure,
+        pressurePct: UInt8? = nil,
+        appBytes: UInt64 = 0,
+        cachedFilesBytes: UInt64 = 0
     ) {
         self.totalBytes = totalBytes
         self.availableBytes = availableBytes
@@ -249,6 +272,9 @@ public struct MemoryMetrics: Codable, Sendable, Equatable {
         self.swapUsedBytes = swapUsedBytes
         self.swapTotalBytes = swapTotalBytes
         self.pressure = pressure
+        self.pressurePct = pressurePct
+        self.appBytes = appBytes
+        self.cachedFilesBytes = cachedFilesBytes
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -260,6 +286,25 @@ public struct MemoryMetrics: Codable, Sendable, Equatable {
         case swapUsedBytes = "swap_used_bytes"
         case swapTotalBytes = "swap_total_bytes"
         case pressure
+        case pressurePct = "pressure_pct"
+        case appBytes = "app_bytes"
+        case cachedFilesBytes = "cached_files_bytes"
+    }
+
+    /// Decodes memory metrics while defaulting new kernel-pressure and app-memory fields when omitted.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.totalBytes = try container.decode(UInt64.self, forKey: .totalBytes)
+        self.availableBytes = try container.decode(UInt64.self, forKey: .availableBytes)
+        self.activeBytes = try container.decode(UInt64.self, forKey: .activeBytes)
+        self.wiredBytes = try container.decode(UInt64.self, forKey: .wiredBytes)
+        self.compressedBytes = try container.decode(UInt64.self, forKey: .compressedBytes)
+        self.swapUsedBytes = try container.decode(UInt64.self, forKey: .swapUsedBytes)
+        self.swapTotalBytes = try container.decode(UInt64.self, forKey: .swapTotalBytes)
+        self.pressure = try container.decode(MemoryPressure.self, forKey: .pressure)
+        self.pressurePct = try container.decodeIfPresent(UInt8.self, forKey: .pressurePct)
+        self.appBytes = try container.decodeIfPresent(UInt64.self, forKey: .appBytes) ?? 0
+        self.cachedFilesBytes = try container.decodeIfPresent(UInt64.self, forKey: .cachedFilesBytes) ?? 0
     }
 }
 
@@ -515,6 +560,7 @@ public enum JunkCategory: String, Codable, Sendable, Equatable, Hashable, CaseIt
     case appLeftovers = "AppLeftovers"
     case largeAndOldFiles = "LargeAndOldFiles"
     case userTrash = "UserTrash"
+    case duplicateFiles = "DuplicateFiles"
 }
 
 /// Junk items grouped under a single category.
@@ -1023,5 +1069,165 @@ public struct NetworkSuitabilityItem: Sendable, Equatable, Identifiable {
             NetworkSuitabilityItem(id: "audio-calls", label: L10n.tr("workload.audioCalls"), isSuitable: dl >= 1),
             NetworkSuitabilityItem(id: "messaging", label: L10n.tr("workload.messaging"), isSuitable: dl >= 0.5),
         ]
+    }
+}
+
+/// User-configurable options for an on-demand duplicate file scan.
+public struct DuplicateScanOptions: Codable, Sendable, Equatable {
+    public var minFileBytes: UInt64?
+    public var roots: [String]?
+    public var maxGroups: Int?
+
+    /// Creates duplicate scan options.
+    public init(minFileBytes: UInt64? = nil, roots: [String]? = nil, maxGroups: Int? = nil) {
+        self.minFileBytes = minFileBytes
+        self.roots = roots
+        self.maxGroups = maxGroups
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case minFileBytes = "min_file_bytes"
+        case roots
+        case maxGroups = "max_groups"
+    }
+}
+
+/// Recommendation advising whether to preserve or remove a duplicate file copy.
+public enum DuplicateRecommendation: String, Codable, Sendable, Equatable {
+    case keep = "Keep"
+    case remove = "Remove"
+}
+
+/// Machine-readable rationale behind a `DuplicateRecommendation` for UI localization.
+public enum DuplicateReasonCode: String, Codable, Sendable, Equatable, CaseIterable {
+    case oldestOriginal = "OldestOriginal"
+    case preferredFolder = "PreferredFolder"
+    case cleanerFilename = "CleanerFilename"
+    case newerCopy = "NewerCopy"
+    case copyNamePattern = "CopyNamePattern"
+    case downloadsCopy = "DownloadsCopy"
+}
+
+/// Single file participating in a content-identical `DuplicateGroup`.
+public struct DuplicateFileEntry: Codable, Sendable, Equatable, Hashable, Identifiable {
+    public let id: String
+    public let path: String
+    public let displayName: String
+    public let parentFolder: String
+    public let sizeBytes: UInt64
+    public let modifiedEpochS: UInt64?
+    public let recommendation: DuplicateRecommendation
+    public let reasonCode: DuplicateReasonCode
+
+    /// Creates a duplicate file entry model.
+    public init(
+        id: String,
+        path: String,
+        displayName: String,
+        parentFolder: String,
+        sizeBytes: UInt64,
+        modifiedEpochS: UInt64?,
+        recommendation: DuplicateRecommendation,
+        reasonCode: DuplicateReasonCode
+    ) {
+        self.id = id
+        self.path = path
+        self.displayName = displayName
+        self.parentFolder = parentFolder
+        self.sizeBytes = sizeBytes
+        self.modifiedEpochS = modifiedEpochS
+        self.recommendation = recommendation
+        self.reasonCode = reasonCode
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case path
+        case displayName = "display_name"
+        case parentFolder = "parent_folder"
+        case sizeBytes = "size_bytes"
+        case modifiedEpochS = "modified_epoch_s"
+        case recommendation
+        case reasonCode = "reason_code"
+    }
+}
+
+/// Set of two or more distinct files sharing identical SHA-256 content.
+public struct DuplicateGroup: Codable, Sendable, Equatable, Identifiable {
+    public let id: String
+    public let sha256: String
+    public let fileSizeBytes: UInt64
+    public let reclaimableBytes: UInt64
+    public let files: [DuplicateFileEntry]
+
+    /// Creates a duplicate group model.
+    public init(
+        id: String,
+        sha256: String,
+        fileSizeBytes: UInt64,
+        reclaimableBytes: UInt64,
+        files: [DuplicateFileEntry]
+    ) {
+        self.id = id
+        self.sha256 = sha256
+        self.fileSizeBytes = fileSizeBytes
+        self.reclaimableBytes = reclaimableBytes
+        self.files = files
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case sha256
+        case fileSizeBytes = "file_size_bytes"
+        case reclaimableBytes = "reclaimable_bytes"
+        case files
+    }
+}
+
+/// Response returned when polling an asynchronous duplicate file scan job.
+public struct DuplicateScanPollResponse: Codable, Sendable, Equatable {
+    public let scanId: UInt64
+    public let status: ScanStatus
+    public let phase: String
+    public let filesScanned: UInt64
+    public let groupsFound: UInt64
+    public let reclaimableBytes: UInt64
+    public let permissionDeniedCount: UInt64
+    public let groups: [DuplicateGroup]
+    public let warnings: [String]
+
+    /// Creates a duplicate scan poll response model.
+    public init(
+        scanId: UInt64,
+        status: ScanStatus,
+        phase: String,
+        filesScanned: UInt64,
+        groupsFound: UInt64,
+        reclaimableBytes: UInt64,
+        permissionDeniedCount: UInt64,
+        groups: [DuplicateGroup],
+        warnings: [String]
+    ) {
+        self.scanId = scanId
+        self.status = status
+        self.phase = phase
+        self.filesScanned = filesScanned
+        self.groupsFound = groupsFound
+        self.reclaimableBytes = reclaimableBytes
+        self.permissionDeniedCount = permissionDeniedCount
+        self.groups = groups
+        self.warnings = warnings
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case scanId = "scan_id"
+        case status
+        case phase
+        case filesScanned = "files_scanned"
+        case groupsFound = "groups_found"
+        case reclaimableBytes = "reclaimable_bytes"
+        case permissionDeniedCount = "permission_denied_count"
+        case groups
+        case warnings
     }
 }

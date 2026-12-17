@@ -731,3 +731,32 @@ fn test_clean_execute_keeps_mutation_status_when_audit_log_fails() {
     assert_eq!(report.failed_count, 0);
     assert_eq!(report.results[0].status, CleanItemStatus::Succeeded);
 }
+
+#[test]
+fn test_legacy_cpu_and_memory_metrics_json_backward_compatibility() {
+    let legacy_cpu = r#"{
+        "total_pct": 12.5,
+        "user_pct": 8.0,
+        "system_pct": 4.5,
+        "temperature_c": 51.0,
+        "temp_sensor_count": 4
+    }"#;
+    let cpu: CpuMetrics = serde_json::from_str(legacy_cpu).expect("legacy cpu json should parse");
+    assert_eq!(cpu.uptime_seconds, 0);
+
+    let legacy_mem = r#"{
+        "total_bytes": 17179869184,
+        "available_bytes": 4294967296,
+        "active_bytes": 6442450944,
+        "wired_bytes": 2147483648,
+        "compressed_bytes": 1073741824,
+        "swap_used_bytes": 0,
+        "swap_total_bytes": 2147483648,
+        "pressure": "Normal"
+    }"#;
+    let mem: MemoryMetrics =
+        serde_json::from_str(legacy_mem).expect("legacy mem json should parse");
+    assert_eq!(mem.pressure_pct, None);
+    assert_eq!(mem.app_bytes, 0);
+    assert_eq!(mem.cached_files_bytes, 0);
+}

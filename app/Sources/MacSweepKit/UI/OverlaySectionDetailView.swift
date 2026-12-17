@@ -249,21 +249,19 @@ struct OverlaySectionDetailView: View {
         let memory = telemetryStore.metrics?.snapshot.memory
         let total = memory?.totalBytes ?? 0
         let available = memory?.availableBytes ?? 0
-        let active = memory?.activeBytes ?? 0
+        let hasAppBreakdown = (memory?.appBytes ?? 0) > 0
+        let appOrActive = memory.map { MacSweepFormatters.appMemoryBytes($0) } ?? 0
         let wired = memory?.wiredBytes ?? 0
         let compressed = memory?.compressedBytes ?? 0
+        let cachedFiles = memory?.cachedFilesBytes ?? 0
         let swapUsed = memory?.swapUsedBytes ?? 0
 
-        let activeFrac = total > 0 ? Double(active) / Double(total) : 0
+        let appFrac = total > 0 ? Double(appOrActive) / Double(total) : 0
         let wiredFrac = total > 0 ? Double(wired) / Double(total) : 0
         let compressedFrac = total > 0 ? Double(compressed) / Double(total) : 0
 
-        let pressurePct: Int? = memory.flatMap { mem in
-            guard mem.totalBytes > 0 else { return nil }
-            let pct = Int(
-                ((Double(MacSweepFormatters.usedMemoryBytes(mem)) / Double(mem.totalBytes)) * 100.0).rounded())
-            return min(100, max(0, pct))
-        }
+        let pressurePct = memory.flatMap { MacSweepFormatters.memoryPressurePercent($0) }
+        let isPressureHigh = (memory?.pressure != nil && memory?.pressure != .normal) || ((pressurePct ?? 0) >= 75)
         let pressureColor: Color = {
             switch memory?.pressure {
             case .warning: return MacSweepPalette.amberWarning
@@ -280,7 +278,7 @@ struct OverlaySectionDetailView: View {
             HStack(spacing: 16) {
                 SegmentedDonutChart(
                     segments: [
-                        DonutSegment(value: activeFrac, color: activeColor),
+                        DonutSegment(value: appFrac, color: activeColor),
                         DonutSegment(value: wiredFrac, color: wiredColor),
                         DonutSegment(value: compressedFrac, color: compressedColor),
                     ],
@@ -303,16 +301,22 @@ struct OverlaySectionDetailView: View {
                     .padding(.horizontal, 14)
                 }
 
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 8) {
                     legendRow(
-                        color: activeColor, label: L10n.tr("detail.memory.active"),
-                        value: MacSweepFormatters.memoryBytes(active))
+                        color: activeColor,
+                        label: hasAppBreakdown ? L10n.tr("detail.memory.app") : L10n.tr("detail.memory.active"),
+                        value: MacSweepFormatters.memoryBytes(appOrActive))
                     legendRow(
                         color: wiredColor, label: L10n.tr("detail.memory.wired"),
                         value: MacSweepFormatters.memoryBytes(wired))
                     legendRow(
                         color: compressedColor, label: L10n.tr("detail.memory.compressed"),
                         value: MacSweepFormatters.memoryBytes(compressed))
+                    if cachedFiles > 0 {
+                        legendRow(
+                            color: .white.opacity(0.40), label: L10n.tr("detail.memory.cachedFiles"),
+                            value: MacSweepFormatters.memoryBytes(cachedFiles))
+                    }
                 }
             }
 
@@ -322,7 +326,7 @@ struct OverlaySectionDetailView: View {
                     title: L10n.tr("detail.memory.pressure"),
                     valueText: pressurePct.map { "\($0)%" } ?? "—",
                     valueColor: pressureColor,
-                    description: pressurePct ?? 0 >= 75
+                    description: isPressureHigh
                         ? L10n.tr("detail.memory.pressureHigh")
                         : L10n.tr("detail.memory.pressureOk"),
                     ctaTitle: L10n.tr("detail.refresh"),
@@ -492,6 +496,27 @@ struct OverlaySectionDetailView: View {
                     legendRow(
                         color: .white.opacity(0.35), label: L10n.tr("detail.cpu.idle"),
                         value: MacSweepFormatters.percent(idlePct, decimals: 1))
+                }
+            }
+
+            DetailGlassCard {
+                HStack(spacing: 8) {
+                    Image(systemName: "clock")
+                        .font(.caption)
+                        .foregroundStyle(.white.opacity(0.82))
+                    Text(L10n.tr("detail.cpu.uptime"))
+                        .font(.caption)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(.white)
+                    Spacer()
+                    let uptimeText =
+                        cpu.flatMap { $0.uptimeSeconds > 0 ? MacSweepFormatters.uptimeDuration($0.uptimeSeconds) : nil }
+                        ?? L10n.tr("common.notAvailable")
+                    Text(uptimeText)
+                        .font(.caption)
+                        .fontWeight(.bold)
+                        .foregroundStyle(MacSweepPalette.mintGood)
+                        .monospacedDigit()
                 }
             }
 

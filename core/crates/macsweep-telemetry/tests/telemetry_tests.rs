@@ -27,7 +27,13 @@ fn test_memory_and_storage_return_positive_totals() {
     assert!(snap.memory.active_bytes <= snap.memory.total_bytes);
     assert!(snap.memory.wired_bytes <= snap.memory.total_bytes);
     assert!(snap.memory.compressed_bytes <= snap.memory.total_bytes);
+    assert!(snap.memory.app_bytes <= snap.memory.total_bytes);
+    assert!(snap.memory.cached_files_bytes <= snap.memory.total_bytes);
+    if let Some(pct) = snap.memory.pressure_pct {
+        assert!(pct <= 100);
+    }
     assert!(snap.memory.swap_used_bytes <= snap.memory.swap_total_bytes);
+    assert!(snap.cpu.uptime_seconds > 0);
 
     assert!(snap.storage.total_bytes > 0);
     assert!(snap.storage.free_bytes <= snap.storage.total_bytes);

@@ -1,11 +1,21 @@
-//! Mach `host_processor_info` aggregate CPU utilization collector.
+//! Mach `host_processor_info` aggregate CPU utilization and system uptime collector.
 
 use std::sync::Mutex;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use macsweep_domain::models::TelemetrySnapshot;
 use macsweep_domain::ports::TelemetryCollector;
 
 use super::cf::{mach_task_self_port, MachHostPort};
+use super::memory::sysctl_read;
+
+const CPU_EMA_ALPHA: f32 = 0.45;
+
+#[derive(Debug, Default, Clone, Copy)]
+struct CpuSamplerState {
+    prev_ticks: Option<[u64; 4]>,
+    smoothed: Option<(f32, f32, f32)>,
+}
 
 struct ProcessorInfoGuard {
     ptr: libc::processor_info_array_t,
@@ -31,10 +41,10 @@ impl Drop for ProcessorInfoGuard {
     }
 }
 
-/// Collects aggregate user/system/total CPU utilization via Mach `host_processor_info`.
+/// Collects aggregate user/system/total CPU utilization and system uptime.
 #[derive(Debug, Default)]
 pub struct MachCpuCollector {
-    prev_ticks: Mutex<Option<[u64; 4]>>,
+    state: Mutex<CpuSamplerState>,
 }
 
 impl MachCpuCollector {
@@ -55,18 +65,25 @@ impl TelemetryCollector for MachCpuCollector {
         true
     }
 
-    /// Samples Mach CPU ticks and computes delta percentages relative to the prior snapshot.
+    /// Samples system uptime and Mach CPU ticks, applying lightweight EMA smoothing relative to the prior snapshot.
     fn collect(&self, out: &mut TelemetrySnapshot) {
+        out.cpu.uptime_seconds = read_system_uptime_seconds();
+
         let Some(curr) = read_cpu_ticks() else {
             return;
         };
 
-        let mut guard = self.prev_ticks.lock().unwrap_or_else(|e| e.into_inner());
-        let (total_pct, user_pct, system_pct) = match *guard {
-            Some(prev) => compute_cpu_delta(prev, curr),
+        let mut guard = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        let (total_pct, user_pct, system_pct) = match guard.prev_ticks {
+            Some(prev) => {
+                let raw = compute_cpu_delta(prev, curr);
+                let smoothed = smooth_cpu_sample(guard.smoothed, raw, CPU_EMA_ALPHA);
+                guard.smoothed = Some(smoothed);
+                smoothed
+            }
             None => (0.0, 0.0, 0.0),
         };
-        *guard = Some(curr);
+        guard.prev_ticks = Some(curr);
 
         out.cpu.total_pct = total_pct;
         out.cpu.user_pct = user_pct;
@@ -154,9 +171,68 @@ pub(crate) fn compute_cpu_delta(prev: [u64; 4], curr: [u64; 4]) -> (f32, f32, f3
     (total_pct, user_pct, system_pct)
 }
 
+/// Applies exponential moving-average smoothing to user and system CPU percentages, keeping total consistent.
+pub(crate) fn smooth_cpu_sample(
+    prev: Option<(f32, f32, f32)>,
+    raw: (f32, f32, f32),
+    alpha: f32,
+) -> (f32, f32, f32) {
+    let raw_user = if raw.1.is_finite() {
+        raw.1.clamp(0.0, 100.0)
+    } else {
+        0.0
+    };
+    let raw_sys = if raw.2.is_finite() {
+        raw.2.clamp(0.0, 100.0)
+    } else {
+        0.0
+    };
+
+    match prev {
+        Some((_, prev_user, prev_sys)) => {
+            let a = if alpha.is_finite() {
+                alpha.clamp(0.0, 1.0)
+            } else {
+                CPU_EMA_ALPHA
+            };
+            let user = (a * raw_user + (1.0 - a) * prev_user).clamp(0.0, 100.0);
+            let system = (a * raw_sys + (1.0 - a) * prev_sys).clamp(0.0, 100.0);
+            let total = (user + system).clamp(0.0, 100.0);
+            (total, user, system)
+        }
+        None => {
+            let total = (raw_user + raw_sys).clamp(0.0, 100.0);
+            (total, raw_user, raw_sys)
+        }
+    }
+}
+
+/// Computes elapsed system uptime in seconds from a kernel boot epoch and current UNIX epoch seconds.
+pub(crate) fn compute_uptime_seconds(boot_epoch_secs: i64, now_epoch_secs: u64) -> u64 {
+    if boot_epoch_secs <= 0 {
+        return 0;
+    }
+    now_epoch_secs.saturating_sub(boot_epoch_secs as u64)
+}
+
+/// Reads macOS `kern.boottime` via sysctl and returns elapsed system uptime in seconds.
+fn read_system_uptime_seconds() -> u64 {
+    let Some(boot_tv) = sysctl_read::<libc::timeval>(c"kern.boottime") else {
+        return 0;
+    };
+    let now_secs = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    compute_uptime_seconds(boot_tv.tv_sec, now_secs)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{accumulate_cpu_ticks, compute_cpu_delta};
+    use super::{
+        accumulate_cpu_ticks, compute_cpu_delta, compute_uptime_seconds, smooth_cpu_sample,
+        CPU_EMA_ALPHA,
+    };
 
     #[test]
     fn accumulates_ticks_above_i32_max_without_sign_extension() {
@@ -200,5 +276,31 @@ mod tests {
         assert!((user - 30.0).abs() < 0.01);
         assert!((system - 20.0).abs() < 0.01);
         assert!((total - 50.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn smooths_cpu_spikes_and_keeps_components_bounded() {
+        let first = smooth_cpu_sample(None, (30.0, 20.0, 10.0), CPU_EMA_ALPHA);
+        assert!((first.0 - 30.0).abs() < 0.001);
+        assert!((first.1 - 20.0).abs() < 0.001);
+        assert!((first.2 - 10.0).abs() < 0.001);
+
+        let spike = smooth_cpu_sample(Some(first), (90.0, 70.0, 20.0), 0.5);
+        assert!((spike.1 - 45.0).abs() < 0.001);
+        assert!((spike.2 - 15.0).abs() < 0.001);
+        assert!((spike.0 - 60.0).abs() < 0.001);
+
+        let clamped = smooth_cpu_sample(Some((80.0, 60.0, 20.0)), (150.0, 120.0, 90.0), 1.0);
+        assert_eq!(clamped.1, 100.0);
+        assert_eq!(clamped.2, 90.0);
+        assert_eq!(clamped.0, 100.0);
+    }
+
+    #[test]
+    fn computes_uptime_seconds_safely() {
+        assert_eq!(compute_uptime_seconds(1_700_000_000, 1_700_003_600), 3_600);
+        assert_eq!(compute_uptime_seconds(1_700_005_000, 1_700_003_600), 0);
+        assert_eq!(compute_uptime_seconds(-5, 1_700_003_600), 0);
+        assert_eq!(compute_uptime_seconds(0, 1_700_003_600), 0);
     }
 }

@@ -9,6 +9,7 @@ private typealias ViewState = SwiftUI.State
 /// Primary segmented tab in `MainWindowView`.
 public enum MainWindowTab: String, CaseIterable, Identifiable, Sendable {
     case junk
+    case duplicates
     case security
     case temperatures
     case docker
@@ -19,6 +20,8 @@ public enum MainWindowTab: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .junk:
             return L10n.tr("tab.junk")
+        case .duplicates:
+            return L10n.tr("tab.duplicates")
         case .security:
             return L10n.tr("tab.security")
         case .temperatures:
@@ -32,6 +35,8 @@ public enum MainWindowTab: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .junk:
             return "sparkles"
+        case .duplicates:
+            return "doc.on.doc"
         case .security:
             return "checkmark.shield"
         case .temperatures:
@@ -50,6 +55,7 @@ public struct MainWindowView: View {
     private let settingsStore: AppSettingsStore
     private let telemetryStore: TelemetryStore?
     private let dockerStore: DockerCleanupStore?
+    private let duplicateStore: DuplicateScanStore?
     private let updateStore: AppUpdateStore?
     private let onWindowAppear: @MainActor @Sendable () -> Void
     private let onWindowDisappear: @MainActor @Sendable () -> Void
@@ -70,6 +76,7 @@ public struct MainWindowView: View {
         settingsStore: AppSettingsStore = AppSettingsStore(),
         telemetryStore: TelemetryStore? = nil,
         dockerStore: DockerCleanupStore? = nil,
+        duplicateStore: DuplicateScanStore? = nil,
         updateStore: AppUpdateStore? = nil,
         initialTab: MainWindowTab = .junk,
         onWindowAppear: @escaping @MainActor @Sendable () -> Void = {
@@ -88,6 +95,7 @@ public struct MainWindowView: View {
         self.settingsStore = settingsStore
         self.telemetryStore = telemetryStore
         self.dockerStore = dockerStore
+        self.duplicateStore = duplicateStore
         self.updateStore = updateStore
         self._selectedTab = ViewState(initialValue: initialTab)
         self.onWindowAppear = onWindowAppear
@@ -263,6 +271,16 @@ public struct MainWindowView: View {
             switch selectedTab {
             case .junk:
                 junkTabContent
+            case .duplicates:
+                if let duplicateStore {
+                    DuplicateScannerView(store: duplicateStore, workspaceActions: workspaceActions)
+                } else {
+                    ContentUnavailableView(
+                        L10n.tr("main.duplicates.unavailable.title"),
+                        systemImage: "doc.on.doc",
+                        description: Text(L10n.tr("main.duplicates.unavailable.body"))
+                    )
+                }
             case .security:
                 securityTabContent
             case .temperatures:
@@ -823,6 +841,11 @@ public struct MainWindowView: View {
             return L10n.tr(
                 "main.junk.totals", "\(smartScanStore.junkGroups.reduce(0) { $0 + $1.items.count })",
                 "\(MacSweepFormatters.fileBytes(smartScanStore.bytesFound))")
+        case .duplicates:
+            guard let duplicateStore, !duplicateStore.groups.isEmpty else { return nil }
+            return L10n.tr(
+                "duplicates.summary", "\(duplicateStore.groups.count)",
+                "\(MacSweepFormatters.fileBytes(duplicateStore.totalReclaimableBytes))")
         case .security:
             guard !smartScanStore.securityFindings.isEmpty else { return nil }
             return L10n.tr("main.security.totals", "\(smartScanStore.securityFindings.count)")
@@ -843,6 +866,9 @@ public struct MainWindowView: View {
         switch tab {
         case .junk:
             let count = smartScanStore.junkGroups.reduce(0) { $0 + $1.items.count }
+            return count > 0 ? "\(tab.title) (\(count))" : tab.title
+        case .duplicates:
+            let count = duplicateStore?.groups.count ?? 0
             return count > 0 ? "\(tab.title) (\(count))" : tab.title
         case .security:
             let count = smartScanStore.securityFindings.count

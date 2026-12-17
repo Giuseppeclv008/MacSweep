@@ -670,6 +670,177 @@ struct BridgeAndNativeTests {
         #expect(MacOSBatteryExtraInfoProvider.parseBatteryTemperatureC(0) == nil)
         #expect(MacOSBatteryExtraInfoProvider.parseBatteryTemperatureC(nil) == nil)
     }
+
+    @Test("ProcessMonitor extracts outermost .app bundle paths and aggregates helpers plus accessory apps")
+    func testProcessTreeAndHelperAggregation() {
+        #expect(
+            MacOSProcessMonitorProvider.enclosingAppBundlePath(
+                for:
+                    "/Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper (Renderer).app/Contents/MacOS/Code Helper (Renderer)"
+            ) == "/Applications/Visual Studio Code.app"
+        )
+        #expect(
+            MacOSProcessMonitorProvider.enclosingAppBundlePath(
+                for: "/Applications/Safari.app/Contents/MacOS/Safari"
+            ) == "/Applications/Safari.app"
+        )
+        #expect(MacOSProcessMonitorProvider.enclosingAppBundlePath(for: "/usr/sbin/syslogd") == nil)
+        #expect(MacOSProcessMonitorProvider.enclosingAppBundlePath(for: "") == nil)
+
+        let t0 = Date(timeIntervalSince1970: 1_765_000_000)
+        let t1 = t0.addingTimeInterval(2.0)
+
+        let workspaceApps: [MacOSProcessMonitorProvider.WorkspaceAppRecord] = [
+            .init(
+                pid: 100,
+                name: "Code",
+                bundleIdentifier: "com.microsoft.VSCode",
+                bundlePath: "/Applications/Visual Studio Code.app",
+                activationPolicy: .regular
+            ),
+            .init(
+                pid: 200,
+                name: "MacSweep",
+                bundleIdentifier: "com.macsweep.app",
+                bundlePath: "/Applications/MacSweep.app",
+                activationPolicy: .accessory
+            ),
+            .init(
+                pid: 300,
+                name: "Finder",
+                bundleIdentifier: "com.apple.finder",
+                bundlePath: "/System/Library/CoreServices/Finder.app",
+                activationPolicy: .regular
+            ),
+            .init(
+                pid: 400,
+                name: "BackgroundDaemon",
+                bundleIdentifier: "com.example.bg",
+                bundlePath: nil,
+                activationPolicy: .prohibited
+            ),
+        ]
+
+        let processes: [MacOSProcessMonitorProvider.ProcessSnapshot] = [
+            // Main VS Code process
+            .init(
+                pid: 100,
+                ppid: 1,
+                executablePath: "/Applications/Visual Studio Code.app/Contents/MacOS/Electron",
+                memoryBytes: 500_000_000,
+                cpuNs: 2_000_000_000
+            ),
+            // Nested helper matched via enclosing .app bundle path
+            .init(
+                pid: 101,
+                ppid: 100,
+                executablePath:
+                    "/Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper (Renderer).app/Contents/MacOS/Code Helper (Renderer)",
+                memoryBytes: 3_500_000_000,
+                cpuNs: 4_000_000_000
+            ),
+            // Spawned language-server child matched via ppid chain -> 101 -> 100
+            .init(
+                pid: 102,
+                ppid: 101,
+                executablePath: "/usr/local/bin/rust-analyzer",
+                memoryBytes: 1_000_000_000,
+                cpuNs: 1_000_000_000
+            ),
+            // Self menu-bar accessory app
+            .init(
+                pid: 200,
+                ppid: 1,
+                executablePath: "/Applications/MacSweep.app/Contents/MacOS/MacSweep",
+                memoryBytes: 120_000_000,
+                cpuNs: 500_000_000
+            ),
+            // Finder
+            .init(
+                pid: 300,
+                ppid: 1,
+                executablePath: "/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder",
+                memoryBytes: 250_000_000,
+                cpuNs: 200_000_000
+            ),
+            // Prohibited or cyclic orphan processes should be safely ignored without infinite looping
+            .init(
+                pid: 500,
+                ppid: 501,
+                executablePath: "/usr/sbin/orphan-a",
+                memoryBytes: 50_000_000,
+                cpuNs: 100_000_000
+            ),
+            .init(
+                pid: 501,
+                ppid: 500,
+                executablePath: "/usr/sbin/orphan-b",
+                memoryBytes: 50_000_000,
+                cpuNs: 100_000_000
+            ),
+        ]
+
+        let previousSamples: [Int32: MacOSProcessMonitorProvider.ProcessCpuSample] = [
+            100: .init(cpuNs: 1_600_000_000, sampledAt: t0),  // +0.4s / 2s = 20%
+            101: .init(cpuNs: 3_000_000_000, sampledAt: t0),  // +1.0s / 2s = 50%
+            102: .init(cpuNs: 400_000_000, sampledAt: t0),  // +0.6s / 2s = 30%
+            200: .init(cpuNs: 300_000_000, sampledAt: t0),  // +0.2s / 2s = 10%
+        ]
+
+        let aggregated = MacOSProcessMonitorProvider.aggregateRunningApps(
+            workspaceApps: workspaceApps,
+            processes: processes,
+            previousSamples: previousSamples,
+            now: t1,
+            selfPid: 200,
+            maxPercent: 800
+        )
+
+        #expect(aggregated.apps.count == 3)
+        let byPid = Dictionary(uniqueKeysWithValues: aggregated.apps.map { ($0.pid, $0) })
+
+        let vscode = byPid[100]
+        #expect(vscode?.memoryBytes == 5_000_000_000)
+        #expect(abs((vscode?.cpuPercent ?? 0) - 100.0) < 0.01)
+        #expect(vscode?.canTerminate == true)
+
+        let macsweep = byPid[200]
+        #expect(macsweep?.memoryBytes == 120_000_000)
+        #expect(abs((macsweep?.cpuPercent ?? 0) - 10.0) < 0.01)
+        #expect(macsweep?.canTerminate == false)
+
+        let finder = byPid[300]
+        #expect(finder?.canTerminate == false)
+        #expect(aggregated.nextSamples.count == processes.count)
+    }
+
+    @Test("CpuMetrics and MemoryMetrics decode legacy JSON payloads with backward-compatible defaults")
+    func testCpuAndMemoryMetricsBackwardCompatibilityDecoding() throws {
+        let legacyCpu = Data(
+            #"{"total_pct":15.0,"user_pct":10.0,"system_pct":5.0,"temperature_c":48.0,"temp_sensor_count":8}"#.utf8
+        )
+        let decodedCpu = try JSONDecoder().decode(CpuMetrics.self, from: legacyCpu)
+        #expect(decodedCpu.uptimeSeconds == 0)
+
+        let legacyMemory = Data(
+            """
+            {
+              "total_bytes": 17179869184,
+              "available_bytes": 4294967296,
+              "active_bytes": 6442450944,
+              "wired_bytes": 2147483648,
+              "compressed_bytes": 1073741824,
+              "swap_used_bytes": 0,
+              "swap_total_bytes": 2147483648,
+              "pressure": "Normal"
+            }
+            """.utf8
+        )
+        let decodedMem = try JSONDecoder().decode(MemoryMetrics.self, from: legacyMemory)
+        #expect(decodedMem.pressurePct == nil)
+        #expect(decodedMem.appBytes == 0)
+        #expect(decodedMem.cachedFilesBytes == 0)
+    }
 }
 
 actor SharedFfiTestEnvironment {
