@@ -604,6 +604,36 @@
 /* Disclosure: details of unprocessed items (count) */
 "clean.failedDetails" = "Dettagli elementi non elaborati (%@)";
 
+/* Disclosure button listing selected items before cleanup; argument is item count */
+"clean.preview.disclosure" = "Mostra elementi selezionati (%@)";
+
+/* Badge: item will be moved safely to macOS Trash */
+"clean.destination.trash" = "Cestino";
+
+/* Badge: item in Trash will be permanently deleted */
+"clean.destination.permanent" = "Eliminazione definitiva";
+
+/* Live cleanup progress counts; arguments are processed count, total count, and bytes freed so far */
+"clean.progress.counts" = "%1$@ / %2$@ elementi • %3$@ liberati finora";
+
+/* Active category and item currently being cleaned; arguments are category title and item name */
+"clean.progress.activeItem" = "%1$@: %2$@";
+
+/* Disclosure title listing all processed cleanup items after completion; argument is item count */
+"clean.breakdown.title" = "Dettaglio elementi elaborati (%@)";
+
+/* Cleanup result status: moved safely to macOS Trash */
+"clean.breakdown.movedToTrash" = "Spostato nel Cestino";
+
+/* Cleanup result status: permanently deleted from User Trash */
+"clean.breakdown.deletedPermanently" = "Eliminato definitivamente";
+
+/* Cleanup result status label: rejected by safety guard */
+"clean.breakdown.rejected" = "Rifiutato";
+
+/* Cleanup result status label: failed during filesystem operation */
+"clean.breakdown.failed" = "Errore";
+
 /* Startup item disabled; argument is file name */
 "main.disable.done" = "Elemento disabilitato: %@";
 

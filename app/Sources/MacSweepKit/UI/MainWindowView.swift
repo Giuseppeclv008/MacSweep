@@ -353,18 +353,24 @@ public struct MainWindowView: View {
 
     private var simpleProgressCard: some View {
         VStack(spacing: 16) {
-            ProgressView()
-                .controlSize(.large)
+            if smartScanStore.phase == .cleaning {
+                Image(systemName: "sparkles")
+                    .font(.system(size: 30))
+                    .foregroundStyle(MacSweepPalette.accent)
 
-            Text(
-                smartScanStore.phase == .cleaning
-                    ? L10n.tr("simple.progress.cleaning")
-                    : L10n.tr("simple.progress.scanning")
-            )
-            .font(.title3)
-            .fontWeight(.semibold)
+                Text(L10n.tr("simple.progress.cleaning"))
+                    .font(.title3)
+                    .fontWeight(.semibold)
 
-            if smartScanStore.phase == .scanning {
+                CleanProgressDetailView(progress: smartScanStore.cleanProgress, compact: false)
+            } else {
+                ProgressView()
+                    .controlSize(.large)
+
+                Text(L10n.tr("simple.progress.scanning"))
+                    .font(.title3)
+                    .fontWeight(.semibold)
+
                 Text(
                     L10n.tr(
                         "simple.progress.counts", "\(smartScanStore.itemsScanned)",
@@ -383,7 +389,7 @@ public struct MainWindowView: View {
             }
         }
         .padding(28)
-        .frame(maxWidth: 460)
+        .frame(maxWidth: 480)
         .background(
             RoundedRectangle(cornerRadius: 18, style: .continuous)
                 .fill(MacSweepPalette.cardFill)
@@ -440,6 +446,23 @@ public struct MainWindowView: View {
             }
             .frame(maxWidth: 740)
 
+            if selectedCount > 0 {
+                PreCleanPreviewDisclosure(
+                    groups: smartScanStore.selectedJunkGroups,
+                    selectedCount: selectedCount
+                )
+                .padding(14)
+                .frame(maxWidth: 740)
+                .background(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(MacSweepPalette.cardFill)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(MacSweepPalette.cardStroke, lineWidth: 1)
+                )
+            }
+
             HStack(spacing: 14) {
                 Button {
                     if smartScanStore.hasSelectedUserTrash {
@@ -478,8 +501,9 @@ public struct MainWindowView: View {
     }
 
     private var simpleSummaryCard: some View {
-        let freed = smartScanStore.cleanReport?.bytesFreed ?? 0
-        let count = smartScanStore.cleanReport?.succeededCount ?? 0
+        let report = smartScanStore.cleanReport
+        let freed = report?.bytesFreed ?? 0
+        let count = report?.succeededCount ?? 0
 
         return VStack(spacing: 16) {
             Image(systemName: "checkmark.circle.fill")
@@ -494,6 +518,10 @@ public struct MainWindowView: View {
                 .font(.callout)
                 .foregroundStyle(.secondary)
 
+            if let report, !report.results.isEmpty {
+                CleanResultsBreakdownDisclosure(results: report.results)
+            }
+
             HStack(spacing: 12) {
                 Button(L10n.tr("simple.summary.newScan")) {
                     Task { @MainActor in
@@ -507,9 +535,19 @@ public struct MainWindowView: View {
                 }
                 .buttonStyle(MacSweepButtonStyle(.secondary))
             }
+
+            if let logPath = report?.logPath, !logPath.isEmpty {
+                Button {
+                    openLogFile(logPath)
+                } label: {
+                    Label(L10n.tr("clean.openLog"), systemImage: "doc.text.magnifyingglass")
+                }
+                .buttonStyle(.link)
+                .font(.caption)
+            }
         }
         .padding(28)
-        .frame(maxWidth: 500)
+        .frame(maxWidth: 560)
         .background(
             RoundedRectangle(cornerRadius: 18, style: .continuous)
                 .fill(MacSweepPalette.cardFill)
@@ -659,7 +697,7 @@ public struct MainWindowView: View {
             ProgressView()
                 .controlSize(.small)
 
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(
                     smartScanStore.phase == .cleaning
                         ? L10n.tr("main.progress.cleaning")
@@ -668,7 +706,9 @@ public struct MainWindowView: View {
                 .font(.subheadline)
                 .fontWeight(.medium)
 
-                if smartScanStore.phase == .scanning {
+                if smartScanStore.phase == .cleaning {
+                    CleanProgressDetailView(progress: smartScanStore.cleanProgress, compact: true)
+                } else if smartScanStore.phase == .scanning {
                     Text(
                         L10n.tr(
                             "main.progress.counts", "\(smartScanStore.itemsScanned)",
@@ -696,11 +736,9 @@ public struct MainWindowView: View {
         .background(.quaternary.opacity(0.45))
     }
 
-    /// Summarizes freed disk space, item counts, and log link after a cleanup run.
+    /// Summarizes freed disk space, item counts, per-item breakdown, and log link after a cleanup run.
     private func summaryBanner(_ report: CleanReport) -> some View {
-        let failedResults = report.results.filter { $0.status == .failed || $0.status == .rejected }
-
-        return VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 12) {
                 Image(systemName: report.failedCount == 0 ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                     .foregroundStyle(report.failedCount == 0 ? .green : .orange)
@@ -731,11 +769,8 @@ public struct MainWindowView: View {
                 }
             }
 
-            if !failedResults.isEmpty {
-                failedResultsDisclosure(
-                    title: L10n.tr("clean.failedDetails", "\(failedResults.count)"),
-                    results: failedResults
-                )
+            if !report.results.isEmpty {
+                CleanResultsBreakdownDisclosure(results: report.results)
             }
         }
         .padding(.horizontal, 18)

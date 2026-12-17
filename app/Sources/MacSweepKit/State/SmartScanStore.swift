@@ -11,6 +11,39 @@ public enum SmartScanPhase: String, Sendable, Equatable {
     case error
 }
 
+/// Real-time progress snapshot tracked during per-item safe cleanup.
+public struct CleanProgress: Sendable, Equatable {
+    public let totalItems: Int
+    public let processedItems: Int
+    public let bytesFreedSoFar: UInt64
+    public let currentCategory: JunkCategory?
+    public let currentItemName: String?
+    public let currentItemPath: String?
+
+    /// Creates a cleanup progress snapshot.
+    public init(
+        totalItems: Int,
+        processedItems: Int,
+        bytesFreedSoFar: UInt64,
+        currentCategory: JunkCategory? = nil,
+        currentItemName: String? = nil,
+        currentItemPath: String? = nil
+    ) {
+        self.totalItems = totalItems
+        self.processedItems = processedItems
+        self.bytesFreedSoFar = bytesFreedSoFar
+        self.currentCategory = currentCategory
+        self.currentItemName = currentItemName
+        self.currentItemPath = currentItemPath
+    }
+
+    /// Clamped completion ratio in `[0, 1]`.
+    public var fractionCompleted: Double {
+        guard totalItems > 0 else { return 0 }
+        return min(1.0, max(0.0, Double(processedItems) / Double(totalItems)))
+    }
+}
+
 /// Coordinates Smart Scan polling, FDA status checks, item selection, dry-run previews,
 /// Touch ID/password-gated mutations, and on-demand Login Items inspection.
 @MainActor
@@ -29,6 +62,7 @@ public final class SmartScanStore {
     public private(set) var warnings: [String] = []
     public private(set) var dryRunReport: CleanReport?
     public private(set) var cleanReport: CleanReport?
+    public private(set) var cleanProgress: CleanProgress?
     public private(set) var lastDisableReport: DisableAgentReport?
     public private(set) var errorMessage: String?
     public private(set) var isScanningLoginItems: Bool = false
@@ -63,6 +97,15 @@ public final class SmartScanStore {
                 guard selectedItemIDs.contains(item.id) else { return nil }
                 return CleanTarget(category: group.category, path: item.path)
             }
+        }
+    }
+
+    /// Category groups filtered down to items currently selected for cleanup.
+    public var selectedJunkGroups: [JunkCategoryGroup] {
+        junkGroups.compactMap { group in
+            let chosen = group.items.filter { selectedItemIDs.contains($0.id) }
+            guard !chosen.isEmpty else { return nil }
+            return JunkCategoryGroup(category: group.category, items: chosen)
         }
     }
 
@@ -188,7 +231,7 @@ public final class SmartScanStore {
         }
     }
 
-    /// Executes cleanup after enforcing permanent Trash confirmation and mandatory `LocalAuthenticator`.
+    /// Executes cleanup per selected item after enforcing permanent Trash confirmation and a single `LocalAuthenticator` check.
     public func executeClean(confirmPermanentTrash: Bool) async {
         guard phase != .scanning, phase != .cleaning, !isExecutingClean, !isAuthenticating else { return }
         if hasSelectedUserTrash && !confirmPermanentTrash {
@@ -197,7 +240,9 @@ public final class SmartScanStore {
         }
 
         let capturedGeneration = scanGeneration
-        let targets = selectedTargets
+        let selectedEntries: [(category: JunkCategory, item: JunkItem)] = selectedJunkGroups.flatMap { group in
+            group.items.map { (category: group.category, item: $0) }
+        }
         isExecutingClean = true
         isAuthenticating = true
         defer {
@@ -213,19 +258,98 @@ public final class SmartScanStore {
 
         phase = .cleaning
         errorMessage = nil
+        cleanProgress = nil
 
-        let request = CleanRequest(
-            dryRun: false,
-            confirmPermanentTrash: confirmPermanentTrash,
-            targets: targets
-        )
+        if selectedEntries.isEmpty {
+            let emptyRequest = CleanRequest(
+                dryRun: false,
+                confirmPermanentTrash: confirmPermanentTrash,
+                targets: []
+            )
+            do {
+                let report = try await engine.cleanExecute(request: emptyRequest)
+                cleanReport = report
+                dryRunReport = nil
+                cleanProgress = nil
+                phase = .summary
+            } catch {
+                cleanProgress = nil
+                errorMessage = error.localizedDescription
+                phase = .error
+            }
+            return
+        }
+
+        var totalSucceeded: UInt64 = 0
+        var totalFailed: UInt64 = 0
+        var totalBytesFreed: UInt64 = 0
+        var lastLogPath = ""
+        var allResults: [CleanItemResult] = []
+        allResults.reserveCapacity(selectedEntries.count)
+
         do {
-            let report = try await engine.cleanExecute(request: request)
+            for (index, entry) in selectedEntries.enumerated() {
+                cleanProgress = CleanProgress(
+                    totalItems: selectedEntries.count,
+                    processedItems: index,
+                    bytesFreedSoFar: totalBytesFreed,
+                    currentCategory: entry.category,
+                    currentItemName: entry.item.displayName,
+                    currentItemPath: entry.item.path
+                )
+
+                let request = CleanRequest(
+                    dryRun: false,
+                    confirmPermanentTrash: confirmPermanentTrash,
+                    targets: [CleanTarget(category: entry.category, path: entry.item.path)]
+                )
+                let itemReport = try await engine.cleanExecute(request: request)
+                totalSucceeded &+= itemReport.succeededCount
+                totalFailed &+= itemReport.failedCount
+                let (sumBytes, overflow) = totalBytesFreed.addingReportingOverflow(itemReport.bytesFreed)
+                totalBytesFreed = overflow ? UInt64.max : sumBytes
+                if !itemReport.logPath.isEmpty {
+                    lastLogPath = itemReport.logPath
+                }
+                allResults.append(contentsOf: itemReport.results)
+
+                cleanProgress = CleanProgress(
+                    totalItems: selectedEntries.count,
+                    processedItems: index + 1,
+                    bytesFreedSoFar: totalBytesFreed,
+                    currentCategory: entry.category,
+                    currentItemName: entry.item.displayName,
+                    currentItemPath: entry.item.path
+                )
+            }
+
+            let report = CleanReport(
+                dryRun: false,
+                succeededCount: totalSucceeded,
+                failedCount: totalFailed,
+                bytesFreed: totalBytesFreed,
+                logPath: lastLogPath,
+                results: allResults
+            )
             cleanReport = report
             dryRunReport = nil
+            cleanProgress = nil
             removeSucceededItemsFromSelection(using: report)
             phase = .summary
         } catch {
+            if !allResults.isEmpty {
+                let partialReport = CleanReport(
+                    dryRun: false,
+                    succeededCount: totalSucceeded,
+                    failedCount: totalFailed,
+                    bytesFreed: totalBytesFreed,
+                    logPath: lastLogPath,
+                    results: allResults
+                )
+                cleanReport = partialReport
+                removeSucceededItemsFromSelection(using: partialReport)
+            }
+            cleanProgress = nil
             errorMessage = error.localizedDescription
             phase = .error
         }
@@ -292,6 +416,7 @@ public final class SmartScanStore {
         errorMessage = nil
         dryRunReport = nil
         cleanReport = nil
+        cleanProgress = nil
         lastDisableReport = nil
         junkGroups = []
         securityFindings = []
