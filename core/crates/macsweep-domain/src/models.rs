@@ -111,7 +111,7 @@ pub struct ThermalSensorReading {
     pub temperature_c: f32,
 }
 
-/// Aggregate CPU utilization and Apple Silicon thermal reading.
+/// Aggregate CPU utilization, system uptime, and Apple Silicon thermal reading.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct CpuMetrics {
     pub total_pct: f32,
@@ -119,6 +119,8 @@ pub struct CpuMetrics {
     pub system_pct: f32,
     pub temperature_c: Option<f32>,
     pub temp_sensor_count: u32,
+    #[serde(default)]
+    pub uptime_seconds: u64,
 }
 
 /// macOS virtual memory pressure state.
@@ -141,6 +143,12 @@ pub struct MemoryMetrics {
     pub swap_used_bytes: u64,
     pub swap_total_bytes: u64,
     pub pressure: MemoryPressure,
+    #[serde(default)]
+    pub pressure_pct: Option<u8>,
+    #[serde(default)]
+    pub app_bytes: u64,
+    #[serde(default)]
+    pub cached_files_bytes: u64,
 }
 
 /// Root volume capacity metrics.

@@ -79,6 +79,53 @@ struct UIViewTests {
         )
         #expect(MacSweepFormatters.usedMemoryBytes(clampedMem) == 8_000_000_000)
         #expect(MacSweepFormatters.usedFraction(used: 100, total: 0) == 0)
+        #expect(MacSweepFormatters.memoryPressurePercent(clampedMem) == 100)
+        #expect(MacSweepFormatters.appMemoryBytes(clampedMem) == UInt64.max)
+
+        let kernelPressureMem = MemoryMetrics(
+            totalBytes: 16_000_000_000,
+            availableBytes: 4_000_000_000,
+            activeBytes: 9_000_000_000,
+            wiredBytes: 2_000_000_000,
+            compressedBytes: 1_000_000_000,
+            swapUsedBytes: 0,
+            swapTotalBytes: 2_000_000_000,
+            pressure: .normal,
+            pressurePct: 48,
+            appBytes: 5_000_000_000,
+            cachedFilesBytes: 3_500_000_000
+        )
+        #expect(MacSweepFormatters.memoryPressurePercent(kernelPressureMem) == 48)
+        #expect(MacSweepFormatters.appMemoryBytes(kernelPressureMem) == 5_000_000_000)
+        #expect(MacSweepFormatters.usedMemoryBytes(kernelPressureMem) == 8_000_000_000)
+    }
+
+    @Test("MacSweepFormatters formats uptime durations in Italian and English")
+    func testUptimeDurationFormatting() {
+        let underOneMinute: UInt64 = 45
+        let minutesOnly: UInt64 = 2_700
+        let hoursAndMinutes: UInt64 = 5_400
+        let multiDaySeconds: UInt64 = 225_120  // 2d 14h 32m
+
+        let italian: [String] = L10n.$languageOverride.withValue("it") {
+            [
+                MacSweepFormatters.uptimeDuration(underOneMinute),
+                MacSweepFormatters.uptimeDuration(minutesOnly),
+                MacSweepFormatters.uptimeDuration(hoursAndMinutes),
+                MacSweepFormatters.uptimeDuration(multiDaySeconds),
+            ]
+        }
+        #expect(italian == ["< 1m", "45m", "1h 30m", "2g 14h 32m"])
+
+        let english: [String] = L10n.$languageOverride.withValue("en") {
+            [
+                MacSweepFormatters.uptimeDuration(underOneMinute),
+                MacSweepFormatters.uptimeDuration(minutesOnly),
+                MacSweepFormatters.uptimeDuration(hoursAndMinutes),
+                MacSweepFormatters.uptimeDuration(multiDaySeconds),
+            ]
+        }
+        #expect(english == ["< 1m", "45m", "1h 30m", "2d 14h 32m"])
     }
 
     @Test("MenuBarPopoverView and MainWindowView construct cleanly with stores")

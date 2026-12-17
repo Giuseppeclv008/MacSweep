@@ -294,12 +294,7 @@ public struct MenuBarPopoverView: View {
     private var memoryCard: some View {
         let memory = telemetryStore.metrics?.snapshot.memory
         let usedBytes = memory.map { MacSweepFormatters.usedMemoryBytes($0) }
-        let pressurePct: Int? = memory.flatMap { mem in
-            guard mem.totalBytes > 0 else { return nil }
-            let pct = Int(
-                ((Double(MacSweepFormatters.usedMemoryBytes(mem)) / Double(mem.totalBytes)) * 100.0).rounded())
-            return min(100, max(0, pct))
-        }
+        let pressurePct = memory.flatMap { MacSweepFormatters.memoryPressurePercent($0) }
         let pressureColor: Color = {
             guard let pressure = memory?.pressure else { return .white.opacity(0.80) }
             switch pressure {

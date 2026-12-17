@@ -827,100 +827,266 @@ private final class SpeedTestProcessBox: @unchecked Sendable {
 
 // MARK: - Process Monitor (Per-App RAM & CPU)
 
-/// Samples regular GUI apps via `NSWorkspace` + `proc_pid_rusage` and allows graceful quit.
+/// Samples GUI and menu-bar apps plus their helper/child process trees via `NSWorkspace` and `libproc`.
 public final class MacOSProcessMonitorProvider: ProcessMonitorProvider, @unchecked Sendable {
-    private struct CpuSample {
-        let cpuNs: UInt64
-        let sampledAt: Date
+    /// Activation policy classification mapped from `NSApplication.ActivationPolicy`.
+    public enum AppActivationKind: Sendable, Equatable {
+        case regular
+        case accessory
+        case prohibited
+    }
+
+    /// Running application metadata resolved from `NSWorkspace`.
+    public struct WorkspaceAppRecord: Sendable, Equatable {
+        public let pid: Int32
+        public let name: String
+        public let bundleIdentifier: String?
+        public let bundlePath: String?
+        public let activationPolicy: AppActivationKind
+
+        /// Creates a workspace application descriptor for process-tree attribution.
+        public init(
+            pid: Int32,
+            name: String,
+            bundleIdentifier: String?,
+            bundlePath: String?,
+            activationPolicy: AppActivationKind
+        ) {
+            self.pid = pid
+            self.name = name
+            self.bundleIdentifier = bundleIdentifier
+            self.bundlePath = bundlePath
+            self.activationPolicy = activationPolicy
+        }
+    }
+
+    /// Kernel snapshot for a single running process PID.
+    public struct ProcessSnapshot: Sendable, Equatable {
+        public let pid: Int32
+        public let ppid: Int32
+        public let executablePath: String?
+        public let memoryBytes: UInt64
+        public let cpuNs: UInt64
+
+        /// Creates a single-process snapshot used during per-application aggregation.
+        public init(
+            pid: Int32,
+            ppid: Int32,
+            executablePath: String?,
+            memoryBytes: UInt64,
+            cpuNs: UInt64
+        ) {
+            self.pid = pid
+            self.ppid = ppid
+            self.executablePath = executablePath
+            self.memoryBytes = memoryBytes
+            self.cpuNs = cpuNs
+        }
+    }
+
+    /// Cumulative CPU timestamp sample captured for a single PID.
+    public struct ProcessCpuSample: Sendable, Equatable {
+        public let cpuNs: UInt64
+        public let sampledAt: Date
+
+        /// Creates a cumulative CPU nanosecond sample at `sampledAt`.
+        public init(cpuNs: UInt64, sampledAt: Date) {
+            self.cpuNs = cpuNs
+            self.sampledAt = sampledAt
+        }
+    }
+
+    private struct AppAccumulator {
+        let owner: WorkspaceAppRecord
+        var memoryBytes: UInt64
+        var cpuPercent: Double
     }
 
     private let lock = NSLock()
-    private var previousSamples: [Int32: CpuSample] = [:]
+    private var previousSamples: [Int32: ProcessCpuSample] = [:]
 
     public init() {}
 
-    /// Samples active regular GUI processes via `proc_pid_rusage` to compute footprint RAM and CPU %.
+    /// Samples regular and accessory apps, aggregating helper and child process RAM and CPU per bundle.
     public func sampleRunningApps() -> [RunningAppUsage] {
         let now = Date()
         let selfPid = ProcessInfo.processInfo.processIdentifier
-        let apps = NSWorkspace.shared.runningApplications.filter {
-            $0.activationPolicy == .regular && !$0.isTerminated && $0.processIdentifier > 0
+        let workspaceApps: [WorkspaceAppRecord] = NSWorkspace.shared.runningApplications.compactMap { app in
+            guard !app.isTerminated, app.processIdentifier > 0 else { return nil }
+            let policy = Self.mapActivationPolicy(app.activationPolicy)
+            guard policy == .regular || policy == .accessory else { return nil }
+            let pid = app.processIdentifier
+            let rawName = app.localizedName?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let fallbackName = app.bundleURL?.deletingPathExtension().lastPathComponent
+            let name = (rawName?.isEmpty == false ? rawName : nil) ?? fallbackName ?? "App (\(pid))"
+            return WorkspaceAppRecord(
+                pid: pid,
+                name: name,
+                bundleIdentifier: app.bundleIdentifier,
+                bundlePath: app.bundleURL?.path,
+                activationPolicy: policy
+            )
         }
 
         let maxPercent = Double(max(1, ProcessInfo.processInfo.activeProcessorCount) * 100)
         var timebase = mach_timebase_info_data_t()
-        let timebaseStatus = mach_timebase_info(&timebase)
+        let timebaseValid = mach_timebase_info(&timebase) == KERN_SUCCESS && timebase.denom > 0
 
-        lock.lock()
-        let oldSamples = previousSamples
-        var nextSamples: [Int32: CpuSample] = [:]
-        lock.unlock()
-
-        var results: [RunningAppUsage] = []
-        results.reserveCapacity(apps.count)
-
-        for app in apps {
-            let pid = app.processIdentifier
-            var rusage = rusage_info_v4()
-            let rusageResult = withUnsafeMutablePointer(to: &rusage) { ptr -> Int32 in
-                ptr.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { rusagePtr in
-                    proc_pid_rusage(pid, RUSAGE_INFO_V4, rusagePtr)
-                }
-            }
-            guard rusageResult == 0 else { continue }
-
-            let totalTicks = rusage.ri_user_time &+ rusage.ri_system_time
-            let cpuNs: UInt64 = {
-                guard timebaseStatus == KERN_SUCCESS, timebase.denom > 0 else { return totalTicks }
-                return (totalTicks / UInt64(timebase.denom)) * UInt64(timebase.numer)
-            }()
-
-            let prev = oldSamples[pid]
-            let elapsed = prev.map { now.timeIntervalSince($0.sampledAt) } ?? 0
-            let cpuPct = Self.computeCpuPercent(
-                previousCpuNs: prev?.cpuNs,
-                currentCpuNs: cpuNs,
-                elapsedSeconds: elapsed,
-                maxPercent: maxPercent
-            )
-            nextSamples[pid] = CpuSample(cpuNs: cpuNs, sampledAt: now)
-
-            let rawName = app.localizedName?.trimmingCharacters(in: .whitespacesAndNewlines)
-            let fallbackName = app.bundleURL?.deletingPathExtension().lastPathComponent
-            let name = (rawName?.isEmpty == false ? rawName : nil) ?? fallbackName ?? "App (\(pid))"
-            let bundleId = app.bundleIdentifier
-            let canTerminate = (pid != selfPid) && (bundleId != "com.apple.finder")
-
-            results.append(
-                RunningAppUsage(
-                    pid: pid,
-                    name: name,
-                    bundleIdentifier: bundleId,
-                    memoryBytes: rusage.ri_phys_footprint,
-                    cpuPercent: cpuPct,
-                    canTerminate: canTerminate
-                )
-            )
+        let pids = Self.listAllPids()
+        let snapshots = pids.compactMap { pid in
+            Self.readProcessSnapshot(pid: pid, timebase: timebase, timebaseValid: timebaseValid)
         }
 
         lock.lock()
-        previousSamples = nextSamples
+        let oldSamples = previousSamples
         lock.unlock()
 
-        return results
+        let aggregated = Self.aggregateRunningApps(
+            workspaceApps: workspaceApps,
+            processes: snapshots,
+            previousSamples: oldSamples,
+            now: now,
+            selfPid: selfPid,
+            maxPercent: maxPercent
+        )
+
+        lock.lock()
+        previousSamples = aggregated.nextSamples
+        lock.unlock()
+
+        return aggregated.apps
     }
 
-    /// Sends a graceful terminate request to the running GUI app with `pid` (excluding Finder and self).
+    /// Sends a graceful terminate request to the running GUI or accessory app with `pid` (excluding Finder and self).
     public func terminateApp(pid: Int32) -> Bool {
         let selfPid = ProcessInfo.processInfo.processIdentifier
         guard pid > 0, pid != selfPid else { return false }
         guard let app = NSRunningApplication(processIdentifier: pid),
-            app.activationPolicy == .regular,
+            app.activationPolicy == .regular || app.activationPolicy == .accessory,
             app.bundleIdentifier != "com.apple.finder"
         else {
             return false
         }
         return app.terminate()
+    }
+
+    /// Extracts the outermost `.app` bundle path enclosing `executablePath`, if any.
+    public static func enclosingAppBundlePath(for executablePath: String) -> String? {
+        guard !executablePath.isEmpty else { return nil }
+        let standardized = URL(fileURLWithPath: executablePath).standardized.path
+        let components = (standardized as NSString).pathComponents
+        var prefix = ""
+        for component in components {
+            if component == "/" {
+                prefix = "/"
+            } else if prefix == "/" {
+                prefix = "/\(component)"
+            } else if prefix.isEmpty {
+                prefix = component
+            } else {
+                prefix = "\(prefix)/\(component)"
+            }
+
+            if component.lowercased().hasSuffix(".app") {
+                return prefix
+            }
+        }
+        return nil
+    }
+
+    /// Aggregates per-process memory and CPU deltas into owning GUI and menu-bar applications.
+    public static func aggregateRunningApps(
+        workspaceApps: [WorkspaceAppRecord],
+        processes: [ProcessSnapshot],
+        previousSamples: [Int32: ProcessCpuSample],
+        now: Date,
+        selfPid: Int32,
+        maxPercent: Double
+    ) -> (apps: [RunningAppUsage], nextSamples: [Int32: ProcessCpuSample]) {
+        let eligibleApps = workspaceApps.filter {
+            ($0.activationPolicy == .regular || $0.activationPolicy == .accessory) && $0.pid > 0
+        }
+
+        var appByPid: [Int32: WorkspaceAppRecord] = [:]
+        var appByBundlePath: [String: WorkspaceAppRecord] = [:]
+        for app in eligibleApps {
+            appByPid[app.pid] = app
+            if let rawBundlePath = app.bundlePath,
+                let bundleKey = enclosingAppBundlePath(for: rawBundlePath)
+            {
+                if let existing = appByBundlePath[bundleKey] {
+                    if Self.prefers(app, over: existing) {
+                        appByBundlePath[bundleKey] = app
+                    }
+                } else {
+                    appByBundlePath[bundleKey] = app
+                }
+            }
+        }
+
+        var procByPid: [Int32: ProcessSnapshot] = [:]
+        procByPid.reserveCapacity(processes.count)
+        for proc in processes where proc.pid > 0 {
+            procByPid[proc.pid] = proc
+        }
+
+        var nextSamples: [Int32: ProcessCpuSample] = [:]
+        nextSamples.reserveCapacity(processes.count)
+        var accumulators: [Int32: AppAccumulator] = [:]
+
+        for proc in processes where proc.pid > 0 {
+            let prev = previousSamples[proc.pid]
+            let elapsed = prev.map { now.timeIntervalSince($0.sampledAt) } ?? 0
+            let procCpuPct = Self.computeCpuPercent(
+                previousCpuNs: prev?.cpuNs,
+                currentCpuNs: proc.cpuNs,
+                elapsedSeconds: elapsed,
+                maxPercent: maxPercent
+            )
+            nextSamples[proc.pid] = ProcessCpuSample(cpuNs: proc.cpuNs, sampledAt: now)
+
+            guard
+                let owner = resolveOwner(
+                    for: proc,
+                    appByPid: appByPid,
+                    appByBundlePath: appByBundlePath,
+                    procByPid: procByPid
+                )
+            else {
+                continue
+            }
+
+            if var existing = accumulators[owner.pid] {
+                let (sum, overflow) = existing.memoryBytes.addingReportingOverflow(proc.memoryBytes)
+                existing.memoryBytes = overflow ? UInt64.max : sum
+                existing.cpuPercent += procCpuPct
+                accumulators[owner.pid] = existing
+            } else {
+                accumulators[owner.pid] = AppAccumulator(
+                    owner: owner,
+                    memoryBytes: proc.memoryBytes,
+                    cpuPercent: procCpuPct
+                )
+            }
+        }
+
+        let boundedMax = maxPercent.isFinite && maxPercent > 0 ? maxPercent : 0
+        let apps = accumulators.values
+            .map { acc in
+                let owner = acc.owner
+                let canTerminate = (owner.pid != selfPid) && (owner.bundleIdentifier != "com.apple.finder")
+                return RunningAppUsage(
+                    pid: owner.pid,
+                    name: owner.name,
+                    bundleIdentifier: owner.bundleIdentifier,
+                    memoryBytes: acc.memoryBytes,
+                    cpuPercent: min(boundedMax, max(0, acc.cpuPercent)),
+                    canTerminate: canTerminate
+                )
+            }
+            .sorted { $0.pid < $1.pid }
+
+        return (apps, nextSamples)
     }
 
     /// Computes bounded CPU percentage delta from cumulative nanosecond totals.
@@ -942,6 +1108,132 @@ public final class MacOSProcessMonitorProvider: ProcessMonitorProvider, @uncheck
         let deltaNs = Double(currentCpuNs - previousCpuNs)
         let rawPct = (deltaNs / (elapsedSeconds * 1_000_000_000.0)) * 100.0
         return min(maxPercent, max(0, rawPct))
+    }
+
+    /// Maps `NSApplication.ActivationPolicy` to `AppActivationKind`.
+    private static func mapActivationPolicy(_ policy: NSApplication.ActivationPolicy) -> AppActivationKind {
+        switch policy {
+        case .regular:
+            return .regular
+        case .accessory:
+            return .accessory
+        case .prohibited:
+            return .prohibited
+        @unknown default:
+            return .prohibited
+        }
+    }
+
+    /// Chooses the preferred owner when multiple running applications share the same bundle path.
+    private static func prefers(_ candidate: WorkspaceAppRecord, over current: WorkspaceAppRecord) -> Bool {
+        if candidate.activationPolicy != current.activationPolicy {
+            return candidate.activationPolicy == .regular
+        }
+        return candidate.pid < current.pid
+    }
+
+    /// Resolves the owning workspace application for `proc` via PID, bundle path, or `ppid` ancestry walk.
+    private static func resolveOwner(
+        for proc: ProcessSnapshot,
+        appByPid: [Int32: WorkspaceAppRecord],
+        appByBundlePath: [String: WorkspaceAppRecord],
+        procByPid: [Int32: ProcessSnapshot]
+    ) -> WorkspaceAppRecord? {
+        if let direct = appByPid[proc.pid] {
+            return direct
+        }
+        if let path = proc.executablePath,
+            let bundle = enclosingAppBundlePath(for: path),
+            let owner = appByBundlePath[bundle]
+        {
+            return owner
+        }
+
+        var visited: Set<Int32> = [proc.pid]
+        var cursor = proc.ppid
+        for _ in 0..<16 {
+            guard cursor > 1, visited.insert(cursor).inserted else { break }
+            if let direct = appByPid[cursor] {
+                return direct
+            }
+            guard let parentProc = procByPid[cursor] else { break }
+            if let path = parentProc.executablePath,
+                let bundle = enclosingAppBundlePath(for: path),
+                let owner = appByBundlePath[bundle]
+            {
+                return owner
+            }
+            cursor = parentProc.ppid
+        }
+        return nil
+    }
+
+    /// Enumerates all live kernel PIDs using `proc_listallpids`.
+    private static func listAllPids() -> [Int32] {
+        let initialBytes = proc_listallpids(nil, 0)
+        guard initialBytes > 0 else { return [] }
+        let estimatedCount = Int(initialBytes) / MemoryLayout<Int32>.stride + 64
+        var pids = [Int32](repeating: 0, count: estimatedCount)
+        let actualBytes = pids.withUnsafeMutableBufferPointer { buffer in
+            proc_listallpids(buffer.baseAddress, Int32(buffer.count * MemoryLayout<Int32>.stride))
+        }
+        guard actualBytes > 0 else { return [] }
+        let count = min(pids.count, Int(actualBytes) / MemoryLayout<Int32>.stride)
+        return pids.prefix(count).filter { $0 > 0 }
+    }
+
+    /// Captures footprint RAM, CPU nanoseconds, `ppid`, and executable path for a single PID.
+    private static func readProcessSnapshot(
+        pid: Int32,
+        timebase: mach_timebase_info_data_t,
+        timebaseValid: Bool
+    ) -> ProcessSnapshot? {
+        var rusage = rusage_info_v4()
+        let rusageResult = withUnsafeMutablePointer(to: &rusage) { ptr -> Int32 in
+            ptr.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { rusagePtr in
+                proc_pid_rusage(pid, RUSAGE_INFO_V4, rusagePtr)
+            }
+        }
+        guard rusageResult == 0 else { return nil }
+
+        let totalTicks = rusage.ri_user_time &+ rusage.ri_system_time
+        let cpuNs: UInt64 = {
+            guard timebaseValid else { return totalTicks }
+            let denom = UInt64(timebase.denom)
+            let numer = UInt64(timebase.numer)
+            let quotient = (totalTicks / denom).multipliedReportingOverflow(by: numer)
+            let remainder = ((totalTicks % denom) * numer) / denom
+            if quotient.overflow {
+                return UInt64.max
+            }
+            let (total, addOverflow) = quotient.partialValue.addingReportingOverflow(remainder)
+            return addOverflow ? UInt64.max : total
+        }()
+
+        var bsdInfo = proc_bsdinfo()
+        let bsdSize = Int32(MemoryLayout<proc_bsdinfo>.stride)
+        let bsdBytes = withUnsafeMutablePointer(to: &bsdInfo) { ptr in
+            proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, ptr, bsdSize)
+        }
+        let ppid: Int32 = bsdBytes == bsdSize ? Int32(bitPattern: bsdInfo.pbi_ppid) : 0
+
+        let maxPathLen = Int(MAXPATHLEN) * 4
+        var pathBuffer = [CChar](repeating: 0, count: maxPathLen)
+        let pathLen = pathBuffer.withUnsafeMutableBufferPointer { buffer in
+            proc_pidpath(pid, buffer.baseAddress, UInt32(buffer.count))
+        }
+        let executablePath: String? =
+            pathLen > 0
+            ? String(decoding: pathBuffer.prefix(Int(pathLen)).map { UInt8(bitPattern: $0) }, as: UTF8.self)
+            : nil
+
+        return ProcessSnapshot(
+            pid: pid,
+            ppid: ppid,
+            executablePath: executablePath,
+            memoryBytes: rusage.ri_phys_footprint,
+            cpuNs: cpuNs
+        )
     }
 }
 

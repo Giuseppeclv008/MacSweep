@@ -11,6 +11,25 @@ use super::cf::MachHostPort;
 const PRESSURE_WARNING_BIT: i32 = 0x02;
 const PRESSURE_CRITICAL_BIT: i32 = 0x04;
 
+/// Raw Mach VM and BSD sysctl counters passed into [`compute_memory_metrics`].
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct RawMemoryCounters {
+    pub(crate) total_bytes: u64,
+    pub(crate) page_size: u64,
+    pub(crate) free_pages: u64,
+    pub(crate) active_pages: u64,
+    pub(crate) inactive_pages: u64,
+    pub(crate) wired_pages: u64,
+    pub(crate) compressed_pages: u64,
+    pub(crate) internal_pages: u64,
+    pub(crate) external_pages: u64,
+    pub(crate) purgeable_pages: u64,
+    pub(crate) swap_used_bytes: u64,
+    pub(crate) swap_total_bytes: u64,
+    pub(crate) pressure_level: i32,
+    pub(crate) memorystatus_level: Option<i32>,
+}
+
 /// Collects physical memory, virtual memory breakdown, swap usage, and pressure level.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct MachMemoryCollector;
@@ -36,25 +55,38 @@ impl TelemetryCollector for MachMemoryCollector {
         let vm = query_vm_statistics64(host.0);
         let pressure_level =
             sysctl_read::<i32>(c"kern.memorystatus_vm_pressure_level").unwrap_or(1);
+        let memorystatus_level = sysctl_read::<i32>(c"kern.memorystatus_level");
         let swap = sysctl_read::<libc::xsw_usage>(c"vm.swapusage");
 
-        let (free_pages, active_pages, inactive_pages, wired_pages, compressed_pages) = match vm {
+        let (
+            free_pages,
+            active_pages,
+            inactive_pages,
+            wired_pages,
+            compressed_pages,
+            internal_pages,
+            external_pages,
+            purgeable_pages,
+        ) = match vm {
             Some(stat) => (
-                stat.free_count as u64,
-                stat.active_count as u64,
-                stat.inactive_count as u64,
-                stat.wire_count as u64,
-                stat.compressor_page_count as u64,
+                u64::from(stat.free_count),
+                u64::from(stat.active_count),
+                u64::from(stat.inactive_count),
+                u64::from(stat.wire_count),
+                u64::from(stat.compressor_page_count),
+                u64::from(stat.internal_page_count),
+                u64::from(stat.external_page_count),
+                u64::from(stat.purgeable_count),
             ),
-            None => (0, 0, 0, 0, 0),
+            None => (0, 0, 0, 0, 0, 0, 0, 0),
         };
 
-        let (swap_used, swap_total) = match swap {
+        let (swap_used_bytes, swap_total_bytes) = match swap {
             Some(xsw) => (xsw.xsu_used, xsw.xsu_total),
             None => (0, 0),
         };
 
-        out.memory = compute_memory_metrics(
+        out.memory = compute_memory_metrics(RawMemoryCounters {
             total_bytes,
             page_size,
             free_pages,
@@ -62,15 +94,19 @@ impl TelemetryCollector for MachMemoryCollector {
             inactive_pages,
             wired_pages,
             compressed_pages,
-            swap_used,
-            swap_total,
+            internal_pages,
+            external_pages,
+            purgeable_pages,
+            swap_used_bytes,
+            swap_total_bytes,
             pressure_level,
-        );
+            memorystatus_level,
+        });
     }
 }
 
 /// Reads a fixed-size `Copy` value for sysctl MIB `name` via `sysctlbyname`.
-fn sysctl_read<T: Copy>(name: &CStr) -> Option<T> {
+pub(crate) fn sysctl_read<T: Copy>(name: &CStr) -> Option<T> {
     let mut val = std::mem::MaybeUninit::<T>::zeroed();
     let mut size = size_of::<T>();
     // SAFETY: `name` is a valid NUL-terminated C string; `val` holds `size` writable bytes.
@@ -149,43 +185,62 @@ pub(crate) fn map_memory_pressure(level: i32) -> MemoryPressure {
     }
 }
 
-/// Computes bounded memory, compressed, available, and swap byte totals from raw Mach counters.
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn compute_memory_metrics(
-    total_bytes: u64,
-    page_size: u64,
-    free_pages: u64,
-    active_pages: u64,
-    inactive_pages: u64,
-    wired_pages: u64,
-    compressed_pages: u64,
-    swap_used_bytes: u64,
-    swap_total_bytes: u64,
-    pressure_level: i32,
-) -> MemoryMetrics {
-    let available_bytes = free_pages
-        .saturating_add(inactive_pages)
-        .saturating_mul(page_size)
-        .min(total_bytes);
-    let active_bytes = active_pages.saturating_mul(page_size).min(total_bytes);
-    let wired_bytes = wired_pages.saturating_mul(page_size).min(total_bytes);
-    let compressed_bytes = compressed_pages.saturating_mul(page_size).min(total_bytes);
+/// Converts macOS `kern.memorystatus_level` available headroom (`0..=100`) into kernel memory pressure percentage (`0..=100`).
+pub(crate) fn compute_pressure_pct(memorystatus_level: Option<i32>) -> Option<u8> {
+    memorystatus_level.map(|level| (100 - level.clamp(0, 100)) as u8)
+}
+
+/// Computes bounded memory, app memory, cached files, compressed, available, and swap byte totals from raw Mach counters.
+pub(crate) fn compute_memory_metrics(counters: RawMemoryCounters) -> MemoryMetrics {
+    let total = counters.total_bytes;
+    let available_bytes = counters
+        .free_pages
+        .saturating_add(counters.inactive_pages)
+        .saturating_mul(counters.page_size)
+        .min(total);
+    let active_bytes = counters
+        .active_pages
+        .saturating_mul(counters.page_size)
+        .min(total);
+    let wired_bytes = counters
+        .wired_pages
+        .saturating_mul(counters.page_size)
+        .min(total);
+    let compressed_bytes = counters
+        .compressed_pages
+        .saturating_mul(counters.page_size)
+        .min(total);
+    let app_bytes = counters
+        .internal_pages
+        .saturating_sub(counters.purgeable_pages)
+        .saturating_mul(counters.page_size)
+        .min(total);
+    let cached_files_bytes = counters
+        .external_pages
+        .saturating_add(counters.purgeable_pages)
+        .saturating_mul(counters.page_size)
+        .min(total);
 
     MemoryMetrics {
-        total_bytes,
+        total_bytes: total,
         available_bytes,
         active_bytes,
         wired_bytes,
         compressed_bytes,
-        swap_used_bytes: swap_used_bytes.min(swap_total_bytes),
-        swap_total_bytes,
-        pressure: map_memory_pressure(pressure_level),
+        swap_used_bytes: counters.swap_used_bytes.min(counters.swap_total_bytes),
+        swap_total_bytes: counters.swap_total_bytes,
+        pressure: map_memory_pressure(counters.pressure_level),
+        pressure_pct: compute_pressure_pct(counters.memorystatus_level),
+        app_bytes,
+        cached_files_bytes,
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{compute_memory_metrics, map_memory_pressure};
+    use super::{
+        compute_memory_metrics, compute_pressure_pct, map_memory_pressure, RawMemoryCounters,
+    };
     use macsweep_domain::models::MemoryPressure;
 
     #[test]
@@ -197,26 +252,59 @@ mod tests {
     }
 
     #[test]
+    fn computes_kernel_pressure_pct_from_memorystatus_headroom() {
+        assert_eq!(compute_pressure_pct(Some(100)), Some(0));
+        assert_eq!(compute_pressure_pct(Some(41)), Some(59));
+        assert_eq!(compute_pressure_pct(Some(0)), Some(100));
+        assert_eq!(compute_pressure_pct(Some(-10)), Some(100));
+        assert_eq!(compute_pressure_pct(Some(150)), Some(0));
+        assert_eq!(compute_pressure_pct(None), None);
+    }
+
+    #[test]
     fn computes_bounded_byte_metrics() {
         let total = 16_u64 * 1024 * 1024 * 1024;
-        let metrics = compute_memory_metrics(
-            total,
-            16_384,
-            100_000,
-            300_000,
-            200_000,
-            150_000,
-            50_000,
-            1_024 * 1_024 * 1_024,
-            4_u64 * 1024 * 1024 * 1024,
-            2,
-        );
+        let metrics = compute_memory_metrics(RawMemoryCounters {
+            total_bytes: total,
+            page_size: 16_384,
+            free_pages: 100_000,
+            active_pages: 300_000,
+            inactive_pages: 200_000,
+            wired_pages: 150_000,
+            compressed_pages: 50_000,
+            internal_pages: 260_000,
+            external_pages: 180_000,
+            purgeable_pages: 40_000,
+            swap_used_bytes: 1_024 * 1_024 * 1_024,
+            swap_total_bytes: 4_u64 * 1024 * 1024 * 1024,
+            pressure_level: 2,
+            memorystatus_level: Some(41),
+        });
         assert_eq!(metrics.total_bytes, total);
         assert_eq!(metrics.available_bytes, 300_000 * 16_384);
         assert_eq!(metrics.active_bytes, 300_000 * 16_384);
         assert_eq!(metrics.wired_bytes, 150_000 * 16_384);
         assert_eq!(metrics.compressed_bytes, 50_000 * 16_384);
+        assert_eq!(metrics.app_bytes, 220_000 * 16_384);
+        assert_eq!(metrics.cached_files_bytes, 220_000 * 16_384);
         assert_eq!(metrics.pressure, MemoryPressure::Warning);
+        assert_eq!(metrics.pressure_pct, Some(59));
         assert!(metrics.swap_used_bytes <= metrics.swap_total_bytes);
+    }
+
+    #[test]
+    fn saturates_app_bytes_when_purgeable_exceeds_internal_and_clamps_to_total() {
+        let total = 1_000_000;
+        let metrics = compute_memory_metrics(RawMemoryCounters {
+            total_bytes: total,
+            page_size: 16_384,
+            internal_pages: 10,
+            external_pages: 500,
+            purgeable_pages: 25,
+            ..RawMemoryCounters::default()
+        });
+        assert_eq!(metrics.app_bytes, 0);
+        assert_eq!(metrics.cached_files_bytes, total);
+        assert_eq!(metrics.pressure_pct, None);
     }
 }

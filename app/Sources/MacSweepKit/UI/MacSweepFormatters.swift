@@ -232,6 +232,43 @@ enum MacSweepFormatters {
         return trimmed
     }
 
+    /// Returns kernel-aligned memory pressure percentage (`0...100`), falling back to used RAM ratio when unavailable.
+    static func memoryPressurePercent(_ memory: MemoryMetrics) -> Int? {
+        if let pct = memory.pressurePct {
+            return min(100, Int(pct))
+        }
+        guard memory.totalBytes > 0 else { return nil }
+        let pct = Int(
+            ((Double(usedMemoryBytes(memory)) / Double(memory.totalBytes)) * 100.0).rounded()
+        )
+        return min(100, max(0, pct))
+    }
+
+    /// Returns Activity Monitor-aligned app memory bytes when populated, falling back to `activeBytes`.
+    static func appMemoryBytes(_ memory: MemoryMetrics) -> UInt64 {
+        memory.appBytes > 0 ? min(memory.appBytes, memory.totalBytes) : memory.activeBytes
+    }
+
+    /// Formats elapsed uptime seconds into localized compact days/hours/minutes text.
+    static func uptimeDuration(_ seconds: UInt64) -> String {
+        if seconds < 60 {
+            return L10n.tr("uptime.lessThanMinute")
+        }
+        let totalMinutes = seconds / 60
+        if totalMinutes < 60 {
+            return L10n.tr("uptime.minutes", "\(totalMinutes)")
+        }
+        let totalHours = totalMinutes / 60
+        let minutes = totalMinutes % 60
+        if totalHours < 24 {
+            return L10n.tr("uptime.hoursMinutes", "\(totalHours)", "\(minutes)")
+        }
+        let days = totalHours / 24
+        let hours = totalHours % 24
+        return L10n.tr("uptime.daysHoursMinutes", "\(days)", "\(hours)", "\(minutes)")
+    }
+
+    /// Computes app (or active) + wired + compressed memory capped at total physical RAM.
     /// Returns the localized rationale label for a `DuplicateReasonCode`.
     static func duplicateReasonLabel(_ reason: DuplicateReasonCode) -> String {
         switch reason {
@@ -295,8 +332,8 @@ enum MacSweepFormatters {
 
     /// Computes active + wired + compressed memory capped at total physical RAM.
     static func usedMemoryBytes(_ memory: MemoryMetrics) -> UInt64 {
-        let activePlusWired = memory.activeBytes.saturatingAdd(memory.wiredBytes)
-        let used = activePlusWired.saturatingAdd(memory.compressedBytes)
+        let appOrActivePlusWired = appMemoryBytes(memory).saturatingAdd(memory.wiredBytes)
+        let used = appOrActivePlusWired.saturatingAdd(memory.compressedBytes)
         return min(used, memory.totalBytes)
     }
 

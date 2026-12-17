@@ -286,6 +286,12 @@
 /* macOS memory category "Active" */
 "detail.memory.active" = "Active";
 
+/* macOS Activity Monitor category "App Memory" */
+"detail.memory.app" = "App Memory";
+
+/* macOS Activity Monitor category "Cached Files" */
+"detail.memory.cachedFiles" = "Cached Files";
+
 /* macOS memory category "Wired" memory */
 "detail.memory.wired" = "Wired";
 
@@ -363,6 +369,21 @@
 
 /* Header of a history chart: trend */
 "detail.cpu.trend" = "Trend";
+
+/* Label: macOS system uptime in CPU detail view */
+"detail.cpu.uptime" = "Uptime";
+
+/* Uptime duration under one minute */
+"uptime.lessThanMinute" = "< 1m";
+
+/* Uptime duration under one hour; argument is minutes */
+"uptime.minutes" = "%@m";
+
+/* Uptime duration under one day; arguments are hours and minutes */
+"uptime.hoursMinutes" = "%1$@h %2$@m";
+
+/* Uptime duration of one day or more; arguments are days, hours, and minutes */
+"uptime.daysHoursMinutes" = "%1$@d %2$@h %3$@m";
 
 /* Text asking location permission to show the Wi-Fi name */
 "detail.wifi.locationHint" = "Allow location services to show the Wi-Fi network name (SSID) in the overlay.";

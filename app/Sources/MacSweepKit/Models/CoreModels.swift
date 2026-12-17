@@ -182,26 +182,30 @@ public struct TelemetrySnapshot: Codable, Sendable, Equatable {
     }
 }
 
-/// Aggregate CPU utilization and Apple Silicon thermal sensor reading.
+/// Aggregate CPU utilization, system uptime, and Apple Silicon thermal sensor reading.
 public struct CpuMetrics: Codable, Sendable, Equatable {
     public let totalPct: Double
     public let userPct: Double
     public let systemPct: Double
     public let temperatureC: Double?
     public let tempSensorCount: UInt32
+    public let uptimeSeconds: UInt64
 
+    /// Creates CPU telemetry metrics with optional thermal sensor reading and system uptime.
     public init(
         totalPct: Double,
         userPct: Double,
         systemPct: Double,
         temperatureC: Double?,
-        tempSensorCount: UInt32
+        tempSensorCount: UInt32,
+        uptimeSeconds: UInt64 = 0
     ) {
         self.totalPct = totalPct
         self.userPct = userPct
         self.systemPct = systemPct
         self.temperatureC = temperatureC
         self.tempSensorCount = tempSensorCount
+        self.uptimeSeconds = uptimeSeconds
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -210,6 +214,18 @@ public struct CpuMetrics: Codable, Sendable, Equatable {
         case systemPct = "system_pct"
         case temperatureC = "temperature_c"
         case tempSensorCount = "temp_sensor_count"
+        case uptimeSeconds = "uptime_seconds"
+    }
+
+    /// Decodes CPU metrics while defaulting `uptimeSeconds` to `0` for older JSON payloads.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.totalPct = try container.decode(Double.self, forKey: .totalPct)
+        self.userPct = try container.decode(Double.self, forKey: .userPct)
+        self.systemPct = try container.decode(Double.self, forKey: .systemPct)
+        self.temperatureC = try container.decodeIfPresent(Double.self, forKey: .temperatureC)
+        self.tempSensorCount = try container.decode(UInt32.self, forKey: .tempSensorCount)
+        self.uptimeSeconds = try container.decodeIfPresent(UInt64.self, forKey: .uptimeSeconds) ?? 0
     }
 }
 
@@ -230,7 +246,11 @@ public struct MemoryMetrics: Codable, Sendable, Equatable {
     public let swapUsedBytes: UInt64
     public let swapTotalBytes: UInt64
     public let pressure: MemoryPressure
+    public let pressurePct: UInt8?
+    public let appBytes: UInt64
+    public let cachedFilesBytes: UInt64
 
+    /// Creates memory telemetry metrics with optional kernel pressure percentage and Activity Monitor breakdown.
     public init(
         totalBytes: UInt64,
         availableBytes: UInt64,
@@ -239,7 +259,10 @@ public struct MemoryMetrics: Codable, Sendable, Equatable {
         compressedBytes: UInt64,
         swapUsedBytes: UInt64,
         swapTotalBytes: UInt64,
-        pressure: MemoryPressure
+        pressure: MemoryPressure,
+        pressurePct: UInt8? = nil,
+        appBytes: UInt64 = 0,
+        cachedFilesBytes: UInt64 = 0
     ) {
         self.totalBytes = totalBytes
         self.availableBytes = availableBytes
@@ -249,6 +272,9 @@ public struct MemoryMetrics: Codable, Sendable, Equatable {
         self.swapUsedBytes = swapUsedBytes
         self.swapTotalBytes = swapTotalBytes
         self.pressure = pressure
+        self.pressurePct = pressurePct
+        self.appBytes = appBytes
+        self.cachedFilesBytes = cachedFilesBytes
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -260,6 +286,25 @@ public struct MemoryMetrics: Codable, Sendable, Equatable {
         case swapUsedBytes = "swap_used_bytes"
         case swapTotalBytes = "swap_total_bytes"
         case pressure
+        case pressurePct = "pressure_pct"
+        case appBytes = "app_bytes"
+        case cachedFilesBytes = "cached_files_bytes"
+    }
+
+    /// Decodes memory metrics while defaulting new kernel-pressure and app-memory fields when omitted.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.totalBytes = try container.decode(UInt64.self, forKey: .totalBytes)
+        self.availableBytes = try container.decode(UInt64.self, forKey: .availableBytes)
+        self.activeBytes = try container.decode(UInt64.self, forKey: .activeBytes)
+        self.wiredBytes = try container.decode(UInt64.self, forKey: .wiredBytes)
+        self.compressedBytes = try container.decode(UInt64.self, forKey: .compressedBytes)
+        self.swapUsedBytes = try container.decode(UInt64.self, forKey: .swapUsedBytes)
+        self.swapTotalBytes = try container.decode(UInt64.self, forKey: .swapTotalBytes)
+        self.pressure = try container.decode(MemoryPressure.self, forKey: .pressure)
+        self.pressurePct = try container.decodeIfPresent(UInt8.self, forKey: .pressurePct)
+        self.appBytes = try container.decodeIfPresent(UInt64.self, forKey: .appBytes) ?? 0
+        self.cachedFilesBytes = try container.decodeIfPresent(UInt64.self, forKey: .cachedFilesBytes) ?? 0
     }
 }
 
