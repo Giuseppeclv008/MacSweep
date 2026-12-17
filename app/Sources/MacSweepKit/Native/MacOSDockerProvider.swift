@@ -214,7 +214,7 @@ public enum DockerOutputParser {
 
 /// Production `DockerCleanupProvider` invoking the local Docker CLI directly without shell interpolation.
 public struct MacOSDockerProvider: DockerCleanupProvider, Sendable {
-    private struct ProcessExecutionResult: Sendable {
+    struct ProcessExecutionResult: Sendable {
         let exitCode: Int32
         let stdout: String
         let stderr: String
@@ -341,7 +341,7 @@ public struct MacOSDockerProvider: DockerCleanupProvider, Sendable {
     }
 
     /// Executes `executablePath` off the main thread while concurrently draining stdout and stderr pipes.
-    private static func runProcess(
+    static func runProcess(
         executablePath: String,
         arguments: [String]
     ) async -> ProcessExecutionResult {

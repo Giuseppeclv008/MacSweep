@@ -102,10 +102,14 @@ enum MacSweepFormatters {
         switch category {
         case .devJunk:
             return L10n.tr("junk.devJunk.title")
+        case .projectBuildArtifacts:
+            return L10n.tr("junk.projectArtifacts.title")
         case .userCaches:
             return L10n.tr("junk.userCaches.title")
         case .userLogs:
             return L10n.tr("junk.userLogs.title")
+        case .installersAndUpdaters:
+            return L10n.tr("junk.installersUpdaters.title")
         case .appLeftovers:
             return L10n.tr("junk.appLeftovers.title")
         case .largeAndOldFiles:
@@ -122,10 +126,14 @@ enum MacSweepFormatters {
         switch category {
         case .devJunk:
             return L10n.tr("junk.devJunk.subtitle")
+        case .projectBuildArtifacts:
+            return L10n.tr("junk.projectArtifacts.subtitle")
         case .userCaches:
             return L10n.tr("junk.userCaches.subtitle")
         case .userLogs:
             return L10n.tr("junk.userLogs.subtitle")
+        case .installersAndUpdaters:
+            return L10n.tr("junk.installersUpdaters.subtitle")
         case .appLeftovers:
             return L10n.tr("junk.appLeftovers.subtitle")
         case .largeAndOldFiles:
@@ -142,10 +150,14 @@ enum MacSweepFormatters {
         switch category {
         case .devJunk:
             return "hammer"
+        case .projectBuildArtifacts:
+            return "shippingbox"
         case .userCaches:
             return "tray.full"
         case .userLogs:
             return "doc.text"
+        case .installersAndUpdaters:
+            return "arrow.down.circle"
         case .appLeftovers:
             return "puzzlepiece.extension"
         case .largeAndOldFiles:

@@ -113,7 +113,7 @@ impl JunkRule for AppLeftoversRule {
 }
 
 #[derive(Default)]
-struct InstalledOwners {
+pub(crate) struct InstalledOwners {
     bundle_ids: HashSet<String>,
     normalized_names: HashSet<String>,
 }
@@ -135,8 +135,13 @@ impl InstalledOwners {
         }
     }
 
+    /// Returns `true` when `id` exactly matches any installed app bundle identifier.
+    pub(crate) fn contains_bundle_id(&self, id: &str) -> bool {
+        self.bundle_ids.contains(&id.trim().to_ascii_lowercase())
+    }
+
     /// Returns `true` when `stem` matches any known installed app bundle ID or normalized name.
-    fn matches(&self, stem: &str) -> bool {
+    pub(crate) fn matches(&self, stem: &str) -> bool {
         let lower = stem.to_ascii_lowercase();
         let ungrouped = lower.strip_prefix("group.").unwrap_or(lower.as_str());
 
@@ -156,10 +161,20 @@ impl InstalledOwners {
         let norm = normalize_app_name(stem);
         !norm.is_empty() && self.normalized_names.contains(&norm)
     }
+
+    /// Returns `true` when an installer filename stem matches an installed app name after
+    /// stripping trailing version, architecture, or build suffixes.
+    pub(crate) fn matches_installer_stem(&self, stem: &str) -> bool {
+        if self.matches(stem) {
+            return true;
+        }
+        let base = strip_installer_version_suffix(stem);
+        normalize_app_name(base).len() >= 3 && self.matches(base)
+    }
 }
 
 /// Discovers installed `.app` bundles under `application_dirs` and indexes their bundle IDs and names.
-fn collect_installed_apps(
+pub(crate) fn collect_installed_apps(
     application_dirs: &[std::path::PathBuf],
     ctx: &ScanContext,
     owners: &mut InstalledOwners,
@@ -388,4 +403,51 @@ fn is_reverse_dns_bundle_id(stem: &str) -> bool {
 
     let last_lower = parts.last().unwrap().to_ascii_lowercase();
     !NON_BUNDLE_EXTENSIONS.contains(&last_lower.as_str())
+}
+
+/// Strips trailing version numbers, architecture tags, and platform suffixes from an installer stem.
+fn strip_installer_version_suffix(stem: &str) -> &str {
+    const TAGS: &[&str] = &[
+        "arm64",
+        "aarch64",
+        "x86_64",
+        "x64",
+        "amd64",
+        "intel",
+        "silicon",
+        "universal",
+        "universal2",
+        "mac",
+        "macos",
+        "osx",
+        "darwin",
+        "installer",
+        "setup",
+        "signed",
+        "notarized",
+        "release",
+        "stable",
+        "beta",
+    ];
+
+    let mut current = stem.trim();
+    while let Some(idx) = current.rfind(['-', '_', ' ', '.']) {
+        let sep = current.as_bytes()[idx];
+        let token = &current[idx + 1..];
+        let lower = token.to_ascii_lowercase();
+
+        let is_version_token = if let Some(rest) = lower.strip_prefix('v') {
+            !rest.is_empty() && rest.bytes().all(|b| b.is_ascii_digit() || b == b'.')
+        } else {
+            !lower.is_empty() && lower.bytes().all(|b| b.is_ascii_digit() || b == b'.')
+        };
+
+        let is_known_tag = sep != b'.' && TAGS.contains(&lower.as_str());
+        if (is_version_token || is_known_tag) && idx > 0 {
+            current = current[..idx].trim_end_matches(['-', '_', ' ', '.']);
+        } else {
+            break;
+        }
+    }
+    current
 }

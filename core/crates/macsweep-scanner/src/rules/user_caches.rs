@@ -9,7 +9,8 @@ use crate::walker::{
 };
 
 /// Discovers `~/Library/Caches/*` entries while excluding MacSweep's own caches,
-/// `DevJunk`-owned directories (`Homebrew`, `pip`), and protected Apple container symlinks.
+/// `DevJunk`-owned directories (`Homebrew`, `pip`), `InstallersAndUpdatersRule`-owned
+/// `*-updater` folders, and protected Apple container symlinks.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct UserCachesRule;
 
@@ -35,7 +36,7 @@ impl JunkRule for UserCachesRule {
 
         let caches_root = ctx.home_dir.join("Library/Caches");
         let candidates = collect_direct_children(&caches_root, ctx, |name, path, meta| {
-            if is_macsweep_entry(name) || is_dev_junk_cache(name) {
+            if is_macsweep_entry(name) || is_dev_junk_cache(name) || is_updater_cache(name) {
                 return None;
             }
             if meta.file_type().is_symlink()
@@ -54,4 +55,9 @@ impl JunkRule for UserCachesRule {
 /// Returns `true` for package caches owned by `DevJunkRule` (`Homebrew`, `pip`).
 fn is_dev_junk_cache(name: &str) -> bool {
     name == "Homebrew" || name == "pip"
+}
+
+/// Returns `true` for updater staging caches owned by `InstallersAndUpdatersRule`.
+fn is_updater_cache(name: &str) -> bool {
+    name.to_ascii_lowercase().ends_with("-updater")
 }

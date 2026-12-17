@@ -85,10 +85,36 @@ fn allowed_roots_for(category: JunkCategory) -> &'static [&'static str] {
             "Library/Caches/pip",
             ".cargo/registry/cache",
             ".npm/_cacache",
+            ".npm/_npx",
             ".bun/install/cache",
+            "Library/pnpm/store",
+            ".yarn/cache",
+            ".gradle/caches",
+            ".minikube/cache",
+            ".sonarlint/storage",
+            ".platformio/.cache",
+            "Library/Application Support/Code/CachedExtensionVSIXs",
+            "Library/Application Support/Cursor/CachedExtensionVSIXs",
+            "Library/Application Support/Antigravity/CachedExtensionVSIXs",
+            ".local/share/claude/versions",
+            "Library/Application Support/Claude/claude-code",
+        ],
+        JunkCategory::ProjectBuildArtifacts => &[
+            "Desktop",
+            "Documents",
+            "Developer",
+            "Projects",
+            "dev",
+            "workspace",
         ],
         JunkCategory::UserCaches => &["Library/Caches"],
         JunkCategory::UserLogs => &["Library/Logs"],
+        JunkCategory::InstallersAndUpdaters => &[
+            "Downloads",
+            "Desktop",
+            "Documents",
+            "Library/Application Support/Caches",
+        ],
         JunkCategory::AppLeftovers => &[
             "Library/Application Support",
             "Library/Preferences",
@@ -97,7 +123,15 @@ fn allowed_roots_for(category: JunkCategory) -> &'static [&'static str] {
             "Library/HTTPStorages",
             "Library/WebKit",
         ],
-        JunkCategory::LargeAndOldFiles => &["Downloads", "Desktop", "Documents", "Movies"],
+        JunkCategory::LargeAndOldFiles => &[
+            "Downloads",
+            "Desktop",
+            "Documents",
+            "Movies",
+            "Developer",
+            "Pictures",
+            "Music",
+        ],
         JunkCategory::UserTrash => &[".Trash"],
         JunkCategory::DuplicateFiles => DUPLICATE_ALLOWED_ROOTS,
     }
@@ -109,10 +143,31 @@ fn is_strict_allowed_descendant(
     canon_path: &Path,
     category: JunkCategory,
 ) -> bool {
-    allowed_roots_for(category).iter().any(|rel| {
+    let under_roots = allowed_roots_for(category).iter().any(|rel| {
         let root = canon_home.join(rel);
         canon_path != root && canon_path.starts_with(&root)
-    })
+    });
+    if under_roots {
+        return true;
+    }
+
+    match category {
+        JunkCategory::DevJunk => {
+            canon_path.parent() == Some(canon_home.join(".local/bin").as_path())
+                && canon_path
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .is_some_and(|n| n.ends_with(".old"))
+        }
+        JunkCategory::LargeAndOldFiles | JunkCategory::InstallersAndUpdaters => {
+            canon_path.parent() == Some(canon_home)
+                && canon_path
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .is_some_and(|n| !n.starts_with('.'))
+        }
+        _ => false,
+    }
 }
 
 #[test]
@@ -126,8 +181,10 @@ fn fuzz_safety_guard_path_containment_and_symlinks() {
 
     for cat in [
         JunkCategory::DevJunk,
+        JunkCategory::ProjectBuildArtifacts,
         JunkCategory::UserCaches,
         JunkCategory::UserLogs,
+        JunkCategory::InstallersAndUpdaters,
         JunkCategory::AppLeftovers,
         JunkCategory::LargeAndOldFiles,
         JunkCategory::UserTrash,
@@ -199,8 +256,10 @@ fn fuzz_safety_guard_path_containment_and_symlinks() {
 
     let categories = [
         JunkCategory::DevJunk,
+        JunkCategory::ProjectBuildArtifacts,
         JunkCategory::UserCaches,
         JunkCategory::UserLogs,
+        JunkCategory::InstallersAndUpdaters,
         JunkCategory::AppLeftovers,
         JunkCategory::LargeAndOldFiles,
         JunkCategory::UserTrash,

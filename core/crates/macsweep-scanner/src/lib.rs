@@ -9,8 +9,8 @@ use macsweep_domain::ports::JunkRule;
 pub use duplicates::scan_duplicates;
 
 pub use rules::{
-    AppLeftoversRule, DevJunkRule, LargeAndOldFilesRule, UserCachesRule, UserLogsRule,
-    UserTrashRule,
+    AppLeftoversRule, DevJunkRule, InstallersAndUpdatersRule, LargeAndOldFilesRule,
+    ProjectBuildArtifactsRule, UserCachesRule, UserLogsRule, UserTrashRule,
 };
 pub use walker::build_scan_pool;
 
@@ -18,8 +18,10 @@ pub use walker::build_scan_pool;
 pub fn default_junk_rules() -> Vec<Box<dyn JunkRule>> {
     vec![
         Box::new(DevJunkRule),
+        Box::new(ProjectBuildArtifactsRule::default()),
         Box::new(UserCachesRule),
         Box::new(UserLogsRule),
+        Box::new(InstallersAndUpdatersRule),
         Box::new(AppLeftoversRule),
         Box::new(LargeAndOldFilesRule),
         Box::new(UserTrashRule),

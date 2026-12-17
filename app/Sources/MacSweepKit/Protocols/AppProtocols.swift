@@ -146,3 +146,11 @@ public protocol BatteryExtraInfoProvider: Sendable {
     /// Reads supplementary non-privileged battery metadata such as temperature and cycle limits.
     func readBatteryExtraInfo() -> BatteryExtraInfo
 }
+
+/// Inspects and reclaims outdated Homebrew caches and kegs via the local `brew` CLI.
+public protocol HomebrewCleanupProvider: Sendable {
+    /// Runs `brew cleanup --dry-run` and reports estimated reclaimable bytes and candidate paths.
+    func previewCleanup() async -> HomebrewCleanupPreview
+    /// Executes `brew cleanup -s` to prune stale Homebrew caches and downloads.
+    func runCleanup() async -> HomebrewCleanupResult
+}

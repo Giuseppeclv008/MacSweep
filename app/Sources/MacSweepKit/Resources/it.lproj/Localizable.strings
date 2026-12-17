@@ -991,6 +991,12 @@
 /* Memory pressure level: critical */
 "pressure.critical" = "Critica";
 
+/* Category: project build artifacts */
+"junk.projectArtifacts.title" = "Artefatti di Build";
+
+/* Category: installers and pending updates */
+"junk.installersUpdaters.title" = "Installer e Aggiornamenti";
+
 /* Category: developer files */
 "junk.devJunk.title" = "File di Sviluppo";
 
@@ -1008,6 +1014,12 @@
 
 /* Category: user Trash */
 "junk.userTrash.title" = "Cestino Utente";
+
+/* Rebuildable dependency and build folders inside project directories */
+"junk.projectArtifacts.subtitle" = "Cartelle node_modules, target, .build, .venv, Pods e worktree unite";
+
+/* Disk images, packages, duplicate app copies, and pending updater caches */
+"junk.installersUpdaters.subtitle" = "File .dmg/.pkg/.iso, copie .app duplicate e aggiornamenti in sospeso";
 
 /* DerivedData, simulators, package caches and Xcode archives */
 "junk.devJunk.subtitle" = "DerivedData, simulatori, cache pacchetti e archivi Xcode";
@@ -1407,3 +1419,9 @@
 
 /* Duplicate scan phase: full SHA-256 hashing */
 "duplicates.phase.fullHash" = "Calcolo SHA-256 completo...";
+
+/* Error shown when the Homebrew CLI binary cannot be found */
+"homebrew.error.noCli" = "CLI Homebrew non trovato in /opt/homebrew o /usr/local.";
+
+/* Error shown when a Homebrew cleanup command exits with an error code; argument is the exit status */
+"homebrew.error.command" = "Comando Homebrew fallito (codice %@).";
