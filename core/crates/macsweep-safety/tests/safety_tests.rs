@@ -725,3 +725,93 @@ fn test_duplicate_files_safety_boundary() {
         Err(SafetyError::SymlinkEscape(_))
     ));
 }
+
+#[test]
+fn test_phase1_category_safety_boundaries_and_manifest_enforcement() {
+    let temp = TempDir::new().expect("create temp dir");
+    let home = temp.path().join("home");
+
+    let dev_project = home.join("Developer/web-app");
+    let valid_node_modules = dev_project.join("node_modules");
+    let fake_node_modules = home.join("Developer/no-manifest/node_modules");
+    let random_dev_dir = home.join("Developer/src");
+    let repo = home.join("Projects/repo");
+    let valid_worktree = repo.join(".worktrees/feat-x");
+    let installer_dmg = home.join("Downloads/App.dmg");
+    let installer_doc = home.join("Downloads/Notes.txt");
+    let updater_pending =
+        home.join("Library/Application Support/Caches/demo-updater/pending/1.zip");
+    let local_bin_old = home.join(".local/bin/tool.old");
+    let local_bin_live = home.join(".local/bin/tool");
+    let home_top_archive = home.join("archive.tar.gz");
+    let home_top_dir = home.join("MyFolder");
+
+    for dir in [
+        &valid_node_modules,
+        &fake_node_modules,
+        &random_dev_dir,
+        &repo.join(".git"),
+        &valid_worktree,
+        updater_pending.parent().unwrap(),
+        local_bin_old.parent().unwrap(),
+        installer_dmg.parent().unwrap(),
+        &home_top_dir,
+    ] {
+        fs::create_dir_all(dir).unwrap();
+    }
+    fs::write(dev_project.join("package.json"), "{}").unwrap();
+    fs::write(&installer_dmg, "dmg").unwrap();
+    fs::write(&installer_doc, "notes").unwrap();
+    fs::write(&updater_pending, "zip").unwrap();
+    fs::write(&local_bin_old, "old").unwrap();
+    fs::write(&local_bin_live, "live").unwrap();
+    fs::write(&home_top_archive, "archive").unwrap();
+
+    let guard = MacOsSafetyGuard::new(home.clone(), Vec::new());
+
+    // ProjectBuildArtifacts allows manifest-paired folders and repo .worktrees entries, rejects unverified dirs.
+    assert!(guard
+        .validate(&valid_node_modules, JunkCategory::ProjectBuildArtifacts)
+        .is_ok());
+    assert!(guard
+        .validate(&valid_worktree, JunkCategory::ProjectBuildArtifacts)
+        .is_ok());
+    assert!(matches!(
+        guard.validate(&fake_node_modules, JunkCategory::ProjectBuildArtifacts),
+        Err(SafetyError::OutsideAllowedRoot(_))
+    ));
+    assert!(matches!(
+        guard.validate(&random_dev_dir, JunkCategory::ProjectBuildArtifacts),
+        Err(SafetyError::OutsideAllowedRoot(_))
+    ));
+
+    // InstallersAndUpdaters allows .dmg and *-updater/pending items, rejects plain documents.
+    assert!(guard
+        .validate(&installer_dmg, JunkCategory::InstallersAndUpdaters)
+        .is_ok());
+    assert!(guard
+        .validate(&updater_pending, JunkCategory::InstallersAndUpdaters)
+        .is_ok());
+    assert!(matches!(
+        guard.validate(&installer_doc, JunkCategory::InstallersAndUpdaters),
+        Err(SafetyError::OutsideAllowedRoot(_))
+    ));
+
+    // DevJunk allows ~/.local/bin/*.old but rejects live ~/.local/bin binaries.
+    assert!(guard
+        .validate(&local_bin_old, JunkCategory::DevJunk)
+        .is_ok());
+    assert!(matches!(
+        guard.validate(&local_bin_live, JunkCategory::DevJunk),
+        Err(SafetyError::OutsideAllowedRoot(_))
+    ));
+
+    // LargeAndOldFiles allows non-hidden top-level regular files in ~ but rejects top-level dirs.
+    assert!(guard
+        .validate(&home_top_archive, JunkCategory::LargeAndOldFiles)
+        .is_ok());
+    assert!(matches!(
+        guard.validate(&home_top_dir, JunkCategory::LargeAndOldFiles),
+        Err(SafetyError::OutsideAllowedRoot(_))
+    ));
+}

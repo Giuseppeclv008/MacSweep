@@ -841,6 +841,53 @@ struct BridgeAndNativeTests {
         #expect(decodedMem.appBytes == 0)
         #expect(decodedMem.cachedFilesBytes == 0)
     }
+
+    @Test("New Phase 1 JunkCategory raw values decode cleanly and map to non-empty formatter metadata")
+    func testJunkCategoryRoundTripsNewPhase1Cases() throws {
+        let jsonData = Data(#"["ProjectBuildArtifacts","InstallersAndUpdaters"]"#.utf8)
+        let decoded = try JSONDecoder().decode([JunkCategory].self, from: jsonData)
+        #expect(decoded == [.projectBuildArtifacts, .installersAndUpdaters])
+
+        for category in decoded {
+            #expect(!MacSweepFormatters.junkCategoryTitle(category).isEmpty)
+            #expect(!MacSweepFormatters.junkCategorySubtitle(category).isEmpty)
+            #expect(!MacSweepFormatters.junkCategorySymbol(category).isEmpty)
+        }
+    }
+
+    @Test("HomebrewOutputParser extracts paths/summary bytes and MacOSHomebrewProvider handles missing CLI")
+    func testHomebrewOutputParserAndProviderFallback() async {
+        let dryRunText = """
+            Would remove: /opt/homebrew/Caches/foo--1.0.arm64_sonoma.bottle.tar.gz (12.5MB)
+            Would remove: /opt/homebrew/Caches/bar--2.0.tar.gz (500KB)
+            ==> This operation would free approximately 1.5GB of disk space.
+            """
+        let summaryParsed = HomebrewOutputParser.parseCleanupOutput(dryRunText)
+        #expect(summaryParsed.paths.count == 2)
+        #expect(summaryParsed.paths[0] == "/opt/homebrew/Caches/foo--1.0.arm64_sonoma.bottle.tar.gz")
+        #expect(summaryParsed.bytes == 1_500_000_000)
+
+        let itemOnlyText = "Removing: /opt/homebrew/Caches/pkg.tar.gz (10MB)\n"
+        let itemParsed = HomebrewOutputParser.parseCleanupOutput(itemOnlyText)
+        #expect(itemParsed.paths == ["/opt/homebrew/Caches/pkg.tar.gz"])
+        #expect(itemParsed.bytes == 10_000_000)
+
+        let emptyParsed = HomebrewOutputParser.parseCleanupOutput("")
+        #expect(emptyParsed.paths.isEmpty)
+        #expect(emptyParsed.bytes == 0)
+
+        let absentProvider = MacOSHomebrewProvider(locateBinary: { nil })
+        let preview = await absentProvider.previewCleanup()
+        #expect(preview.availability == .notInstalled)
+        #expect(preview.reclaimableBytes == 0)
+        #expect(preview.removablePaths.isEmpty)
+        #expect(preview.detail != nil)
+
+        let runResult = await absentProvider.runCleanup()
+        #expect(!runResult.succeeded)
+        #expect(runResult.reclaimedBytes == 0)
+        #expect(runResult.error != nil)
+    }
 }
 
 actor SharedFfiTestEnvironment {

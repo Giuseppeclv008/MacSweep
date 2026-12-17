@@ -282,8 +282,10 @@ pub struct ScanPollResponse {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum JunkCategory {
     DevJunk,
+    ProjectBuildArtifacts,
     UserCaches,
     UserLogs,
+    InstallersAndUpdaters,
     AppLeftovers,
     LargeAndOldFiles,
     UserTrash,

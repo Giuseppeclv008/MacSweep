@@ -555,8 +555,10 @@ public struct ScanPollResponse: Codable, Sendable, Equatable {
 /// Cleanable file categories ordered by ownership precedence.
 public enum JunkCategory: String, Codable, Sendable, Equatable, Hashable, CaseIterable {
     case devJunk = "DevJunk"
+    case projectBuildArtifacts = "ProjectBuildArtifacts"
     case userCaches = "UserCaches"
     case userLogs = "UserLogs"
+    case installersAndUpdaters = "InstallersAndUpdaters"
     case appLeftovers = "AppLeftovers"
     case largeAndOldFiles = "LargeAndOldFiles"
     case userTrash = "UserTrash"
@@ -1229,5 +1231,53 @@ public struct DuplicateScanPollResponse: Codable, Sendable, Equatable {
         case permissionDeniedCount = "permission_denied_count"
         case groups
         case warnings
+    }
+}
+
+/// Installation status of the local Homebrew CLI.
+public enum HomebrewAvailability: Sendable, Equatable {
+    case notInstalled
+    case available(binaryPath: String)
+}
+
+/// Preview snapshot returned by `brew cleanup --dry-run`.
+public struct HomebrewCleanupPreview: Sendable, Equatable {
+    public let availability: HomebrewAvailability
+    public let reclaimableBytes: UInt64
+    public let removablePaths: [String]
+    public let detail: String?
+
+    /// Creates a Homebrew cleanup preview model.
+    public init(
+        availability: HomebrewAvailability,
+        reclaimableBytes: UInt64,
+        removablePaths: [String],
+        detail: String? = nil
+    ) {
+        self.availability = availability
+        self.reclaimableBytes = reclaimableBytes
+        self.removablePaths = removablePaths
+        self.detail = detail
+    }
+}
+
+/// Result returned after executing `brew cleanup -s`.
+public struct HomebrewCleanupResult: Sendable, Equatable {
+    public let succeeded: Bool
+    public let reclaimedBytes: UInt64
+    public let detail: String?
+    public let error: String?
+
+    /// Creates a Homebrew cleanup execution result model.
+    public init(
+        succeeded: Bool,
+        reclaimedBytes: UInt64,
+        detail: String? = nil,
+        error: String? = nil
+    ) {
+        self.succeeded = succeeded
+        self.reclaimedBytes = reclaimedBytes
+        self.detail = detail
+        self.error = error
     }
 }

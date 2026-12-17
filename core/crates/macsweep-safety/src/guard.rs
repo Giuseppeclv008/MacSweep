@@ -1,6 +1,7 @@
 //! Centralized macOS path safety boundary enforcement.
 
 use macsweep_support::paths::normalize_lexical;
+use macsweep_support::project_artifacts::{has_matching_artifact_manifest, is_repo_worktree_entry};
 use std::collections::{HashSet, VecDeque};
 use std::ffi::OsString;
 use std::fs::{self, Metadata};
@@ -44,8 +45,31 @@ const DEV_JUNK_ROOTS_RELATIVE: &[&str] = &[
     "Library/Caches/pip",
     ".cargo/registry/cache",
     ".npm/_cacache",
+    ".npm/_npx",
     ".bun/install/cache",
+    "Library/pnpm/store",
+    ".yarn/cache",
+    ".gradle/caches",
+    ".minikube/cache",
+    ".sonarlint/storage",
+    ".platformio/.cache",
+    "Library/Application Support/Code/CachedExtensionVSIXs",
+    "Library/Application Support/Cursor/CachedExtensionVSIXs",
+    "Library/Application Support/Antigravity/CachedExtensionVSIXs",
+    ".local/share/claude/versions",
+    "Library/Application Support/Claude/claude-code",
 ];
+
+const PROJECT_CODE_ROOTS_RELATIVE: &[&str] = &[
+    "Desktop",
+    "Documents",
+    "Developer",
+    "Projects",
+    "dev",
+    "workspace",
+];
+
+const INSTALLER_ROOTS_RELATIVE: &[&str] = &["Downloads", "Desktop", "Documents"];
 
 const APP_LEFTOVER_ROOTS_RELATIVE: &[&str] = &[
     "Library/Application Support",
@@ -56,7 +80,15 @@ const APP_LEFTOVER_ROOTS_RELATIVE: &[&str] = &[
     "Library/WebKit",
 ];
 
-const LARGE_AND_OLD_ROOTS_RELATIVE: &[&str] = &["Downloads", "Desktop", "Documents", "Movies"];
+const LARGE_AND_OLD_ROOTS_RELATIVE: &[&str] = &[
+    "Downloads",
+    "Desktop",
+    "Documents",
+    "Movies",
+    "Developer",
+    "Pictures",
+    "Music",
+];
 
 const DUPLICATE_ROOTS_RELATIVE: &[&str] = &[
     "Downloads",
@@ -145,27 +177,126 @@ impl MacOsSafetyGuard {
         category: JunkCategory,
     ) -> CategoryBoundary {
         match category {
-            JunkCategory::DevJunk => {
-                check_strict_descendant_any(candidate, &self.home_dir, DEV_JUNK_ROOTS_RELATIVE)
-            }
+            JunkCategory::DevJunk => self.check_dev_junk_boundary(candidate),
+            JunkCategory::ProjectBuildArtifacts => self.check_project_artifacts_boundary(candidate),
             JunkCategory::UserCaches => {
                 check_strict_descendant(candidate, &self.home_dir.join("Library/Caches"))
             }
             JunkCategory::UserLogs => {
                 check_strict_descendant(candidate, &self.home_dir.join("Library/Logs"))
             }
+            JunkCategory::InstallersAndUpdaters => {
+                self.check_installers_updaters_boundary(candidate)
+            }
             JunkCategory::AppLeftovers => {
                 check_strict_descendant_any(candidate, &self.home_dir, APP_LEFTOVER_ROOTS_RELATIVE)
             }
-            JunkCategory::LargeAndOldFiles => {
-                check_strict_descendant_any(candidate, &self.home_dir, LARGE_AND_OLD_ROOTS_RELATIVE)
-            }
+            JunkCategory::LargeAndOldFiles => self.check_large_old_boundary(candidate),
             JunkCategory::UserTrash => {
                 check_strict_descendant(candidate, &self.home_dir.join(".Trash"))
             }
             JunkCategory::DuplicateFiles => {
                 check_strict_descendant_any(candidate, &self.home_dir, DUPLICATE_ROOTS_RELATIVE)
             }
+        }
+    }
+
+    /// Validates `DevJunk` roots plus `.old` backups directly inside `~/.local/bin`.
+    fn check_dev_junk_boundary(&self, candidate: &Path) -> CategoryBoundary {
+        match check_strict_descendant_any(candidate, &self.home_dir, DEV_JUNK_ROOTS_RELATIVE) {
+            CategoryBoundary::Outside => {
+                let local_bin = self.home_dir.join(".local/bin");
+                if candidate == local_bin {
+                    return CategoryBoundary::RootDirectory;
+                }
+                if candidate.parent() == Some(local_bin.as_path())
+                    && candidate
+                        .file_name()
+                        .and_then(|n| n.to_str())
+                        .is_some_and(|n| n.ends_with(".old"))
+                {
+                    return CategoryBoundary::Allowed;
+                }
+                CategoryBoundary::Outside
+            }
+            other => other,
+        }
+    }
+
+    /// Validates manifest-verified project build artifacts or merged repo worktrees under allowed code roots.
+    fn check_project_artifacts_boundary(&self, candidate: &Path) -> CategoryBoundary {
+        match check_strict_descendant_any(candidate, &self.home_dir, PROJECT_CODE_ROOTS_RELATIVE) {
+            CategoryBoundary::Allowed => {
+                if is_repo_worktree_entry(candidate) {
+                    return CategoryBoundary::Allowed;
+                }
+                if let (Some(dir_name), Some(parent)) = (
+                    candidate.file_name().and_then(|n| n.to_str()),
+                    candidate.parent(),
+                ) {
+                    if has_matching_artifact_manifest(dir_name, parent) {
+                        return CategoryBoundary::Allowed;
+                    }
+                }
+                CategoryBoundary::Outside
+            }
+            other => other,
+        }
+    }
+
+    /// Validates installer images/duplicate apps in allowed roots or pending `*-updater` archives.
+    fn check_installers_updaters_boundary(&self, candidate: &Path) -> CategoryBoundary {
+        let caches_root = self.home_dir.join("Library/Application Support/Caches");
+        if candidate == caches_root {
+            return CategoryBoundary::RootDirectory;
+        }
+        if let Ok(rel) = candidate.strip_prefix(&caches_root) {
+            let mut comps = rel.components();
+            if let (Some(Component::Normal(updater)), Some(Component::Normal(pending)), third) =
+                (comps.next(), comps.next(), comps.next())
+            {
+                let is_updater_dir = updater
+                    .to_str()
+                    .is_some_and(|s| s.to_ascii_lowercase().ends_with("-updater"));
+                if is_updater_dir && pending == "pending" {
+                    return if third.is_some() {
+                        CategoryBoundary::Allowed
+                    } else {
+                        CategoryBoundary::RootDirectory
+                    };
+                }
+            }
+        }
+
+        let in_installer_dir = match check_strict_descendant_any(
+            candidate,
+            &self.home_dir,
+            INSTALLER_ROOTS_RELATIVE,
+        ) {
+            CategoryBoundary::Allowed => true,
+            CategoryBoundary::RootDirectory => return CategoryBoundary::RootDirectory,
+            CategoryBoundary::Outside => is_non_hidden_direct_home_entry(candidate, &self.home_dir),
+        };
+
+        if in_installer_dir && has_installer_or_app_extension(candidate) {
+            return CategoryBoundary::Allowed;
+        }
+
+        CategoryBoundary::Outside
+    }
+
+    /// Validates `LargeAndOldFiles` roots and non-hidden top-level regular files directly in `~`.
+    fn check_large_old_boundary(&self, candidate: &Path) -> CategoryBoundary {
+        match check_strict_descendant_any(candidate, &self.home_dir, LARGE_AND_OLD_ROOTS_RELATIVE) {
+            CategoryBoundary::Outside => {
+                if is_non_hidden_direct_home_entry(candidate, &self.home_dir)
+                    && fs::symlink_metadata(candidate).is_ok_and(|meta| !meta.is_dir())
+                {
+                    return CategoryBoundary::Allowed;
+                }
+                CategoryBoundary::Outside
+            }
+            other => other,
         }
     }
 
@@ -511,6 +642,28 @@ enum CategoryBoundary {
     Allowed,
     RootDirectory,
     Outside,
+}
+
+/// Returns `true` when `candidate` is a non-hidden direct child entry inside `home_dir`.
+fn is_non_hidden_direct_home_entry(candidate: &Path, home_dir: &Path) -> bool {
+    candidate.parent() == Some(home_dir)
+        && candidate
+            .file_name()
+            .and_then(|n| n.to_str())
+            .is_some_and(|n| !n.is_empty() && !n.starts_with('.'))
+}
+
+/// Returns `true` when `candidate` carries a `.dmg`, `.pkg`, `.iso`, or `.app` extension.
+fn has_installer_or_app_extension(candidate: &Path) -> bool {
+    candidate
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|ext| {
+            matches!(
+                ext.to_ascii_lowercase().as_str(),
+                "dmg" | "pkg" | "iso" | "app"
+            )
+        })
 }
 
 /// Returns `true` if `err` represents an `ELOOP` symlink-loop error on the current OS.

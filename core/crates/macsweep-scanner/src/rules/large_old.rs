@@ -2,8 +2,9 @@
 
 use std::cmp::Ordering as CmpOrdering;
 use std::collections::BinaryHeap;
-use std::fs;
+use std::fs::{self, Metadata};
 use std::io;
+use std::path::Path;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
@@ -13,16 +14,25 @@ use macsweep_domain::models::{Confidence, JunkCategory, JunkItem, ScanContext, S
 use macsweep_domain::ports::JunkRule;
 
 use crate::walker::{
-    check_cancelled, is_metadata_filename, is_permission_denied, is_protected_bundle,
-    modified_epoch_s, record_dir_read_error, record_iter_error, shared_scan_pool,
+    check_cancelled, is_cloud_sync_dir, is_metadata_filename, is_permission_denied,
+    is_protected_bundle, modified_epoch_s, physical_file_size, record_dir_read_error,
+    record_iter_error, shared_scan_pool,
 };
 
-const LARGE_OLD_ROOTS: &[&str] = &["Downloads", "Desktop", "Documents", "Movies"];
+const LARGE_OLD_ROOTS: &[&str] = &[
+    "Downloads",
+    "Desktop",
+    "Documents",
+    "Movies",
+    "Developer",
+    "Pictures",
+    "Music",
+];
 const TOP_MATCH_CAP: usize = 500;
 
-/// Discovers files across `~/Downloads`, `~/Desktop`, `~/Documents`, and `~/Movies`
-/// meeting `large_file_min_bytes` and `large_file_min_age_days`, capped to top 500
-/// descending by size and always `default_selected = false`.
+/// Discovers large, stale user files across expanded home folders and top-level `~` files
+/// using physical APFS sizes (`blocks() * 512`), skipping CloudStorage/iCloud folders,
+/// capped to top 500 descending by size and always `default_selected = false`.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct LargeAndOldFilesRule;
 
@@ -42,7 +52,7 @@ impl JunkRule for LargeAndOldFilesRule {
         50
     }
 
-    /// Collects the top 500 user files exceeding configured size and age thresholds.
+    /// Collects the top 500 user files exceeding configured physical size and age thresholds.
     fn scan(&self, ctx: &ScanContext) -> Result<Vec<JunkItem>, ScanError> {
         check_cancelled(ctx)?;
 
@@ -77,6 +87,7 @@ impl JunkRule for LargeAndOldFilesRule {
             };
 
             let cancel = Arc::clone(&ctx.cancel);
+            let home_for_filter = ctx.home_dir.clone();
             let walker = WalkDir::new(&root)
                 .skip_hidden(false)
                 .follow_links(false)
@@ -89,6 +100,9 @@ impl JunkRule for LargeAndOldFilesRule {
                     children.retain(|entry_res| match entry_res {
                         Ok(entry) => {
                             if entry.file_type.is_symlink() {
+                                return false;
+                            }
+                            if is_cloud_sync_dir(&entry.path(), &home_for_filter) {
                                 return false;
                             }
                             if entry.file_type.is_dir() {
@@ -120,10 +134,6 @@ impl JunkRule for LargeAndOldFilesRule {
                 }
 
                 let file_name = entry.file_name.to_string_lossy().into_owned();
-                if is_metadata_filename(&file_name) {
-                    continue;
-                }
-
                 let meta = match entry.metadata() {
                     Ok(meta) => meta,
                     Err(err) => {
@@ -132,42 +142,21 @@ impl JunkRule for LargeAndOldFilesRule {
                     }
                 };
 
-                if meta.file_type().is_symlink() || !meta.is_file() {
-                    continue;
-                }
-
-                let size_bytes = meta.len();
-                if size_bytes < min_bytes {
-                    continue;
-                }
-
-                let Ok(modified) = meta.modified() else {
-                    continue;
-                };
-                let Ok(age) = now.duration_since(modified) else {
-                    continue;
-                };
-                if age < min_age {
-                    continue;
-                }
-
-                let path_str = entry.path().to_string_lossy().into_owned();
-                let item = JunkItem {
-                    id: format!("{}:{path_str}", self.id()),
-                    path: path_str,
-                    display_name: file_name,
-                    size_bytes,
-                    modified_epoch_s: modified_epoch_s(&meta),
-                    confidence: Confidence::High,
-                    default_selected: false,
-                };
-
-                heap.push(HeapItem(item));
-                if heap.len() > TOP_MATCH_CAP {
-                    heap.pop();
+                if let Some(item) = evaluate_large_old_file(
+                    &entry.path(),
+                    file_name,
+                    &meta,
+                    min_bytes,
+                    min_age,
+                    now,
+                    self.id(),
+                ) {
+                    push_bounded(&mut heap, item);
                 }
             }
         }
+
+        collect_top_level_home_files(ctx, min_bytes, min_age, now, self.id(), &mut heap)?;
 
         let mut items: Vec<JunkItem> = heap.into_iter().map(|wrapped| wrapped.0).collect();
         items.sort_by(|a, b| {
@@ -176,6 +165,102 @@ impl JunkRule for LargeAndOldFilesRule {
                 .then_with(|| a.path.cmp(&b.path))
         });
         Ok(items)
+    }
+}
+
+/// Evaluates top-level non-hidden regular files directly inside `ctx.home_dir`.
+fn collect_top_level_home_files(
+    ctx: &ScanContext,
+    min_bytes: u64,
+    min_age: Duration,
+    now: SystemTime,
+    rule_id: &str,
+    heap: &mut BinaryHeap<HeapItem>,
+) -> Result<(), ScanError> {
+    check_cancelled(ctx)?;
+    let entries = match fs::read_dir(&ctx.home_dir) {
+        Ok(entries) => entries,
+        Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(err) if is_permission_denied(&err) => {
+            ctx.record_permission_denied();
+            return Ok(());
+        }
+        Err(_) => return Ok(()),
+    };
+
+    for entry_res in entries {
+        check_cancelled(ctx)?;
+        let entry = match entry_res {
+            Ok(entry) => entry,
+            Err(err) if is_permission_denied(&err) => {
+                ctx.record_permission_denied();
+                continue;
+            }
+            Err(_) => continue,
+        };
+
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if name.starts_with('.') {
+            continue;
+        }
+        let path = entry.path();
+        let meta = match fs::symlink_metadata(&path) {
+            Ok(meta) => meta,
+            Err(err) if is_permission_denied(&err) => {
+                ctx.record_permission_denied();
+                continue;
+            }
+            Err(_) => continue,
+        };
+        if let Some(item) =
+            evaluate_large_old_file(&path, name, &meta, min_bytes, min_age, now, rule_id)
+        {
+            push_bounded(heap, item);
+        }
+    }
+
+    Ok(())
+}
+
+/// Checks whether a regular non-symlink file passes physical size and age thresholds.
+fn evaluate_large_old_file(
+    path: &Path,
+    file_name: String,
+    meta: &Metadata,
+    min_bytes: u64,
+    min_age: Duration,
+    now: SystemTime,
+    rule_id: &str,
+) -> Option<JunkItem> {
+    if is_metadata_filename(&file_name) || meta.file_type().is_symlink() || !meta.is_file() {
+        return None;
+    }
+    let size_bytes = physical_file_size(meta);
+    if size_bytes < min_bytes {
+        return None;
+    }
+    let modified = meta.modified().ok()?;
+    let age = now.duration_since(modified).ok()?;
+    if age < min_age {
+        return None;
+    }
+    let path_str = path.to_string_lossy().into_owned();
+    Some(JunkItem {
+        id: format!("{rule_id}:{path_str}"),
+        path: path_str,
+        display_name: file_name,
+        size_bytes,
+        modified_epoch_s: modified_epoch_s(meta),
+        confidence: Confidence::High,
+        default_selected: false,
+    })
+}
+
+/// Pushes `item` into the size-bounded max-500 min-heap, evicting the smallest entry when full.
+fn push_bounded(heap: &mut BinaryHeap<HeapItem>, item: JunkItem) {
+    heap.push(HeapItem(item));
+    if heap.len() > TOP_MATCH_CAP {
+        heap.pop();
     }
 }
 

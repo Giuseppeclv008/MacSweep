@@ -72,8 +72,12 @@ MacSweep combines a real-time hardware & network system monitor overlay with a p
 - **Safe pruning:** inspects unused Docker containers, images, build cache, custom networks, and opt-in volumes with Touch ID / macOS password confirmation.
 
 ### Smart Scan & Safe Cleanup
-- **Categorized rules with deterministic ownership:** `DevJunk` -> `UserCaches` -> `UserLogs` -> `AppLeftovers` -> `LargeAndOldFiles` -> `UserTrash` (items are never double-counted).
-- **Safe defaults:** ambiguous app leftovers, large/old files, and Trash items start unchecked.
+- **Categorized rules with deterministic ownership:** `DevJunk` -> `ProjectBuildArtifacts` -> `UserCaches` -> `UserLogs` -> `InstallersAndUpdaters` -> `AppLeftovers` -> `LargeAndOldFiles` -> `UserTrash` (items are never double-counted; priority order defined in `core/crates/macsweep-scanner/src/lib.rs`, displayed in `Main Window -> Modalità Semplice` / `Modalità Esperto -> Pulizia File`).
+- **APFS physical size accounting & Cloud exclusion:** measures real allocated disk blocks (`blocks() * 512`) in `core/crates/macsweep-scanner/src/walker.rs` and `rules/large_old.rs`, skips `~/Library/CloudStorage` and `~/Library/Mobile Documents`, and covers `Developer`, `Pictures`, `Music`, and non-hidden top-level `~` files.
+- **Project build artifacts & merged worktrees (`core/crates/macsweep-scanner/src/rules/project_artifacts.rs`, `core/crates/macsweep-support/src/project_artifacts.rs`):** finds manifest-verified build folders (`node_modules`, `target`, `.build`, `.venv`, `Pods`, `.gradle`) with early traversal pruning and auto-selects only >30-day stale artifacts, plus clean merged `.worktrees/*` worktrees (unchecked by default).
+- **Installers, duplicate `.app` bundles, and pending updaters (`core/crates/macsweep-scanner/src/rules/installers_updaters.rs`):** surfaces `.dmg`/`.pkg`/`.iso` installers (badging installed matches), duplicate `.app` copies matching `/Applications` bundle IDs, and `~/Library/Caches/*-updater/pending/*` staging payloads.
+- **Expanded DevJunk & Homebrew CLI adapter:** detects Bun/Yarn/Gradle/Minikube/PlatformIO/IDE VSIX caches, legacy pnpm stores, superseded SonarLint JARs, `~/.local/bin/*.old`, older Claude CLI versions (`core/crates/macsweep-scanner/src/rules/dev_junk.rs`), and adds `MacOSHomebrewProvider` (`app/Sources/MacSweepKit/Native/MacOSHomebrewProvider.swift`) for `brew cleanup --dry-run` / `brew cleanup -s`.
+- **Safe defaults & permission recovery:** ambiguous app leftovers, active build artifacts, unmatched installers, large/old files, and Trash items start unchecked; `MacOsTrashBackend` (`core/crates/macsweep-cleaner/src/trash_backend.rs`) safely unlocks user-owned read-only subtrees (never following symlinks) and retries on `PermissionDenied`.
 - **Dry-Run & Audit Log:** preview every target before touching disk; every deletion and agent disable appends a structured JSONL audit log entry.
 - **Trash-first & path containment:** moves files to macOS Trash (`NSFileManager.trashItem`) without following symlinks; permanent deletion applies strictly to `UserTrash` after explicit two-step confirmation.
 
@@ -124,12 +128,12 @@ flowchart LR
 | :--- | :--- | :--- |
 | Domain | `core/crates/macsweep-domain` | Pure entities, DTOs, port traits, and use cases (`SmartScan`, `Clean`, `Telemetry`) |
 | Safety | `core/crates/macsweep-safety` | Component-by-component symlink containment, allow/deny policies, JSONL audit sink |
-| Scanner | `core/crates/macsweep-scanner` | Parallel junk discovery (`rayon` + `jwalk`), priority deduplication, and 3-stage SHA-256 duplicate file scanner |
+| Scanner | `core/crates/macsweep-scanner` | APFS physical-size parallel junk discovery (`rayon` + `jwalk`), project artifact & installer rules, priority deduplication, and 3-stage SHA-256 duplicate file scanner |
 | Security | `core/crates/macsweep-security` | Launch plist parser, quarantine check, Apple code signing, IOC SHA-256 matcher, `sfltool dumpbtm`, hybrid `Ed25519 + ML-DSA-65` release signing (`macsweep-release-sign`) |
-| Cleaner | `core/crates/macsweep-cleaner` | `NSFileManager` Trash backend (`trash`), guarded permanent Trash deletion, `launchctl bootout` |
+| Cleaner | `core/crates/macsweep-cleaner` | `NSFileManager` Trash backend (`trash`) with user-owned permission retry, guarded permanent Trash deletion, `launchctl bootout` |
 | Telemetry | `core/crates/macsweep-telemetry` | Darwin CPU/RAM, IOKit thermals/USB/battery, `statvfs`, `getifaddrs` network/volumes |
 | FFI | `core/crates/macsweep-ffi` | Panic-safe `extern "C"` C ABI (`macsweep_core.h`), async scan registry, FDA check |
-| App | `app/Sources/MacSweepKit` & `MacSweepApp` | Native SwiftUI UI, `CoreWLAN`/`CoreLocation`/`IOBluetooth`/`LAContext` providers, `@Observable` stores |
+| App | `app/Sources/MacSweepKit` & `MacSweepApp` | Native SwiftUI UI, `CoreWLAN`/`CoreLocation`/`IOBluetooth`/`LAContext`/`MacOSDockerProvider`/`MacOSHomebrewProvider` providers, `@Observable` stores |
 
 ---
 

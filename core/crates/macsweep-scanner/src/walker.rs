@@ -3,6 +3,7 @@
 use macsweep_support::paths::normalize_lexical;
 use std::fs::{self, Metadata};
 use std::io;
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock};
@@ -37,6 +38,14 @@ pub fn build_scan_pool() -> rayon::ThreadPool {
 /// Returns the process-wide shared bounded scan thread pool.
 pub(crate) fn shared_scan_pool() -> &'static Arc<rayon::ThreadPool> {
     SHARED_SCAN_POOL.get_or_init(|| Arc::new(build_scan_pool()))
+}
+
+/// Returns `jwalk` parallelism bound to [`shared_scan_pool`].
+pub(crate) fn walk_pool_parallelism() -> Parallelism {
+    Parallelism::RayonExistingPool {
+        pool: Arc::clone(shared_scan_pool()),
+        busy_timeout: Some(Duration::from_millis(50)),
+    }
 }
 
 /// Returns `Err(ScanError::Cancelled)` if the cancellation flag is set.
@@ -272,7 +281,24 @@ pub(crate) fn measure_candidates(
     Ok(items)
 }
 
-/// Computes the byte size for a single candidate entry (direct size or recursive directory sum).
+/// Returns the APFS physical disk footprint in bytes (`blocks * 512`), avoiding
+/// inflated totals for sparse files and cloud-dataless placeholders.
+pub(crate) fn physical_file_size(meta: &Metadata) -> u64 {
+    if meta.file_type().is_symlink() || meta.is_dir() {
+        0
+    } else {
+        meta.blocks().saturating_mul(512)
+    }
+}
+
+/// Returns `true` when `path` equals or is inside `~/Library/CloudStorage` or `~/Library/Mobile Documents`.
+pub(crate) fn is_cloud_sync_dir(path: &Path, home_dir: &Path) -> bool {
+    let cloud_storage = home_dir.join("Library/CloudStorage");
+    let mobile_docs = home_dir.join("Library/Mobile Documents");
+    path.starts_with(&cloud_storage) || path.starts_with(&mobile_docs)
+}
+
+/// Computes the byte size for a single candidate entry (direct physical size or recursive directory sum).
 fn measure_single_candidate(
     rule_id: &'static str,
     candidate: CandidateEntry,
@@ -281,8 +307,10 @@ fn measure_single_candidate(
 ) -> Result<Option<JunkItem>, ScanError> {
     check_cancelled(ctx)?;
 
-    let size_bytes = if candidate.meta.file_type().is_symlink() || !candidate.meta.is_dir() {
-        candidate.meta.len()
+    let size_bytes = if candidate.meta.file_type().is_symlink() {
+        0
+    } else if !candidate.meta.is_dir() {
+        physical_file_size(&candidate.meta)
     } else {
         match compute_dir_size(&candidate.path, ctx, use_existing_pool)? {
             Some(total) => total,
@@ -312,10 +340,7 @@ fn compute_dir_size(
     check_cancelled(ctx)?;
 
     let parallelism = if use_existing_pool {
-        Parallelism::RayonExistingPool {
-            pool: Arc::clone(shared_scan_pool()),
-            busy_timeout: Some(Duration::from_millis(50)),
-        }
+        walk_pool_parallelism()
     } else {
         Parallelism::Serial
     };
@@ -352,7 +377,7 @@ fn compute_dir_size(
                 match entry.metadata() {
                     Ok(meta) => {
                         if !meta.file_type().is_symlink() && !meta.is_dir() {
-                            total = total.saturating_add(meta.len());
+                            total = total.saturating_add(physical_file_size(&meta));
                         }
                     }
                     Err(err) => {

@@ -185,11 +185,14 @@ fn fuzz_junk_group_total_bytes_saturation() {
     let mut rng = FuzzRng::new(seed ^ 0x9999_AAAA_BBBB_CCCC);
     let categories = [
         JunkCategory::DevJunk,
+        JunkCategory::ProjectBuildArtifacts,
         JunkCategory::UserCaches,
         JunkCategory::UserLogs,
+        JunkCategory::InstallersAndUpdaters,
         JunkCategory::AppLeftovers,
         JunkCategory::LargeAndOldFiles,
         JunkCategory::UserTrash,
+        JunkCategory::DuplicateFiles,
     ];
     let extreme_sizes = [0_u64, 1, 1024, u64::MAX / 2, u64::MAX - 1, u64::MAX];
 

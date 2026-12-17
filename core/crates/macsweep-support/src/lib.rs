@@ -2,3 +2,4 @@
 
 pub mod command;
 pub mod paths;
+pub mod project_artifacts;
