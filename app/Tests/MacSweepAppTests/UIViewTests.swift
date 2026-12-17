@@ -690,6 +690,74 @@ struct UIViewTests {
         #expect(clampedPanel.minY >= shortScreen.minY)
         #expect(clampedPanel.maxY <= shortScreen.maxY)
     }
+
+    @Test(
+        "PreCleanPreviewDisclosure, CleanProgressDetailView, and CleanResultsBreakdownDisclosure render across states")
+    func testCleanupDisclosureAndProgressViewsRenderCleanly() {
+        let groups = [
+            JunkCategoryGroup(
+                category: .userCaches,
+                items: [
+                    JunkItem(
+                        id: "c1", path: "/Users/test/Library/Caches/App", displayName: "App",
+                        sizeBytes: 1_048_576, modifiedEpochS: nil, confidence: .high, defaultSelected: true)
+                ]
+            ),
+            JunkCategoryGroup(
+                category: .userTrash,
+                items: [
+                    JunkItem(
+                        id: "t1", path: "/Users/test/.Trash/Archive.zip", displayName: "Archive.zip",
+                        sizeBytes: 2_097_152, modifiedEpochS: nil, confidence: .high, defaultSelected: true)
+                ]
+            ),
+        ]
+
+        let previewHost = NSHostingView(
+            rootView: PreCleanPreviewDisclosure(groups: groups, selectedCount: 2).frame(width: 560)
+        )
+        #expect(previewHost.fittingSize.height > 0)
+
+        let progress = CleanProgress(
+            totalItems: 2,
+            processedItems: 1,
+            bytesFreedSoFar: 1_048_576,
+            currentCategory: .userTrash,
+            currentItemName: "Archive.zip",
+            currentItemPath: "/Users/test/.Trash/Archive.zip"
+        )
+        let expandedProgressHost = NSHostingView(
+            rootView: CleanProgressDetailView(progress: progress, compact: false).frame(width: 440)
+        )
+        let compactProgressHost = NSHostingView(
+            rootView: CleanProgressDetailView(progress: progress, compact: true).frame(width: 440)
+        )
+        let nilProgressHost = NSHostingView(
+            rootView: CleanProgressDetailView(progress: nil, compact: false).frame(width: 440)
+        )
+        #expect(expandedProgressHost.fittingSize.height > 0)
+        #expect(compactProgressHost.fittingSize.height > 0)
+        #expect(nilProgressHost.fittingSize.height > 0)
+
+        let results = [
+            CleanItemResult(
+                path: "/Users/test/Library/Caches/App", category: .userCaches, status: .succeeded,
+                bytes: 1_048_576, error: nil),
+            CleanItemResult(
+                path: "/Users/test/.Trash/Archive.zip", category: .userTrash, status: .succeeded,
+                bytes: 2_097_152, error: nil),
+            CleanItemResult(
+                path: "/System/forbidden", category: .userCaches, status: .rejected,
+                bytes: 0, error: "outside allowed root"),
+            CleanItemResult(
+                path: "/Users/test/Library/Logs/locked.log", category: .userLogs, status: .failed,
+                bytes: 0, error: "permission denied"),
+        ]
+        let breakdownHost = NSHostingView(
+            rootView: CleanResultsBreakdownDisclosure(results: results).frame(width: 560)
+        )
+        #expect(breakdownHost.fittingSize.height > 0)
+    }
 }
 
 /// Engine behaviour that does nothing, shared by the stub and demo clients.

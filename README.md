@@ -71,9 +71,11 @@ MacSweep combines a real-time hardware & network system monitor overlay with a p
 - **Location:** `Main Window -> Modalità Esperto -> Docker` (`app/Sources/MacSweepKit/UI/DockerCleanupView.swift`, `DockerCleanupStore.swift`, `MacOSDockerProvider.swift`).
 - **Safe pruning:** inspects unused Docker containers, images, build cache, custom networks, and opt-in volumes with Touch ID / macOS password confirmation.
 
-### Smart Scan & Safe Cleanup
+### Smart Scan & Safe Cleanup (`Main Window -> Modalità Semplice` / `Modalità Esperto -> Pulizia File`)
+- **Location:** `app/Sources/MacSweepKit/UI/MainWindowView.swift`, `app/Sources/MacSweepKit/UI/CleanupDisclosureViews.swift`, `app/Sources/MacSweepKit/State/SmartScanStore.swift`.
 - **Categorized rules with deterministic ownership:** `DevJunk` -> `UserCaches` -> `UserLogs` -> `AppLeftovers` -> `LargeAndOldFiles` -> `UserTrash` (items are never double-counted).
 - **Safe defaults:** ambiguous app leftovers, large/old files, and Trash items start unchecked.
+- **Pre-clean preview, live per-item progress & post-clean breakdown:** `PreCleanPreviewDisclosure` lists selected categories, items, sizes, and destination (`Cestino` / `Eliminazione definitiva`) directly inside Simple Mode before confirmation; during cleanup `CleanProgressDetailView` displays determinate `X / N` progress, active category/item, and cumulative freed bytes in both Simple and Expert modes; after completion `CleanResultsBreakdownDisclosure` shows every moved/deleted, rejected, and failed item alongside the JSONL audit log link.
 - **Dry-Run & Audit Log:** preview every target before touching disk; every deletion and agent disable appends a structured JSONL audit log entry.
 - **Trash-first & path containment:** moves files to macOS Trash (`NSFileManager.trashItem`) without following symlinks; permanent deletion applies strictly to `UserTrash` after explicit two-step confirmation.
 
