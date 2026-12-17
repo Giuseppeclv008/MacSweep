@@ -442,6 +442,7 @@ dependencies = [
  "macsweep-support",
  "plist",
  "rayon",
+ "sha2",
  "tempfile",
 ]
 

@@ -13,8 +13,8 @@ use macsweep_domain::models::{Confidence, JunkCategory, JunkItem, ScanContext, S
 use macsweep_domain::ports::JunkRule;
 
 use crate::walker::{
-    check_cancelled, is_metadata_filename, is_permission_denied, modified_epoch_s,
-    record_dir_read_error, record_iter_error, shared_scan_pool,
+    check_cancelled, is_metadata_filename, is_permission_denied, is_protected_bundle,
+    modified_epoch_s, record_dir_read_error, record_iter_error, shared_scan_pool,
 };
 
 const LARGE_OLD_ROOTS: &[&str] = &["Downloads", "Desktop", "Documents", "Movies"];
@@ -177,11 +177,6 @@ impl JunkRule for LargeAndOldFilesRule {
         });
         Ok(items)
     }
-}
-
-/// Returns `true` for app and media library bundle extensions skipped during flat file traversal.
-fn is_protected_bundle(name: &str) -> bool {
-    name.ends_with(".app") || name.ends_with(".photoslibrary") || name.ends_with(".musiclibrary")
 }
 
 /// Min-heap wrapper ordering smallest `size_bytes` (and lexicographically largest path) at top,

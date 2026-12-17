@@ -31,6 +31,21 @@ int32_t macsweep_smart_scan_cancel(uint64_t scan_id);
 // Releases memory held for a finished or cancelled scan_id. Safe no-op if unknown.
 void macsweep_smart_scan_drop(uint64_t scan_id);
 
+// Starts an asynchronous duplicate file scan on a background thread.
+// options_json: DuplicateScanOptions JSON (or NULL for defaults).
+// Returns scan_id > 0 on success, 0 on invalid options or spawn failure.
+uint64_t macsweep_duplicate_scan_start(const char *options_json);
+
+// Polls progress or final result of duplicate scan_id.
+// Returns heap-allocated UTF-8 JSON (FfiResponse<DuplicateScanPollResponse>). Caller MUST free with macsweep_free_string.
+char *macsweep_duplicate_scan_poll(uint64_t scan_id);
+
+// Signals cancellation for an active duplicate scan_id. Returns 0 if signaled, -1 if scan_id unknown.
+int32_t macsweep_duplicate_scan_cancel(uint64_t scan_id);
+
+// Releases memory held for a finished or cancelled duplicate scan_id. Safe no-op if unknown.
+void macsweep_duplicate_scan_drop(uint64_t scan_id);
+
 // Validates and executes cleanup targets (dry-run or actual execution).
 // request_json: CleanRequest JSON.
 // Returns heap-allocated UTF-8 JSON (FfiResponse<CleanReport>). Caller MUST free with macsweep_free_string.
