@@ -625,6 +625,36 @@
 /* Disclosure: details of unprocessed items (count) */
 "clean.failedDetails" = "Unprocessed item details (%@)";
 
+/* Disclosure button listing selected items before cleanup; argument is item count */
+"clean.preview.disclosure" = "Show selected items (%@)";
+
+/* Badge: item will be moved safely to macOS Trash */
+"clean.destination.trash" = "Trash";
+
+/* Badge: item in Trash will be permanently deleted */
+"clean.destination.permanent" = "Permanent Delete";
+
+/* Live cleanup progress counts; arguments are processed count, total count, and bytes freed so far */
+"clean.progress.counts" = "%1$@ / %2$@ items • %3$@ freed so far";
+
+/* Active category and item currently being cleaned; arguments are category title and item name */
+"clean.progress.activeItem" = "%1$@: %2$@";
+
+/* Disclosure title listing all processed cleanup items after completion; argument is item count */
+"clean.breakdown.title" = "Processed items breakdown (%@)";
+
+/* Cleanup result status: moved safely to macOS Trash */
+"clean.breakdown.movedToTrash" = "Moved to Trash";
+
+/* Cleanup result status: permanently deleted from User Trash */
+"clean.breakdown.deletedPermanently" = "Permanently Deleted";
+
+/* Cleanup result status label: rejected by safety guard */
+"clean.breakdown.rejected" = "Rejected";
+
+/* Cleanup result status label: failed during filesystem operation */
+"clean.breakdown.failed" = "Failed";
+
 /* Startup item disabled; argument is file name */
 "main.disable.done" = "Item disabled: %@";
 

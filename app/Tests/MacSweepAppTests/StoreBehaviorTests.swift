@@ -488,12 +488,12 @@ struct StoreBehaviorTests {
 
         #expect(await auth.recordedReasons.count == 1)
         let requests = await engine.cleanRequests
-        #expect(requests.count == 1)
-        #expect(requests[0].dryRun == false)
-        #expect(requests[0].confirmPermanentTrash == true)
-        #expect(requests[0].targets.count == 2)
+        #expect(requests.count == 2)
+        #expect(requests.allSatisfy { !$0.dryRun && $0.confirmPermanentTrash })
+        #expect(requests.flatMap(\.targets).count == 2)
         #expect(store.phase == .summary)
         #expect(store.cleanReport?.bytesFreed == 300)
+        #expect(store.cleanProgress == nil)
         #expect(store.selectedItemIDs.isEmpty)
     }
 
@@ -731,6 +731,83 @@ struct StoreBehaviorTests {
         #expect(!store.runningApps.contains { $0.pid == 202 })
         store.stopPolling()
     }
+
+    @Test("executeClean exposes selectedJunkGroups and per-item live progress transitions with single auth")
+    func testExecuteCleanEmitsPerItemProgressAndSelectedGroups() async throws {
+        let engine = MockCoreEngineClient()
+        let auth = MockLocalAuthenticator(results: [true])
+        await engine.setScanPollSequence([
+            TestFixtures.completedScanPoll(
+                scanId: 94,
+                junkGroups: [
+                    JunkCategoryGroup(
+                        category: .userCaches,
+                        items: [
+                            TestFixtures.junkItem(
+                                id: "cache:1", path: "/Users/test/Library/Caches/alpha", sizeBytes: 100,
+                                defaultSelected: true),
+                            TestFixtures.junkItem(
+                                id: "cache:2", path: "/Users/test/Library/Caches/beta", sizeBytes: 250,
+                                defaultSelected: false),
+                        ]
+                    ),
+                    JunkCategoryGroup(
+                        category: .userLogs,
+                        items: [
+                            TestFixtures.junkItem(
+                                id: "log:1", path: "/Users/test/Library/Logs/app.log", sizeBytes: 100,
+                                defaultSelected: true)
+                        ]
+                    ),
+                ]
+            )
+        ])
+        await engine.setPauseClean(true)
+
+        let store = SmartScanStore(engine: engine, authenticator: auth, pollInterval: .milliseconds(5))
+        await store.startSmartScan()
+        #expect(store.phase == .review)
+
+        // selectedJunkGroups excludes unselected cache:2
+        #expect(store.selectedJunkGroups.count == 2)
+        #expect(store.selectedJunkGroups[0].items.map(\.id) == ["cache:1"])
+        #expect(store.selectedJunkGroups[1].items.map(\.id) == ["log:1"])
+
+        let cleanTask = Task {
+            await store.executeClean(confirmPermanentTrash: false)
+        }
+
+        // Wait for item 1 in-flight
+        try await waitUntil {
+            await engine.isCleanSuspended
+        }
+        #expect(store.phase == .cleaning)
+        #expect(store.cleanProgress?.totalItems == 2)
+        #expect(store.cleanProgress?.processedItems == 0)
+        #expect(store.cleanProgress?.bytesFreedSoFar == 0)
+        #expect(store.cleanProgress?.currentCategory == .userCaches)
+        #expect(store.cleanProgress?.currentItemName == "alpha")
+
+        await engine.resumeNextClean()
+
+        // Wait for item 2 in-flight
+        try await waitUntil {
+            await engine.isCleanSuspended && store.cleanProgress?.processedItems == 1
+        }
+        #expect(store.cleanProgress?.bytesFreedSoFar == 100)
+        #expect(store.cleanProgress?.currentCategory == .userLogs)
+        #expect(store.cleanProgress?.currentItemName == "app.log")
+
+        await engine.resumeNextClean()
+        await cleanTask.value
+
+        #expect(await auth.recordedReasons.count == 1)
+        #expect(store.phase == .summary)
+        #expect(store.cleanProgress == nil)
+        #expect(store.cleanReport?.succeededCount == 2)
+        #expect(store.cleanReport?.bytesFreed == 200)
+        #expect(store.selectedItemIDs.isEmpty)
+    }
 }
 
 // MARK: - Test Helpers & Mocks
@@ -871,6 +948,22 @@ private actor MockCoreEngineClient: CoreEngineClient {
     private var autoCancelAfterCancelCall = false
     private var runningPollsAfterCancel = 0
     private var postCancelPollsSeen: [UInt64: Int] = [:]
+    private var pauseClean = false
+    private var cleanContinuation: CheckedContinuation<Void, Never>?
+
+    var isCleanSuspended: Bool {
+        cleanContinuation != nil
+    }
+
+    func setPauseClean(_ enabled: Bool) {
+        pauseClean = enabled
+    }
+
+    func resumeNextClean() {
+        guard let cont = cleanContinuation else { return }
+        cleanContinuation = nil
+        cont.resume()
+    }
 
     func setNextScanId(_ id: UInt64) {
         nextScanId = id
@@ -950,6 +1043,11 @@ private actor MockCoreEngineClient: CoreEngineClient {
 
     func cleanExecute(request: CleanRequest) async throws -> CleanReport {
         cleanRequests.append(request)
+        if pauseClean {
+            await withCheckedContinuation { continuation in
+                cleanContinuation = continuation
+            }
+        }
         let results = request.targets.map { target in
             CleanItemResult(
                 path: target.path,
