@@ -287,6 +287,7 @@ pub enum JunkCategory {
     AppLeftovers,
     LargeAndOldFiles,
     UserTrash,
+    DuplicateFiles,
 }
 
 /// Junk items grouped under a single category.
@@ -692,4 +693,142 @@ pub struct ReleaseSignatureVerification {
     pub ml_dsa_65_valid: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
+}
+
+/// Default minimum file size (100 KiB) considered by the duplicate file scanner.
+pub const DEFAULT_DUPLICATE_MIN_BYTES: u64 = 102_400;
+
+/// Default maximum number of duplicate groups returned by a scan.
+pub const DEFAULT_DUPLICATE_MAX_GROUPS: usize = 250;
+
+/// Hard upper bound on duplicate groups returned to keep payloads bounded.
+pub const MAX_DUPLICATE_GROUPS_CAP: usize = 1_000;
+
+/// Allowed home-relative user folders scanned by the duplicate file scanner.
+pub const DUPLICATE_ALLOWED_ROOTS: &[&str] = &[
+    "Downloads",
+    "Desktop",
+    "Documents",
+    "Movies",
+    "Pictures",
+    "Music",
+];
+
+/// User-configurable options for an on-demand duplicate file scan.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DuplicateScanOptions {
+    #[serde(default)]
+    pub min_file_bytes: Option<u64>,
+    #[serde(default)]
+    pub roots: Option<Vec<String>>,
+    #[serde(default)]
+    pub max_groups: Option<usize>,
+}
+
+impl DuplicateScanOptions {
+    /// Parses `DuplicateScanOptions` from optional JSON, returning defaults when `None` or empty.
+    pub fn from_json_opt(json: Option<&str>) -> Result<Self, serde_json::Error> {
+        match json {
+            Some(raw) if !raw.trim().is_empty() => serde_json::from_str(raw),
+            _ => Ok(Self::default()),
+        }
+    }
+
+    /// Returns the effective minimum file size in bytes (at least 1 byte).
+    pub fn effective_min_bytes(&self) -> u64 {
+        self.min_file_bytes
+            .unwrap_or(DEFAULT_DUPLICATE_MIN_BYTES)
+            .max(1)
+    }
+
+    /// Returns the effective group cap clamped to `1..=MAX_DUPLICATE_GROUPS_CAP`.
+    pub fn effective_max_groups(&self) -> usize {
+        self.max_groups
+            .unwrap_or(DEFAULT_DUPLICATE_MAX_GROUPS)
+            .clamp(1, MAX_DUPLICATE_GROUPS_CAP)
+    }
+
+    /// Returns the validated subset of allowed home-relative root folder names.
+    pub fn effective_roots(&self) -> Vec<&'static str> {
+        let Some(requested) = self.roots.as_ref().filter(|list| !list.is_empty()) else {
+            return DUPLICATE_ALLOWED_ROOTS.to_vec();
+        };
+
+        let mut selected = Vec::new();
+        for &allowed in DUPLICATE_ALLOWED_ROOTS {
+            if requested.iter().any(|r| r.eq_ignore_ascii_case(allowed)) {
+                selected.push(allowed);
+            }
+        }
+        if selected.is_empty() {
+            DUPLICATE_ALLOWED_ROOTS.to_vec()
+        } else {
+            selected
+        }
+    }
+}
+
+/// Recommendation advising whether to preserve or remove a duplicate file copy.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum DuplicateRecommendation {
+    Keep,
+    Remove,
+}
+
+/// Machine-readable rationale behind a [`DuplicateRecommendation`] for UI localization.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum DuplicateReasonCode {
+    OldestOriginal,
+    PreferredFolder,
+    CleanerFilename,
+    NewerCopy,
+    CopyNamePattern,
+    DownloadsCopy,
+}
+
+/// Single file participating in a content-identical [`DuplicateGroup`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DuplicateFileEntry {
+    pub id: String,
+    pub path: String,
+    pub display_name: String,
+    pub parent_folder: String,
+    pub size_bytes: u64,
+    pub modified_epoch_s: Option<u64>,
+    pub recommendation: DuplicateRecommendation,
+    pub reason_code: DuplicateReasonCode,
+}
+
+/// Set of two or more distinct files sharing identical SHA-256 content.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DuplicateGroup {
+    pub id: String,
+    pub sha256: String,
+    pub file_size_bytes: u64,
+    pub reclaimable_bytes: u64,
+    pub files: Vec<DuplicateFileEntry>,
+}
+
+/// Live progress snapshot emitted during a duplicate file scan.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DuplicateScanProgress {
+    pub phase: String,
+    pub files_scanned: u64,
+    pub groups_found: u64,
+    pub reclaimable_bytes: u64,
+    pub permission_denied_count: u64,
+}
+
+/// Response returned when polling an asynchronous duplicate file scan job.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DuplicateScanPollResponse {
+    pub scan_id: u64,
+    pub status: ScanStatus,
+    pub phase: String,
+    pub files_scanned: u64,
+    pub groups_found: u64,
+    pub reclaimable_bytes: u64,
+    pub permission_denied_count: u64,
+    pub groups: Vec<DuplicateGroup>,
+    pub warnings: Vec<String>,
 }
