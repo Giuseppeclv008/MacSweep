@@ -105,7 +105,7 @@ struct UIViewTests {
         let underOneMinute: UInt64 = 45
         let minutesOnly: UInt64 = 2_700
         let hoursAndMinutes: UInt64 = 5_400
-        let multiDaySeconds: UInt64 = (2 * 86_400) + (14 * 3_600) + (32 * 60)
+        let multiDaySeconds: UInt64 = 225_120  // 2d 14h 32m
 
         let italian: [String] = L10n.$languageOverride.withValue("it") {
             [
